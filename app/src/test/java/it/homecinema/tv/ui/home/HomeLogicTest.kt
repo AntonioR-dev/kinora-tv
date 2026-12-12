@@ -84,6 +84,18 @@ class HomeLogicTest {
         assertFalse(HeroRotator.shouldRotate(resumed = true, menuOpen = false, homeVisible = true, focusInRows = true))
     }
 
+    @Test fun followOnFocusOnlyWhenEnteringRows() {
+        val x = item("m:1", "A")
+        assertEquals(x, HeroRotator.followOnFocus(false, x))
+        assertNull(HeroRotator.followOnFocus(true, x))
+        assertNull(HeroRotator.followOnFocus<CatalogItem>(false, null))
+    }
+
+    @Test fun advanceClearsFollowOnlyOutsideRows() {
+        assertTrue(HeroRotator.clearFollowOnAdvance(focusInRows = false))
+        assertFalse(HeroRotator.clearFollowOnAdvance(focusInRows = true))
+    }
+
     // --- Rows and keys -----------------------------------------------------------------
 
     private fun continueItem(mediaKey: String, itemKey: String) = ContinueItem(

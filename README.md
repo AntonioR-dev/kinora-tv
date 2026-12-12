@@ -90,8 +90,8 @@ This is an alpha. Known gaps, all planned:
 - Tested only on a **Fire TV Stick 4K Max (Fire OS 7)** with a Windows PC as the SMB server. Other devices
   and servers are expected to work but are untested. Dolby Vision output and HDR on the TV are not fully
   verified.
-- Some rough edges: the Home hero can briefly show a title that is not focused, and poster-cropped
-  tiles can show the title twice when the poster already contains one.
+- Some rough edges: poster-cropped tiles can still show the title twice when TMDB has no poster without
+  text for that title, and always on collection tiles (TMDB has no textless poster for collections).
 - No telemetry, no accounts, no ads. The only network traffic besides your SMB share is to TMDB
   (metadata and images).
 
@@ -135,12 +135,13 @@ Developers may add `tmdb.apiKey=<your key>` to `local.properties` to embed a dev
 
 Next steps, in rough order:
 
-1. **Localization** into more languages (starting from the English strings).
-2. **Player:** *Skip recap* and *Skip intro* buttons.
-3. **Network screen:** polish and better diagnostics.
-4. **Settings:** many more options.
-5. **Subtitles:** more options (size, background, delay/advance).
-6. **Hide the progress bar** on episodes that are completely watched.
+1. **Fix:** on the Home, moving focus up from the TV Shows row lands on a movie further along the Movies row instead of the tile directly above.
+2. **Localization** into more languages (starting from the English strings).
+3. **Player:** *Skip recap* and *Skip intro* buttons.
+4. **Network screen:** polish and better diagnostics.
+5. **Settings:** many more options.
+6. **Subtitles:** more options (size, background, delay/advance).
+7. **Hide the progress bar** on episodes that are completely watched.
 
 Further ideas: external subtitle files, automatic refresh-rate matching, multiple profiles, more source
 types, trailers, "up next" tile on the Home screen.

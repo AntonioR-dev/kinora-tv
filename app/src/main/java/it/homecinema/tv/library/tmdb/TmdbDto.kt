@@ -121,11 +121,12 @@ internal class ImageDto(
     @SerialName("aspect_ratio") val aspectRatio: Double = 0.0,
 )
 
-/** Logos and backdrops (the latter for the text-free backdrop); posters are ignored. */
+/** Logos, backdrops and posters (the latter two for the text-free backdrop and the text-free poster to crop). */
 @Serializable
 internal class ImagesDto(
     val logos: List<ImageDto> = emptyList(),
     val backdrops: List<ImageDto> = emptyList(),
+    val posters: List<ImageDto> = emptyList(),
 )
 
 @Serializable

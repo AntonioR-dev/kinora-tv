@@ -138,6 +138,8 @@ object CatalogMapper {
         val title = meta?.title?.takeIf { it.isNotBlank() } ?: m.localTitle
         // Textless backdrop: the only one used for the 16:9 tiles, preferred for the hero and the detail screen (the logo is drawn on top).
         val textless = meta?.textlessBackdropPath?.takeIf { it.isNotBlank() }
+        // Textless poster: only for the crop in the 16:9 tile (the title is drawn on top); the rest keeps the localized poster.
+        val textlessPoster = meta?.textlessPosterPath?.takeIf { it.isNotBlank() }
         return CatalogItem(
             key = m.key,
             type = MediaType.MOVIE,
@@ -158,7 +160,7 @@ object CatalogMapper {
             unmatched = meta == null,
             wideArtUrl = CatalogImages.backdropMedium(textless),
             logoSmallUrl = CatalogImages.logoSmall(meta?.logoPath),
-            posterCropUrl = CatalogImages.posterCrop(meta?.posterPath),
+            posterCropUrl = CatalogImages.posterCrop(textlessPoster ?: meta?.posterPath),
         )
     }
 
@@ -166,6 +168,8 @@ object CatalogMapper {
         val meta = s.meta
         val title = meta?.title?.takeIf { it.isNotBlank() } ?: s.localTitle
         val textless = meta?.textlessBackdropPath?.takeIf { it.isNotBlank() }
+        // Textless poster: only for the crop in the 16:9 tile (the title is drawn on top); the rest keeps the localized poster.
+        val textlessPoster = meta?.textlessPosterPath?.takeIf { it.isNotBlank() }
         return CatalogItem(
             key = s.key,
             type = MediaType.SHOW,
@@ -186,7 +190,7 @@ object CatalogMapper {
             unmatched = meta == null,
             wideArtUrl = CatalogImages.backdropMedium(textless),
             logoSmallUrl = CatalogImages.logoSmall(meta?.logoPath),
-            posterCropUrl = CatalogImages.posterCrop(meta?.posterPath),
+            posterCropUrl = CatalogImages.posterCrop(textlessPoster ?: meta?.posterPath),
         )
     }
 

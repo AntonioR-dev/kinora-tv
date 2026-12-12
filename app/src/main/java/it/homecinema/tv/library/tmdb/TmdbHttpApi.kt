@@ -121,6 +121,7 @@ class TmdbHttpApi(
             fetchedMs = nowMs,
             logoPath = logoOf(d.images),
             textlessBackdropPath = textlessOf(d.backdropPath, d.images),
+            textlessPosterPath = textlessPosterOf(d.images),
             certification = Certifications.movie(
                 d.releaseDates?.results.orEmpty()
                     .mapNotNull { r -> r.country.blankToNull()?.let { it.uppercase() to r } }
@@ -203,6 +204,7 @@ class TmdbHttpApi(
             fetchedMs = nowMs,
             logoPath = logoOf(d.images),
             textlessBackdropPath = textlessOf(d.backdropPath, d.images),
+            textlessPosterPath = textlessPosterOf(d.images),
             certification = Certifications.show(
                 d.contentRatings?.results.orEmpty()
                     .mapNotNull { r -> r.country.blankToNull()?.let { c -> r.rating.blankToNull()?.let { c.uppercase() to it } } }
@@ -315,6 +317,15 @@ class TmdbHttpApi(
             images?.backdrops.orEmpty().mapNotNull { b ->
                 val path = b.filePath.blankToNull() ?: return@mapNotNull null
                 BackdropCandidate(path, b.language, b.voteAverage, b.voteCount, b.width, b.aspectRatio)
+            },
+        )
+
+    /** Text-free poster from `images.posters` (see [PosterPicker]); null if none is suitable. */
+    private fun textlessPosterOf(images: ImagesDto?): String? =
+        PosterPicker.pick(
+            images?.posters.orEmpty().mapNotNull { p ->
+                val path = p.filePath.blankToNull() ?: return@mapNotNull null
+                PosterCandidate(path, p.language, p.voteAverage, p.voteCount, p.width, p.aspectRatio)
             },
         )
 

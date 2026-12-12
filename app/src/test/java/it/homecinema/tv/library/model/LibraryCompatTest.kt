@@ -68,13 +68,13 @@ class LibraryCompatTest {
             voteAverage = 8.3, fetchedMs = 1_764_400_000_000,
             logoPath = "/logo.png", certification = "T",
             collection = CollectionRef(id = 264, name = "Ritorno al futuro - Collezione", posterPath = "/cp.jpg", backdropPath = "/cb.jpg"),
-            metaSchema = MetaSchema.CURRENT, textlessBackdropPath = "/t.jpg",
+            metaSchema = MetaSchema.CURRENT, textlessBackdropPath = "/t.jpg", textlessPosterPath = "/tp.jpg",
         )
         val showMeta = ShowMeta(
             tmdbId = 1399, title = "Il Trono di Spade", originalTitle = null, overview = null, firstAirYear = 2011,
             genres = emptyList(), posterPath = null, backdropPath = null, cast = emptyList(), seasons = emptyList(),
             fetchedMs = 7, logoPath = "/l.png", certification = "VM14", voteAverage = 8.5, numberOfSeasons = 8,
-            metaSchema = MetaSchema.CURRENT, textlessBackdropPath = "/ts.jpg",
+            metaSchema = MetaSchema.CURRENT, textlessBackdropPath = "/ts.jpg", textlessPosterPath = "/tsp.jpg",
         )
         val episodeMeta = EpisodeMeta(1, 1, "Titolo", null, null, null, runtimeMin = 62)
         val lib = Library(
@@ -94,6 +94,8 @@ class LibraryCompatTest {
         assertEquals(MetaSchema.CURRENT, back.movies.single().meta!!.metaSchema)
         assertEquals("/t.jpg", back.movies.single().meta!!.textlessBackdropPath)
         assertEquals("/ts.jpg", back.shows.single().meta!!.textlessBackdropPath)
+        assertEquals("/tp.jpg", back.movies.single().meta!!.textlessPosterPath)
+        assertEquals("/tsp.jpg", back.shows.single().meta!!.textlessPosterPath)
     }
 
     // File saved in F4/F5 (schema 2): it has logo, certification and collection, but not the backdrop without text.
@@ -139,6 +141,7 @@ class LibraryCompatTest {
         val lib = decode(f4Text)
         val movie = checkNotNull(lib.movies.single().meta)
         assertNull(movie.textlessBackdropPath)
+        assertNull(movie.textlessPosterPath)
         assertEquals(2, movie.metaSchema)
         assertEquals("/logo.png", movie.logoPath)
         assertEquals("/b.jpg", movie.backdropPath)
@@ -146,6 +149,7 @@ class LibraryCompatTest {
 
         val show = checkNotNull(lib.shows.single().meta)
         assertNull(show.textlessBackdropPath)
+        assertNull(show.textlessPosterPath)
         assertEquals(2, show.metaSchema)
         assertEquals("/gl.png", show.logoPath)
         assertEquals(8, show.numberOfSeasons)

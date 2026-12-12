@@ -29,23 +29,25 @@ class CatalogMapperTest {
     private fun movieMeta(
         id: Int, title: String, backdrop: String? = null, logo: String? = null,
         collection: CollectionRef? = null, releaseDate: String? = null, textless: String? = null,
+        textlessPoster: String? = null,
     ) = MovieMeta(
         tmdbId = id, title = title, originalTitle = null, overview = "Overview", releaseDate = releaseDate,
         runtimeMin = 94, genres = listOf("Thriller"), posterPath = "/p$id.jpg", backdropPath = backdrop,
         cast = listOf(CastMember("Actor", "Role", "/a.jpg"), CastMember("No role", " ", null)),
         voteAverage = 6.4, fetchedMs = 0L, logoPath = logo, certification = "T", collection = collection,
-        textlessBackdropPath = textless,
+        textlessBackdropPath = textless, textlessPosterPath = textlessPoster,
     )
 
     private fun movie(key: String, local: String, added: Long = 0L, meta: MovieMeta? = null, year: Int? = null,
                       path: String = "movies/$local.mkv") =
         MovieItem(key = key, localTitle = local, year = year, files = listOf(FileRef(path, 1L, 1L)), addedMs = added, meta = meta)
 
-    private fun showMeta(id: Int, title: String, backdrop: String? = null, logo: String? = null, textless: String? = null) = ShowMeta(
+    private fun showMeta(id: Int, title: String, backdrop: String? = null, logo: String? = null, textless: String? = null,
+                         textlessPoster: String? = null, poster: String? = null) = ShowMeta(
         tmdbId = id, title = title, originalTitle = null, overview = "Show overview", firstAirYear = 2016,
-        genres = emptyList(), posterPath = null, backdropPath = backdrop, cast = emptyList(),
+        genres = emptyList(), posterPath = poster, backdropPath = backdrop, cast = emptyList(),
         seasons = listOf(SeasonMeta(0, "Specials", null, null, 2), SeasonMeta(1, "Season 1", null, null, 10)),
-        fetchedMs = 0L, logoPath = logo, textlessBackdropPath = textless,
+        fetchedMs = 0L, logoPath = logo, textlessBackdropPath = textless, textlessPosterPath = textlessPoster,
     )
 
     private fun ep(s: Int, e: Int?, path: String = "shows/S${s}E$e.mkv", size: Long = 1L, title: String? = null) =
@@ -103,6 +105,33 @@ class CatalogMapperTest {
         assertEquals("https://image.tmdb.org/t/p/w300/l.png", m.logoSmallUrl)
         // w500 poster to crop into the 16:9 tile.
         assertEquals("https://image.tmdb.org/t/p/w500/p1.jpg", m.posterCropUrl)
+    }
+
+    @Test fun textlessPosterIsUsedOnlyForTheCrop() {
+        val m = CatalogMapper.movies(
+            lib(movies = listOf(movie("m:tmdb:1", "x", meta = movieMeta(1, "X", textlessPoster = "/tp.jpg")))),
+        ).single()
+        assertEquals("https://image.tmdb.org/t/p/w500/tp.jpg", m.posterCropUrl)
+        assertEquals(CatalogImages.poster("/p1.jpg"), m.posterUrl)
+        assertEquals(CatalogImages.posterLarge("/p1.jpg"), m.posterLargeUrl)
+
+        val s = CatalogMapper.shows(
+            lib(shows = listOf(show("s:tmdb:9", "Serie", listOf(ep(1, 1)), meta = showMeta(9, "Serie", poster = "/sp.jpg", textlessPoster = "/stp.jpg")))),
+        ).single()
+        assertEquals("https://image.tmdb.org/t/p/w500/stp.jpg", s.posterCropUrl)
+        assertEquals(CatalogImages.poster("/sp.jpg"), s.posterUrl)
+    }
+
+    @Test fun blankTextlessPosterFallsBackToPoster() {
+        val m = CatalogMapper.movies(
+            lib(movies = listOf(movie("m:tmdb:1", "x", meta = movieMeta(1, "X", textlessPoster = " ")))),
+        ).single()
+        assertEquals("https://image.tmdb.org/t/p/w500/p1.jpg", m.posterCropUrl)
+
+        val s = CatalogMapper.shows(
+            lib(shows = listOf(show("s:tmdb:9", "Serie", listOf(ep(1, 1)), meta = showMeta(9, "Serie", poster = "/sp.jpg", textlessPoster = "")))),
+        ).single()
+        assertEquals("https://image.tmdb.org/t/p/w500/sp.jpg", s.posterCropUrl)
     }
 
     @Test fun noPosterMeansNoCrop() {

@@ -26,7 +26,11 @@
       {"aspect_ratio": 1.778, "height": 1080, "iso_639_1": null, "file_path": "/nolang_few.jpg", "vote_average": 6.0, "vote_count": 3, "width": 1920},
       {"aspect_ratio": 1.778, "height": 2160, "iso_639_1": "xx", "file_path": "/xx_many.jpg", "vote_average": 6.0, "vote_count": 12, "width": 3840}
     ],
-    "posters": [{"file_path": "/ignored_poster.jpg", "iso_639_1": "it"}],
+    "posters": [
+      {"aspect_ratio": 0.667, "height": 3000, "iso_639_1": "it", "file_path": "/it_poster.jpg", "vote_average": 9.0, "vote_count": 50, "width": 2000},
+      {"aspect_ratio": 0.667, "height": 1500, "iso_639_1": null, "file_path": "/nolang_poster.jpg", "vote_average": 5.0, "vote_count": 4, "width": 1000},
+      {"aspect_ratio": 0.667, "height": 2250, "iso_639_1": "xx", "file_path": "/xx_poster.jpg", "vote_average": 5.0, "vote_count": 9, "width": 1500}
+    ],
     "logos": [
       {"aspect_ratio": 2.25, "height": 24, "iso_639_1": "en", "file_path": "/en_vector.svg", "vote_average": 9.0, "vote_count": 9, "width": 54},
       {"aspect_ratio": 2.4, "height": 400, "iso_3166_1": "FR", "iso_639_1": "fr", "file_path": "/fr_top.png", "vote_average": 8.0, "vote_count": 5, "width": 960},

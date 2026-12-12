@@ -32,7 +32,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -160,7 +159,7 @@ private val NoAutoScroll = object : BringIntoViewSpec {
 
 /**
  * Home rows ([HomeLogic.layout]) in a `LazyColumn` (250 dp tall in the caller). Each row has its own
- * `LazyListState` (saved) and `focusRestorer`; the first row goes up to [upFocus] (the selected tab).
+ * `LazyListState` (saved); up/down between rows uses the geometric focus search (adjacent tile, no `focusRestorer`); the first row goes up to [upFocus] (the selected tab).
  * [entryFocus] goes to the first card of the first row, [restoreFocus] to the card with key [restoreKey]
  * (chosen by the caller: on entry or when the focused card changes row; the row brings it into view).
  * [onCardFocused] receives the card's key and the catalog item (for the backdrop that follows).
@@ -228,7 +227,7 @@ internal fun HomeRows(
                     CompositionLocalProvider(LocalBringIntoViewSpec provides rowSpec) {
                         LazyRow(
                             state = rowState,
-                            modifier = Modifier.fillMaxWidth().focusRestorer(),
+                            modifier = Modifier.fillMaxWidth(),
                             // Below the tiles, room for the 1.08 focus scale.
                             contentPadding = PaddingValues(
                                 start = 48.dp,

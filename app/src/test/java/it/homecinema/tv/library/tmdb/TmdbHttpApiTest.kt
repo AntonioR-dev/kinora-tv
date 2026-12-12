@@ -106,6 +106,7 @@ class TmdbHttpApiTest {
         assertNull(m.certification)
         assertNull(m.collection)
         assertNull(m.textlessBackdropPath)
+        assertNull(m.textlessPosterPath)
         assertEquals(MetaSchema.CURRENT, m.metaSchema)
     }
 
@@ -121,6 +122,8 @@ class TmdbHttpApiTest {
         // English primary, square and small ones discarded; with equal vote between null and "xx" the vote count wins.
         assertEquals("/back105.jpg", m.backdropPath)
         assertEquals("/xx_many.jpg", m.textlessBackdropPath)
+        // The Italian poster has the best vote but a title on it: between null and "xx" the vote count wins.
+        assertEquals("/xx_poster.jpg", m.textlessPosterPath)
         assertEquals(MetaSchema.CURRENT, m.metaSchema)
         assertEquals(116, m.runtimeMin)
         assertEquals("Marty McFly", m.cast.single().character)
@@ -178,6 +181,7 @@ class TmdbHttpApiTest {
         assertNull(m.voteAverage)
         assertNull(m.numberOfSeasons)
         assertNull(m.textlessBackdropPath)
+        assertNull(m.textlessPosterPath)
         assertEquals(MetaSchema.CURRENT, m.metaSchema)
     }
 
@@ -192,6 +196,7 @@ class TmdbHttpApiTest {
         assertEquals(3, m.numberOfSeasons)
         // The primary backdrop has no language and is eligible: it wins even with fewer votes.
         assertEquals("/show_back.jpg", m.textlessBackdropPath)
+        assertEquals("/show_textless_poster.jpg", m.textlessPosterPath)
         assertEquals(MetaSchema.CURRENT, m.metaSchema)
         assertEquals(listOf(57, null), d.episodes.map { it.runtimeMin }) // 0 -> null
     }

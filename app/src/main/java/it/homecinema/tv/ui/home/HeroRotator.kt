@@ -76,6 +76,16 @@ class HeroRotator(
          */
         fun shouldRotate(resumed: Boolean, menuOpen: Boolean, homeVisible: Boolean, focusInRows: Boolean): Boolean =
             resumed && !menuOpen && homeVisible && !focusInRows
+
+        /**
+         * Item the hero follows right away when a card is focused: only on entry into the rows
+         * ([wasInRows] false), so the hero never shows a title other than the focused one.
+         * Between cards (already in the rows) null is returned and the [FOLLOW_DELAY_MS] wait applies.
+         */
+        fun <T> followOnFocus(wasInRows: Boolean, item: T?): T? = if (wasInRows) null else item
+
+        /** The rotation's advance resets the followed item only when focus is outside the rows. */
+        fun clearFollowOnAdvance(focusInRows: Boolean): Boolean = !focusInRows
     }
 }
 

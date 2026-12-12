@@ -49,8 +49,9 @@ private val TILE_LOGO_WIDTH = 119.dp
 private val TILE_LOGO_HEIGHT = 42.dp
 
 /**
- * Crop of the 2:3 poster into the 16:9 tile: the top 37% remains. Only one edge is cut,
- * and titles printed on posters (in the middle or at the bottom) almost always end up outside.
+ * Crop of the 2:3 poster into the 16:9 tile: the top 37% remains. The poster is the textless one
+ * from TMDb when available (the title is drawn on top); otherwise the localized poster, whose printed
+ * title (usually in the middle or at the bottom) mostly ends up outside the crop.
  */
 private val POSTER_CROP_ALIGNMENT = Alignment.TopCenter
 

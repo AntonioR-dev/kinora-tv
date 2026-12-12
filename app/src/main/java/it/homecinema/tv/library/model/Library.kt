@@ -7,12 +7,13 @@ object MetaSchema {
     /**
      * 1 = phase F2 metadata (no logo, certification, collection); 2 = F4/F5; 3 = backdrop without text
      * ([MovieMeta.textlessBackdropPath], [ShowMeta.textlessBackdropPath]); 4 = nearly square logos
-     * (aspect ratio >= 0.90, see `LogoPicker`).
+     * (aspect ratio >= 0.90, see `LogoPicker`); 5 = poster without text
+     * ([MovieMeta.textlessPosterPath], [ShowMeta.textlessPosterPath]) for the tiles cropped from the poster.
      *
      * Raising the number triggers a single detail call for every already matched title,
      * with no searches (see `MetadataEnricher.needsRefresh`).
      */
-    const val CURRENT = 4
+    const val CURRENT = 5
 }
 
 @Serializable
@@ -64,6 +65,8 @@ data class MovieMeta(
     // 4K graphics: backdrop without text for the 16:9 tiles. The default value is mandatory,
     // otherwise a file saved in F4 can no longer be read.
     val textlessBackdropPath: String? = null,
+    // Poster without text, to crop into the 16:9 tiles (same mandatory default).
+    val textlessPosterPath: String? = null,
 )
 
 /** TMDb collection (`belongs_to_collection`). */
@@ -131,6 +134,8 @@ data class ShowMeta(
     val metaSchema: Int = 1,
     // 4K graphics: backdrop without text (see MovieMeta).
     val textlessBackdropPath: String? = null,
+    // Poster without text (see MovieMeta).
+    val textlessPosterPath: String? = null,
 )
 
 @Serializable

@@ -144,7 +144,11 @@ fun HomeScreen(
         rotator = rotator,
         active = HeroRotator.shouldRotate(resumed, menuOpen, homeVisible, focusInRows),
         // The followed backdrop stays until the rotation moves on to the next one.
-        onAdvance = { followed = null },
+        // Reads the current state, not the value captured at composition: with focus in the rows
+        // the followed item (the focused card) must stay.
+        onAdvance = {
+            if (HeroRotator.clearFollowOnAdvance(contentHasFocus || wasInRows)) followed = null
+        },
     )
     LaunchedEffect(focusedItem, focusInRows) {
         val target = focusedItem
@@ -359,6 +363,9 @@ fun HomeScreen(
                             restoreKey = restoreKey,
                             itemOf = { byKey[it] },
                             onCardFocused = { key, item ->
+                                // On entry into the rows follow the focused card at once; the 400 ms delay
+                                // applies only between one card and the next.
+                                HeroRotator.followOnFocus(wasInRows, item)?.let { followed = it }
                                 wasInRows = true
                                 homeFocusKey = key
                                 focusedItem = item

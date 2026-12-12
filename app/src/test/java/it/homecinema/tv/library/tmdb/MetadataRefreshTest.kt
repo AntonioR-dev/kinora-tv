@@ -118,7 +118,7 @@ class MetadataRefreshTest {
     // 4K graphics: schema 3 adds the textless backdrop. Titles saved in F4/F5 (schema 2)
     // make a single details call, never a search.
     @Test fun schema2MovieSingleDetailsCallWithTextlessBackdrop() = runTest {
-        assertEquals(4, MetaSchema.CURRENT)
+        assertEquals(5, MetaSchema.CURRENT)
         val api = FakeApi()
         val r = enricher(api).enrich(lib(movies = listOf(oldMovie("Contact", 10, schema = 2))))
         assertEquals(listOf(10), api.movieCalls)
