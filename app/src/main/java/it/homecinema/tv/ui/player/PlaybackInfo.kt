@@ -2,6 +2,7 @@ package it.homecinema.tv.ui.player
 
 import it.homecinema.tv.ui.catalog.CatalogItem
 import it.homecinema.tv.ui.catalog.EpisodeUi
+import it.homecinema.tv.ui.catalog.FormatStrings
 import it.homecinema.tv.ui.catalog.Formats
 import it.homecinema.tv.ui.catalog.MovieDetailModel
 import it.homecinema.tv.ui.detail.DetailLogic
@@ -23,14 +24,14 @@ data class PlaybackInfo(
         fun movie(item: CatalogItem): PlaybackInfo = PlaybackInfo(title = item.title, logoUrl = item.logoUrl)
 
         /** Movie with plot and tab data: year, runtime, genres, rating. */
-        fun movie(detail: MovieDetailModel): PlaybackInfo = movie(detail.item).copy(
+        fun movie(detail: MovieDetailModel, fmt: FormatStrings): PlaybackInfo = movie(detail.item).copy(
             overview = detail.overview,
-            facts = DetailLogic.movieMetaParts(detail.item) + listOfNotNull(detail.certification),
+            facts = DetailLogic.movieMetaParts(detail.item, fmt) + listOfNotNull(detail.certification),
         )
 
         /** The episode title, or its short code ("S1 E3") if missing; above it, "Show · S1 E3". */
-        fun episode(show: CatalogItem, ep: EpisodeUi): PlaybackInfo {
-            val code = Formats.shortCode(ep.season, ep.episode)
+        fun episode(show: CatalogItem, ep: EpisodeUi, fmt: FormatStrings): PlaybackInfo {
+            val code = Formats.shortCode(ep.season, ep.episode, fmt)
             return PlaybackInfo(
                 title = ep.title?.takeIf { it.isNotBlank() } ?: code,
                 subtitle = "${show.title} · $code",

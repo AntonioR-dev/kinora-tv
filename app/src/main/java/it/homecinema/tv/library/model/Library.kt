@@ -67,6 +67,8 @@ data class MovieMeta(
     val textlessBackdropPath: String? = null,
     // Poster without text, to crop into the 16:9 tiles (same mandatory default).
     val textlessPosterPath: String? = null,
+    // Language the metadata was fetched in (BCP-47, e.g. "en-US"). null = saved before the setting existed = "it-IT".
+    val metaLanguage: String? = null,
 )
 
 /** TMDb collection (`belongs_to_collection`). */
@@ -136,6 +138,8 @@ data class ShowMeta(
     val textlessBackdropPath: String? = null,
     // Poster without text (see MovieMeta).
     val textlessPosterPath: String? = null,
+    // Language of the metadata (see MovieMeta).
+    val metaLanguage: String? = null,
 )
 
 @Serializable

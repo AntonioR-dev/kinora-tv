@@ -145,12 +145,20 @@ class LibraryRepository(
      * dropped like [refresh]: a refresh publishes its own merged library and would overwrite a concurrent
      * rematch). The running job finishes with the key it started with; the queued rematch uses the new one.
      * Returns the job that is running now (or the new one). Does nothing without a library in memory.
+     *
+     * [cancelRunning]: a running REMATCH is cancelled and replaced (like [refresh] does) instead of being waited for,
+     * because it would finish with an outdated setting (metadata language changed). A running refresh is still
+     * waited for: the queued rematch starts right after it.
      */
-    fun rematch(): Job = synchronized(epochLock) {
+    fun rematch(cancelRunning: Boolean = false): Job = synchronized(epochLock) {
         val running = current
         if (running?.isActive == true) {
-            pendingRematch.set(true)
-            return@synchronized running
+            if (!(cancelRunning && currentIsRematch)) {
+                pendingRematch.set(true)
+                return@synchronized running
+            }
+            running.cancel()
+            pendingRematch.set(false)
         }
         val myEpoch = epoch
         currentIsRematch = true

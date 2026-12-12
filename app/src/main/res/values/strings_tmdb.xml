@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="tmdb_settings_title">TMDb</string>
+    <string name="tmdb_settings_title" translatable="false">TMDb</string>
     <string name="tmdb_settings_status">Status</string>
     <string name="tmdb_settings_status_none">Not configured</string>
     <string name="tmdb_settings_status_configured">Configured</string>
@@ -27,4 +27,7 @@
     <string name="tmdb_settings_help">Get a free key at themoviedb.org: Settings, then API (www.themoviedb.org/settings/api). Enter the API Key (v3).</string>
     <string name="tmdb_settings_show">Show</string>
     <string name="tmdb_settings_hide">Hide</string>
+    <string name="tmdb_meta_language_title">Metadata language</string>
+    <string name="tmdb_meta_language_system_with">Same as the interface (%1$s)</string>
+    <string name="tmdb_meta_language_help">Titles, descriptions, genres, logos and age ratings come from TMDb in this language. Changing it downloads all your metadata again; progress is shown while it runs.</string>
 </resources>

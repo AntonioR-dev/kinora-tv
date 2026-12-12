@@ -56,6 +56,8 @@ import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import it.homecinema.tv.R
+import it.homecinema.tv.ui.catalog.FormatStrings
+import it.homecinema.tv.ui.catalog.rememberFormatStrings
 import it.homecinema.tv.ui.catalog.EpisodeUi
 import it.homecinema.tv.ui.components.FOCUSED_CARD_SCALE
 import it.homecinema.tv.ui.components.ProgressBar
@@ -288,6 +290,7 @@ private fun SeasonChips(episodes: PlayerEpisodes, shownSeason: Int, focus: Playe
 @Composable
 private fun EpisodeCards(episodes: PlayerEpisodes, shownSeason: Int, focusedEpisode: Int?) {
     val season = episodes.seasons[shownSeason]
+    val fmt = rememberFormatStrings()
     key(shownSeason) {
         val state = rememberLazyListState(
             initialFirstVisibleItemIndex = if (shownSeason == episodes.seasonIndex) (episodes.episodeIndex - 1).coerceAtLeast(0) else 0,
@@ -310,6 +313,7 @@ private fun EpisodeCards(episodes: PlayerEpisodes, shownSeason: Int, focusedEpis
                 EpisodeCard(
                     ep,
                     episodes.fallbackImageUrl,
+                    fmt,
                     focused = index == focusedEpisode,
                     nowPlaying = shownSeason == episodes.seasonIndex && index == episodes.episodeIndex,
                 )
@@ -323,7 +327,7 @@ private fun EpisodeCards(episodes: PlayerEpisodes, shownSeason: Int, focusedEpis
  * watched, progress bar, code and title below; the current episode carries "Now playing".
  */
 @Composable
-private fun EpisodeCard(ep: EpisodeUi, fallbackImageUrl: String?, focused: Boolean, nowPlaying: Boolean) {
+private fun EpisodeCard(ep: EpisodeUi, fallbackImageUrl: String?, fmt: FormatStrings, focused: Boolean, nowPlaying: Boolean) {
     val shape = RoundedCornerShape(10.dp)
     val context = LocalPlatformContext.current
     val density = LocalDensity.current
@@ -360,7 +364,7 @@ private fun EpisodeCard(ep: EpisodeUi, fallbackImageUrl: String?, focused: Boole
             if (dim && imageUrl != null && !failed) Box(Modifier.fillMaxSize().background(Scrim.copy(alpha = 0.55f)))
             if (imageUrl == null || failed || dim) {
                 Text(
-                    DetailLogic.episodeFallbackText(ep),
+                    DetailLogic.episodeFallbackText(ep, fmt),
                     style = MaterialTheme.typography.titleMedium,
                     color = Light,
                     textAlign = TextAlign.Center,

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tmdb_settings_status">Status</string>
+    <string name="tmdb_settings_status_none">Nicht eingerichtet</string>
+    <string name="tmdb_settings_status_configured">Eingerichtet</string>
+    <string name="tmdb_settings_status_checking">Wird geprüft…</string>
+    <string name="tmdb_settings_status_valid">Gültig</string>
+    <string name="tmdb_settings_status_invalid">Ungültig</string>
+    <string name="tmdb_settings_status_unreachable">TMDb nicht erreichbar</string>
+    <string name="tmdb_settings_source">Verwendeter Schlüssel</string>
+    <string name="tmdb_settings_source_user">Eigener Schlüssel</string>
+    <string name="tmdb_settings_source_build">Integrierter Testschlüssel (nur Testversionen)</string>
+    <string name="tmdb_settings_enter">Schlüssel eingeben</string>
+    <string name="tmdb_settings_change">Schlüssel ändern</string>
+    <string name="tmdb_settings_verify">Schlüssel prüfen</string>
+    <string name="tmdb_settings_remove">Schlüssel entfernen</string>
+    <string name="tmdb_settings_remove_message">TMDb-Schlüssel entfernen? Bereits zugeordnete Titel behalten ihre Daten, neue werden erst nach erneuter Eingabe eines Schlüssels zugeordnet.</string>
+    <string name="tmdb_settings_remove_yes">Schlüssel entfernen</string>
+    <string name="tmdb_settings_field_label">TMDb-API-Schlüssel</string>
+    <string name="tmdb_settings_bad_format">Das sieht nicht nach einem TMDb-Schlüssel aus. API-Schlüssel (v3) verwenden: 32 Buchstaben und Ziffern.</string>
+    <string name="tmdb_settings_rejected">TMDb hat diesen Schlüssel abgelehnt. Er wurde nicht gespeichert.</string>
+    <string name="tmdb_settings_saved_unverified">Gespeichert, nicht geprüft: TMDb nicht erreichbar.</string>
+    <string name="tmdb_settings_saved">Schlüssel gespeichert. Mediathek wird zugeordnet…</string>
+    <string name="tmdb_settings_save_failed">Der Schlüssel konnte auf diesem Gerät nicht gespeichert werden.</string>
+    <string name="tmdb_settings_remove_failed">Der Schlüssel konnte nicht entfernt werden.</string>
+    <string name="tmdb_settings_help">Kostenlosen Schlüssel auf themoviedb.org holen: Einstellungen, dann API (www.themoviedb.org/settings/api). API-Schlüssel (v3) eingeben.</string>
+    <string name="tmdb_settings_show">Anzeigen</string>
+    <string name="tmdb_settings_hide">Verbergen</string>
+    <string name="tmdb_meta_language_title">Sprache der Metadaten</string>
+    <string name="tmdb_meta_language_system_with">Wie die Oberfläche (%1$s)</string>
+    <string name="tmdb_meta_language_help">Titel, Beschreibungen, Genres, Logos und Altersfreigaben kommen in dieser Sprache von TMDb. Eine Änderung lädt alle Metadaten neu; der Fortschritt wird währenddessen angezeigt.</string>
+</resources>

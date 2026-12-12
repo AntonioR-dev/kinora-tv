@@ -1,6 +1,7 @@
 package it.homecinema.tv.ui.detail
 
 import it.homecinema.tv.library.model.FileRef
+import it.homecinema.tv.ui.catalog.EN_FORMATS
 import it.homecinema.tv.ui.catalog.CatalogItem
 import it.homecinema.tv.ui.catalog.EpisodeUi
 import it.homecinema.tv.ui.catalog.MediaType
@@ -31,8 +32,8 @@ class DetailLogicTest {
         assertEquals(42, DetailLogic.remainingMinutes(progress(pos = 52 * 60_000L, dur = 94 * 60_000L)))
         assertEquals(1, DetailLogic.remainingMinutes(progress(pos = 0L, dur = 1_000L)))
         assertEquals(2, DetailLogic.remainingMinutes(progress(pos = 0L, dur = 60_001L)))
-        assertEquals("42 min", DetailLogic.remainingText(progress(52 * 60_000L, 94 * 60_000L)))
-        assertEquals("1 h 2 min", DetailLogic.remainingText(progress(0L, 62 * 60_000L)))
+        assertEquals("42 min", DetailLogic.remainingText(progress(52 * 60_000L, 94 * 60_000L), EN_FORMATS))
+        assertEquals("1 h 2 min", DetailLogic.remainingText(progress(0L, 62 * 60_000L), EN_FORMATS))
     }
 
     @Test fun remainingMinutesNotComputable() {
@@ -78,8 +79,8 @@ class DetailLogicTest {
             genres = listOf("Thriller", "Espionage", "Drama", "Mystery"), runtimeMin = 94, seasonCount = null,
             collection = null, tmdbId = null, addedMs = 0L, unmatched = false,
         )
-        assertEquals(listOf("2025", "1 h 34 min", "Thriller", "Espionage", "Drama"), DetailLogic.movieMetaParts(item))
-        assertEquals(emptyList<String>(), DetailLogic.movieMetaParts(item.copy(year = null, runtimeMin = 0, genres = emptyList())))
+        assertEquals(listOf("2025", "1 h 34 min", "Thriller", "Espionage", "Drama"), DetailLogic.movieMetaParts(item, EN_FORMATS))
+        assertEquals(emptyList<String>(), DetailLogic.movieMetaParts(item.copy(year = null, runtimeMin = 0, genres = emptyList()), EN_FORMATS))
     }
 
     @Test fun fileAndSizes() {
@@ -111,9 +112,9 @@ class DetailLogicTest {
     }
 
     @Test fun episodeTexts() {
-        assertEquals("S1 E3 · Nebraska", DetailLogic.episodeHeadline(ep(1, 3, "Nebraska")))
-        assertEquals("S1 E3", DetailLogic.episodeHeadline(ep(1, 3, " ")))
-        assertEquals("E5", DetailLogic.episodeFallbackText(ep(1, 5)))
+        assertEquals("S1 E3 · Nebraska", DetailLogic.episodeHeadline(ep(1, 3, "Nebraska"), EN_FORMATS))
+        assertEquals("S1 E3", DetailLogic.episodeHeadline(ep(1, 3, " "), EN_FORMATS))
+        assertEquals("E5", DetailLogic.episodeFallbackText(ep(1, 5), EN_FORMATS))
         assertEquals("Nebraska · Watched", DetailLogic.episodeSubtitle(ep(1, 3, "Nebraska", watched = true), "Watched"))
         assertEquals("Nebraska", DetailLogic.episodeSubtitle(ep(1, 3, "Nebraska"), "Watched"))
         assertEquals("Watched", DetailLogic.episodeSubtitle(ep(1, 3, null, watched = true), "Watched"))

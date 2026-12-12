@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Bilingual on purpose: stays findable if the wrong language was picked. -->
+    <string name="language_title" translatable="false">Language / Lingua</string>
+    <string name="language_system">System</string>
+</resources>

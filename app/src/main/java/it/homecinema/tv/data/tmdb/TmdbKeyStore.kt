@@ -17,7 +17,7 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-private val Context.tmdbDataStore by preferencesDataStore(name = "tmdb")
+internal val Context.tmdbDataStore by preferencesDataStore(name = "tmdb")
 
 /**
  * The TMDb key typed by the user, encrypted with an Android Keystore key (AES/GCM, own alias) and stored

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tmdb_settings_status">État</string>
+    <string name="tmdb_settings_status_none">Non configurée</string>
+    <string name="tmdb_settings_status_configured">Configurée</string>
+    <string name="tmdb_settings_status_checking">Vérification…</string>
+    <string name="tmdb_settings_status_valid">Valide</string>
+    <string name="tmdb_settings_status_invalid">Invalide</string>
+    <string name="tmdb_settings_status_unreachable">TMDb injoignable</string>
+    <string name="tmdb_settings_source">Clé utilisée</string>
+    <string name="tmdb_settings_source_user">Votre clé</string>
+    <string name="tmdb_settings_source_build">Clé de test intégrée (versions de test uniquement)</string>
+    <string name="tmdb_settings_enter">Saisir la clé</string>
+    <string name="tmdb_settings_change">Changer la clé</string>
+    <string name="tmdb_settings_verify">Vérifier la clé</string>
+    <string name="tmdb_settings_remove">Supprimer la clé</string>
+    <string name="tmdb_settings_remove_message">Supprimer votre clé TMDb ? Les titres déjà associés conservent leurs données, mais les nouveaux ne seront pas associés tant que vous n’aurez pas saisi de nouvelle clé.</string>
+    <string name="tmdb_settings_remove_yes">Supprimer la clé</string>
+    <string name="tmdb_settings_field_label">Clé d’API TMDb</string>
+    <string name="tmdb_settings_bad_format">Cela ne ressemble pas à une clé TMDb. Utilisez la clé d’API (v3) : 32 lettres et chiffres.</string>
+    <string name="tmdb_settings_rejected">TMDb a refusé cette clé. Elle n’a pas été enregistrée.</string>
+    <string name="tmdb_settings_saved_unverified">Enregistrée, non vérifiée : TMDb est injoignable.</string>
+    <string name="tmdb_settings_saved">Clé enregistrée. Association de votre bibliothèque…</string>
+    <string name="tmdb_settings_save_failed">Impossible d’enregistrer la clé sur cet appareil.</string>
+    <string name="tmdb_settings_remove_failed">Impossible de supprimer la clé.</string>
+    <string name="tmdb_settings_help">Obtenez une clé gratuite sur themoviedb.org : Paramètres, puis API (www.themoviedb.org/settings/api). Saisissez la clé d’API (v3).</string>
+    <string name="tmdb_settings_show">Afficher</string>
+    <string name="tmdb_settings_hide">Masquer</string>
+    <string name="tmdb_meta_language_title">Langue des métadonnées</string>
+    <string name="tmdb_meta_language_system_with">Comme l’interface (%1$s)</string>
+    <string name="tmdb_meta_language_help">Les titres, descriptions, genres, logos et classifications d’âge viennent de TMDb dans cette langue. Si vous la modifiez, toutes vos métadonnées seront de nouveau téléchargées ; la progression s’affiche pendant l’opération.</string>
+</resources>

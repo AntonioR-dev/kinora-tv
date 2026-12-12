@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tmdb_settings_status">Estado</string>
+    <string name="tmdb_settings_status_none">No configurada</string>
+    <string name="tmdb_settings_status_configured">Configurada</string>
+    <string name="tmdb_settings_status_checking">Comprobando…</string>
+    <string name="tmdb_settings_status_valid">Válida</string>
+    <string name="tmdb_settings_status_invalid">No válida</string>
+    <string name="tmdb_settings_status_unreachable">TMDb inaccesible</string>
+    <string name="tmdb_settings_source">Clave en uso</string>
+    <string name="tmdb_settings_source_user">Tu clave</string>
+    <string name="tmdb_settings_source_build">Clave de prueba integrada (solo versiones de prueba)</string>
+    <string name="tmdb_settings_enter">Introducir clave</string>
+    <string name="tmdb_settings_change">Cambiar clave</string>
+    <string name="tmdb_settings_verify">Verificar clave</string>
+    <string name="tmdb_settings_remove">Quitar clave</string>
+    <string name="tmdb_settings_remove_message">¿Quitar tu clave de TMDb? Los títulos ya identificados conservan sus datos, pero los nuevos no se identificarán hasta que vuelvas a introducir una clave.</string>
+    <string name="tmdb_settings_remove_yes">Quitar la clave</string>
+    <string name="tmdb_settings_field_label">Clave de API de TMDb</string>
+    <string name="tmdb_settings_bad_format">No parece una clave de TMDb. Usa la clave de API (v3): 32 caracteres entre letras y números.</string>
+    <string name="tmdb_settings_rejected">TMDb rechazó esta clave. No se guardó.</string>
+    <string name="tmdb_settings_saved_unverified">Guardada sin verificar: TMDb inaccesible.</string>
+    <string name="tmdb_settings_saved">Clave guardada. Identificando tu biblioteca…</string>
+    <string name="tmdb_settings_save_failed">No se pudo guardar la clave en este dispositivo.</string>
+    <string name="tmdb_settings_remove_failed">No se pudo quitar la clave.</string>
+    <string name="tmdb_settings_help">Consigue una clave gratis en themoviedb.org: Ajustes, luego API (www.themoviedb.org/settings/api). Introduce la clave de API (v3).</string>
+    <string name="tmdb_settings_show">Mostrar</string>
+    <string name="tmdb_settings_hide">Ocultar</string>
+    <string name="tmdb_meta_language_title">Idioma de los metadatos</string>
+    <string name="tmdb_meta_language_system_with">Igual que la interfaz (%1$s)</string>
+    <string name="tmdb_meta_language_help">Títulos, descripciones, géneros, logotipos y clasificaciones por edad llegan de TMDb en este idioma. Al cambiarlo se descargan de nuevo todos tus metadatos; el progreso se muestra mientras tanto.</string>
+</resources>

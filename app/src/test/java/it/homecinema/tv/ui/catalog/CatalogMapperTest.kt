@@ -170,16 +170,16 @@ class CatalogMapperTest {
     @Test fun episodeStillComesFromTheOriginalSize() {
         val key = "s:tmdb:9"
         val l = lib(shows = listOf(show(key, "Serie", listOf(ep(1, 1, title = "Pilot")), meta = showMeta(9, "Serie"))))
-        val d = CatalogMapper.showDetail(l, key, UserState())!!
+        val d = CatalogMapper.showDetail(l, key, UserState(), EN_FORMATS)!!
         assertEquals("https://image.tmdb.org/t/p/original/still.jpg", d.seasons.single().episodes.single().stillUrl)
     }
 
     @Test fun nullLibrary() {
         assertTrue(CatalogMapper.movies(null).isEmpty())
-        val home = CatalogMapper.home(null, UserState(), now)
+        val home = CatalogMapper.home(null, UserState(), now, EN_FORMATS)
         assertTrue(home.movies.isEmpty() && home.continueWatching.isEmpty() && home.heroPool.isEmpty())
         assertNull(CatalogMapper.movieDetail(null, "m:1", UserState()))
-        assertNull(CatalogMapper.showDetail(lib(), "s:1", UserState()))
+        assertNull(CatalogMapper.showDetail(lib(), "s:1", UserState(), EN_FORMATS))
     }
 
     @Test fun localSeasonsAreCounted() {
@@ -191,7 +191,7 @@ class CatalogMapperTest {
 
     @Test fun movieAndShowRowsHoldTheMostRecent() {
         val movies = (1..25).map { movie("m:$it", "Movie $it", added = it.toLong()) }
-        val home = CatalogMapper.home(lib(movies = movies), UserState(), now)
+        val home = CatalogMapper.home(lib(movies = movies), UserState(), now, EN_FORMATS)
         assertEquals(20, home.movies.size)
         assertEquals("m:25", home.movies.first().key)
     }
@@ -209,13 +209,13 @@ class CatalogMapperTest {
                 "m:gone" to Favorite(UserMediaType.MOVIE, atMs = 40),
             ),
         )
-        assertEquals(listOf("s:d", "m:c", "m:a"), CatalogMapper.home(l, user, now).favorites.map { it.key })
+        assertEquals(listOf("s:d", "m:c", "m:a"), CatalogMapper.home(l, user, now, EN_FORMATS).favorites.map { it.key })
     }
 
     @Test fun favoriteIsFoundByTmdbId() {
         val l = lib(movies = listOf(movie("m:tmdb:7", "x", meta = movieMeta(7, "Seven"))))
         val user = UserState(favorites = mapOf("m:old:" to Favorite(UserMediaType.MOVIE, tmdbId = 7, atMs = 1)))
-        assertEquals(listOf("m:tmdb:7"), CatalogMapper.home(l, user, now).favorites.map { it.key })
+        assertEquals(listOf("m:tmdb:7"), CatalogMapper.home(l, user, now, EN_FORMATS).favorites.map { it.key })
         assertTrue(CatalogMapper.movieDetail(l, "m:tmdb:7", user)!!.isFavorite)
     }
 
@@ -233,7 +233,7 @@ class CatalogMapperTest {
                 "m:gone" to progress(UserMediaType.MOVIE, "m:gone", updated = 400),
             ),
         )
-        val cw = CatalogMapper.home(l, user, now).continueWatching
+        val cw = CatalogMapper.home(l, user, now, EN_FORMATS).continueWatching
         assertEquals(listOf(showKey, "m:a"), cw.map { it.itemKey })
         val first = cw[0]
         assertEquals(epKey(showKey, 1, 3), first.ref.mediaKey)
@@ -255,13 +255,13 @@ class CatalogMapperTest {
                 movie("m:4", "d", added = 2, meta = movieMeta(4, "Four", backdrop = "/b4.jpg", logo = "/l4.png")),
             ) + (10..30).map { movie("m:$it", "x$it", added = 0, meta = movieMeta(it, "Movie $it", backdrop = "/b$it.jpg")) },
         )
-        val pool = CatalogMapper.home(l, UserState(), now).heroPool
+        val pool = CatalogMapper.home(l, UserState(), now, EN_FORMATS).heroPool
         assertEquals(10, pool.size)
         assertTrue(pool.all { it.backdropUrl != null })
         assertEquals(listOf("m:2", "m:4", "m:1"), pool.take(3).map { it.key })
         assertTrue(pool.none { it.key == "m:3" })
         // Same day, same set.
-        assertEquals(pool, CatalogMapper.home(l, UserState(), now + 1000).heroPool)
+        assertEquals(pool, CatalogMapper.home(l, UserState(), now + 1000, EN_FORMATS).heroPool)
     }
 
     // --- Movies ---
@@ -303,7 +303,7 @@ class CatalogMapperTest {
     @Test fun onlyLocalSeasonsWithSpecialsLast() {
         val key = "s:a"
         val l = lib(shows = listOf(show(key, "A", listOf(ep(2, 1), ep(0, 1), ep(1, 2), ep(1, 1)), meta = showMeta(5, "A"))))
-        val d = CatalogMapper.showDetail(l, key, UserState())!!
+        val d = CatalogMapper.showDetail(l, key, UserState(), EN_FORMATS)!!
         assertEquals(listOf(1, 2, 0), d.seasons.map { it.number })
         assertEquals(listOf("Season 1", null, "Specials"), d.seasons.map { it.name })
         assertEquals(listOf("S01 E01", "S01 E02"), d.seasons[0].episodes.map { it.code })
@@ -312,7 +312,7 @@ class CatalogMapperTest {
     @Test fun duplicateEpisodesAppearOnce() {
         val key = "s:a"
         val l = lib(shows = listOf(show(key, "A", listOf(ep(1, 1, "a/1.mkv", 10), ep(1, 1, "b/1.mkv", 20), ep(1, 2)))))
-        val eps = CatalogMapper.showDetail(l, key, UserState())!!.seasons.single().episodes
+        val eps = CatalogMapper.showDetail(l, key, UserState(), EN_FORMATS)!!.seasons.single().episodes
         assertEquals(2, eps.size)
         assertEquals("b/1.mkv", eps[0].file.path)
         assertEquals(eps.size, eps.map { it.ref.mediaKey }.distinct().size)
@@ -328,7 +328,7 @@ class CatalogMapperTest {
                 epKey(key, 1, 2) to progress(UserMediaType.EPISODE, key, 90, 1, 2),
             ),
         )
-        val d = CatalogMapper.showDetail(l, key, user)!!
+        val d = CatalogMapper.showDetail(l, key, user, EN_FORMATS)!!
         assertEquals(1, d.startSeason)
         assertEquals(epKey(key, 1, 2), d.startEpisodeKey)
         val e12 = d.seasons[0].episodes[1]
@@ -348,7 +348,7 @@ class CatalogMapperTest {
                 epKey(key, 2, 1) to watched(2, 1),
             ),
         )
-        val d = CatalogMapper.showDetail(l, key, user)!!
+        val d = CatalogMapper.showDetail(l, key, user, EN_FORMATS)!!
         assertEquals(2, d.startSeason)
         assertEquals(epKey(key, 2, 2), d.startEpisodeKey)
         assertFalse(d.allWatched)
@@ -357,7 +357,7 @@ class CatalogMapperTest {
     @Test fun startIsTheFirstOfTheLowestSeason() {
         val key = "s:a"
         val l = lib(shows = listOf(show(key, "A", listOf(ep(0, 1), ep(3, 2), ep(3, 1), ep(4, 1)))))
-        val d = CatalogMapper.showDetail(l, key, UserState())!!
+        val d = CatalogMapper.showDetail(l, key, UserState(), EN_FORMATS)!!
         assertEquals(3, d.startSeason)
         assertEquals(epKey(key, 3, 1), d.startEpisodeKey)
     }
@@ -366,7 +366,7 @@ class CatalogMapperTest {
         val key = "s:a"
         val l = lib(shows = listOf(show(key, "A", listOf(ep(1, 1), ep(1, 2)))))
         val user = UserState(watched = mapOf(epKey(key, 1, 1) to watched(1, 1), epKey(key, 1, 2) to watched(1, 2)))
-        val d = CatalogMapper.showDetail(l, key, user)!!
+        val d = CatalogMapper.showDetail(l, key, user, EN_FORMATS)!!
         assertEquals(epKey(key, 1, 1), d.startEpisodeKey)
         assertTrue(d.allWatched)
     }
@@ -374,7 +374,7 @@ class CatalogMapperTest {
     @Test fun onlySpecials() {
         val key = "s:a"
         val l = lib(shows = listOf(show(key, "Doctor Who Special", listOf(ep(0, 2), ep(0, 1)))))
-        val d = CatalogMapper.showDetail(l, key, UserState())!!
+        val d = CatalogMapper.showDetail(l, key, UserState(), EN_FORMATS)!!
         assertEquals(0, d.startSeason)
         assertEquals(epKey(key, 0, 1), d.startEpisodeKey)
     }
@@ -383,7 +383,7 @@ class CatalogMapperTest {
         val key = "s:a"
         val path = "shows/Christmas Special.mkv"
         val l = lib(shows = listOf(show(key, "A", listOf(ep(1, null, path), ep(1, 1)))))
-        val d = CatalogMapper.showDetail(l, key, UserState())!!
+        val d = CatalogMapper.showDetail(l, key, UserState(), EN_FORMATS)!!
         val eps = d.seasons.single().episodes
         assertEquals(listOf(1, null), eps.map { it.episode })
         assertEquals(MediaKeys.episode(key, 1, null, path), eps[1].ref.mediaKey)
@@ -396,7 +396,7 @@ class CatalogMapperTest {
         val user = UserState(
             watched = mapOf("e:s:old#1:1" to Watched(UserMediaType.EPISODE, tmdbId = 9, season = 1, episode = 1, atMs = 1)),
         )
-        val d = CatalogMapper.showDetail(l, key, user)!!
+        val d = CatalogMapper.showDetail(l, key, user, EN_FORMATS)!!
         assertTrue(d.seasons.single().episodes.single().watched)
         assertTrue(d.allWatched)
         assertEquals(UserMediaType.SHOW, d.ref.type)

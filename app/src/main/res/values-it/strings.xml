@@ -1,12 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Kinora</string>
     <string name="menu">Menu</string>
     <string name="tab_home">Home</string>
     <string name="tab_movies">Film</string>
     <string name="tab_series">Serie TV</string>
-    <string name="row_continue">Continua a guardare</string>
-    <string name="placeholder_item">Elemento %1$d</string>
     <string name="settings">Impostazioni</string>
     <string name="network">Rete</string>
     <string name="field_host">PC (IP o nome)</string>
@@ -16,11 +13,8 @@
     <string name="field_password">Password</string>
     <string name="field_domain">Dominio (facoltativo)</string>
     <string name="password_saved">Salvata</string>
-    <string name="ok">OK</string>
     <string name="connect">Connetti e salva come predefinita</string>
-    <string name="browse">Sfoglia la cartella salvata</string>
     <string name="connecting">Connessione in corso…</string>
-    <string name="connected">Connesso</string>
     <string name="loading">Caricamento…</string>
     <string name="retry">Riprova</string>
     <string name="empty_folder">Nessuna cartella o video qui.</string>
@@ -38,11 +32,8 @@
     <string name="error_folder">Cartella o file non trovato nella condivisione.</string>
     <string name="error_generic">Errore di collegamento al PC.</string>
     <string name="error_audio">Il formato audio di questo video non è ancora supportato.</string>
-    <string name="discover">Cerca PC in rete</string>
-    <string name="discovery_title">PC in rete</string>
     <string name="discovery_running">Ricerca in corso…</string>
     <string name="discovery_empty">Nessun PC trovato. Controlla che sia acceso e con la condivisione attiva.</string>
-    <string name="discovery_pick">Scegli il PC con la cartella condivisa.</string>
     <string name="discovery_again">Cerca di nuovo</string>
     <string name="network_saved">Cartella salvata</string>
     <string name="network_saved_empty">Nessuna cartella salvata.</string>
@@ -54,7 +45,11 @@
     <string name="open">Apri</string>
     <string name="verify">Verifica connessione</string>
     <string name="verify_running">Verifica in corso…</string>
-    <string name="verify_ok">Connessione riuscita: %1$d elementi</string>
+    <plurals name="verify_ok">
+        <item quantity="one">Connessione riuscita: %1$d elemento</item>
+        <item quantity="many">Connessione riuscita: %1$d elementi</item>
+        <item quantity="other">Connessione riuscita: %1$d elementi</item>
+    </plurals>
     <string name="remove">Rimuovi</string>
     <string name="remove_message">Rimuovere la cartella salvata? La password salvata verrà cancellata e dovrai scriverla di nuovo.</string>
     <string name="remove_yes">Rimuovi e cancella la password</string>

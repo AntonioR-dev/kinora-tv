@@ -17,7 +17,7 @@ data class TmdbCandidate(
 /** Only the requested seasons. */
 data class ShowDetails(val meta: ShowMeta, val episodes: List<EpisodeMeta>)
 
-/** The language is fixed (it-IT) inside the implementation. */
+/** The metadata language is chosen when the implementation is created (see [TmdbHttpApi]), not per call. */
 interface TmdbApi {
     suspend fun searchMovies(query: String, year: Int?): List<TmdbCandidate>
     suspend fun searchShows(query: String, year: Int?): List<TmdbCandidate>

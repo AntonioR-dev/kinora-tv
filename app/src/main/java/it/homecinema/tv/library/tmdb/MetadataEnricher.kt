@@ -31,6 +31,12 @@ class MetadataEnricher(
     private val apiProvider: suspend () -> TmdbApi?,
     private val clock: () -> Long,
     private val parallelism: Int = 3,
+    /** Metadata language (BCP-47 tag), read once at the start of every [enrich]. */
+    private val languageProvider: suspend () -> String = { MetadataLanguage.LEGACY },
+    /** Language of the one retry of a search that was not confident (null = no retry), given the chosen language. */
+    private val searchFallback: (String) -> String? = { null },
+    /** The api for a language. When null, [apiProvider] is used (whatever the language). Null result = no key. */
+    private val apiForLanguage: (suspend (String) -> TmdbApi?)? = null,
 ) {
     /** Fixed api (or null = no key). */
     constructor(api: TmdbApi?, clock: () -> Long, parallelism: Int = 3) : this({ api }, clock, parallelism)
@@ -44,8 +50,11 @@ class MetadataEnricher(
         onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
         onUpdate: suspend (Library) -> Unit = {},
     ): Result {
-        val api = apiProvider() ?: return Result(markNoKey(library), TmdbAvailability.NO_KEY)
-        return Run(api, library, force, onProgress, onUpdate).execute()
+        val language = languageProvider()
+        val forLanguage = apiForLanguage
+        val api = (if (forLanguage != null) forLanguage(language) else apiProvider())
+            ?: return Result(markNoKey(library), TmdbAvailability.NO_KEY)
+        return Run(api, language, library, force, onProgress, onUpdate).execute()
     }
 
     // ---- no key ----
@@ -75,6 +84,7 @@ class MetadataEnricher(
 
     private inner class Run(
         val api: TmdbApi,
+        val language: String,
         val library: Library,
         val force: Boolean,
         val onProgress: (Int, Int) -> Unit,
@@ -134,30 +144,41 @@ class MetadataEnricher(
 
         private fun needsRefresh(item: MovieItem): Boolean {
             val meta = item.meta ?: return false
-            return isMatched(item.match) && meta.metaSchema < MetaSchema.CURRENT
+            return isMatched(item.match) &&
+                (meta.metaSchema < MetaSchema.CURRENT || (meta.metaLanguage ?: MetadataLanguage.LEGACY) != language)
         }
 
         /**
-         * Old schema, or numbered episodes without metadata (season or episode that arrived later)
+         * Old schema, metadata in another language than the current one, or numbered episodes without metadata (season or episode that arrived later)
          * with details older than 7 days. Episodes without a number do not count: they will never have metadata.
          */
         private fun needsRefresh(item: ShowItem, now: Long): Boolean {
             val meta = item.meta ?: return false
             if (!isMatched(item.match)) return false
             if (meta.metaSchema < MetaSchema.CURRENT) return true
+            if ((meta.metaLanguage ?: MetadataLanguage.LEGACY) != language) return true
             val missingEpisodes = item.episodes.any { it.episode != null && it.meta == null }
             return missingEpisodes && now - meta.fetchedMs > EPISODES_REFRESH_MS
         }
 
-        /** Metadata that needs refreshing is not added to the known ones: otherwise it would be reused and no call would be made. */
+        private fun isCurrent(schema: Int, metaLanguage: String?): Boolean =
+            schema >= MetaSchema.CURRENT && (metaLanguage ?: MetadataLanguage.LEGACY) == language
+
+        /**
+         * Metadata that needs refreshing, or that is in another schema or language, is not added to the known
+         * ones: otherwise it would be reused and no call would be made.
+         */
         private fun seedKnown(now: Long) {
             for (m in movies) {
                 if (needsRefresh(m)) continue
-                m.meta?.let { knownMovies.putIfAbsent(it.tmdbId, it) }
+                val meta = m.meta ?: continue
+                if (!isCurrent(meta.metaSchema, meta.metaLanguage)) continue
+                knownMovies.putIfAbsent(meta.tmdbId, meta)
             }
             for (s in shows) {
                 if (needsRefresh(s, now)) continue
                 val meta = s.meta ?: continue
+                if (!isCurrent(meta.metaSchema, meta.metaLanguage)) continue
                 val eps = HashMap<Pair<Int, Int>, EpisodeMeta>()
                 for (e in s.episodes) e.meta?.let { eps[it.season to it.episode] = it }
                 val prev = knownShows[meta.tmdbId]
@@ -235,6 +256,11 @@ class MetadataEnricher(
             return match.copy(MatchStatus.ERROR, match.attempts + 1, now)
         }
 
+        // The metadata always carries the language it was fetched in (also for apis that do not stamp it).
+        private fun MovieMeta.stamped(): MovieMeta = copy(metaLanguage = language)
+
+        private fun ShowDetails.stamped(): ShowDetails = copy(meta = meta.copy(metaLanguage = language))
+
         // ---- details only ----
 
         /** On error: the old metadata and the state are kept; a missing network still counts towards the stop. */
@@ -247,7 +273,7 @@ class MetadataEnricher(
             val id = item.meta?.tmdbId ?: return item
             try {
                 val meta = lock.withLock { knownMovies[id] }
-                    ?: call { api.movie(id, now) }.also { m -> lock.withLock { knownMovies[id] = m } }
+                    ?: call { api.movie(id, now).stamped() }.also { m -> lock.withLock { knownMovies[id] = m } }
                 return item.copy(meta = meta)
             } catch (e: TmdbException.Unauthorized) {
                 throw e
@@ -262,7 +288,7 @@ class MetadataEnricher(
             val id = item.meta?.tmdbId ?: return item
             try {
                 val seasons = item.episodes.map { it.season }.toSet()
-                val details = call { api.show(id, seasons, now) }
+                val details = call { api.show(id, seasons, now).stamped() }
                 val fresh = details.episodes.associateBy { it.season to it.episode }
                 lock.withLock {
                     val prev = knownShows[id]
@@ -290,7 +316,7 @@ class MetadataEnricher(
                     ?: resolve(false, item.localTitle, item.altTitles, item.year, now)
                 if (resolution !is Resolution.Found) return item.copy(match = notFound(item.match, now))
                 val meta = lock.withLock { knownMovies[resolution.id] }
-                    ?: call { api.movie(resolution.id, now) }.also { m -> lock.withLock { knownMovies[resolution.id] = m } }
+                    ?: call { api.movie(resolution.id, now).stamped() }.also { m -> lock.withLock { knownMovies[resolution.id] = m } }
                 return item.copy(meta = meta, match = matched(item.match, resolution, now))
             } catch (e: TmdbException.Unauthorized) {
                 throw e
@@ -313,7 +339,7 @@ class MetadataEnricher(
                 val show = if (known != null) {
                     known
                 } else {
-                    val details = call { api.show(resolution.id, seasons, now) }
+                    val details = call { api.show(resolution.id, seasons, now).stamped() }
                     KnownShow(details.meta, details.episodes.associateBy { it.season to it.episode })
                         .also { k -> lock.withLock { knownShows[resolution.id] = k } }
                 }
@@ -345,10 +371,13 @@ class MetadataEnricher(
 
         /**
          * At most 3 searches (title with year, title without year, alternative titles without year),
-         * results merged into a single list, stopping at the first confident pick.
+         * results merged into a single list, stopping at the first confident pick. If nothing is confident in
+         * the chosen language, the same searches are repeated once in the fallback language (the interface
+         * language, when it differs from the chosen one), only then; the result of that retry is used only if it
+         * is confident. A failing retry (other than a bad key) is ignored: the first pass decides.
          */
         private suspend fun resolve(isShow: Boolean, title: String, alts: List<String>, year: Int?, now: Long): Resolution {
-            val cacheKey = "${if (isShow) "tv" else "movie"}|it|${TitleFold.fold(title)}|${year ?: ""}"
+            val cacheKey = "${if (isShow) "tv" else "movie"}|${TitleFold.fold(title)}|${year ?: ""}"
             val cached = lock.withLock { cache[cacheKey] }
             if (cached != null && cached.ids.isNotEmpty() && now - cached.atMs < CACHE_TTL_MS) {
                 return Resolution.Found(cached.ids.first(), null)
@@ -361,25 +390,58 @@ class MetadataEnricher(
             if (year != null) queries.add(title to year)
             queries.add(title to null)
             for (alt in alts) if (passes.putIfAbsent(TitleFold.fold(alt) to null, Unit) == null) queries.add(alt to null)
+            val limited = queries.take(MAX_SEARCHES).filter { TitleFold.fold(it.first).isNotEmpty() }
 
             val pool = LinkedHashMap<Int, TmdbCandidate>()
-            for ((query, queryYear) in queries.take(MAX_SEARCHES)) {
-                if (TitleFold.fold(query).isEmpty()) continue
-                val results = call { if (isShow) api.searchShows(query, queryYear) else api.searchMovies(query, queryYear) }
-                for (c in results) pool.putIfAbsent(c.id, c)
-                val ranked = TmdbMatcher.rank(query, year, pool.values.toList(), isShow)
-                val pick = TmdbMatcher.pick(query, year, ranked)
-                if (pick is TmdbMatcher.Pick.Confident) {
-                    lock.withLock { cache[cacheKey] = CachedSearch(listOf(pick.id), now) }
-                    return Resolution.Found(pick.id, null)
+            val confident = searchPass(api, limited, pool, isShow, year)
+            if (confident != null) return found(cacheKey, confident, now)
+
+            // Retry once in another language, only when the first one found nothing confident.
+            val fallbackApi = searchFallback(language)?.let { apiForLanguage?.invoke(it) }
+            if (fallbackApi != null) {
+                val retry = try {
+                    searchPass(fallbackApi, limited, LinkedHashMap(), isShow, year)
+                } catch (e: TmdbException.Unauthorized) {
+                    throw e
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // The retry is a bonus: keep the outcome of the first pass (LOW_CONFIDENCE / NOT_FOUND), not ERROR.
+                    if (e is TmdbException.Network || e is TmdbException.Server || e is TmdbException.RateLimited) transportFailure()
+                    null
                 }
+                if (retry != null) return found(cacheKey, retry, now)
             }
+
             val ranked = TmdbMatcher.rank(title, year, pool.values.toList(), isShow)
             return when (val pick = TmdbMatcher.pick(title, year, ranked)) {
                 is TmdbMatcher.Pick.Confident -> Resolution.Found(pick.id, null) // should not happen: already handled above
                 is TmdbMatcher.Pick.Low -> Resolution.Found(pick.ids.first(), pick.ids)
                 TmdbMatcher.Pick.None -> Resolution.NotFound
             }
+        }
+
+        private suspend fun found(cacheKey: String, id: Int, now: Long): Resolution {
+            lock.withLock { cache[cacheKey] = CachedSearch(listOf(id), now) }
+            return Resolution.Found(id, null)
+        }
+
+        /** Runs the [queries] on [searchApi] accumulating [pool]; the id of the first confident pick, or null. */
+        private suspend fun searchPass(
+            searchApi: TmdbApi,
+            queries: List<Pair<String, Int?>>,
+            pool: MutableMap<Int, TmdbCandidate>,
+            isShow: Boolean,
+            year: Int?,
+        ): Int? {
+            for ((query, queryYear) in queries) {
+                val results = call { if (isShow) searchApi.searchShows(query, queryYear) else searchApi.searchMovies(query, queryYear) }
+                for (c in results) pool.putIfAbsent(c.id, c)
+                val ranked = TmdbMatcher.rank(query, year, pool.values.toList(), isShow)
+                val pick = TmdbMatcher.pick(query, year, ranked)
+                if (pick is TmdbMatcher.Pick.Confident) return pick.id
+            }
+            return null
         }
 
         // ---- final result: merging items with the same id, cache cleanup ----

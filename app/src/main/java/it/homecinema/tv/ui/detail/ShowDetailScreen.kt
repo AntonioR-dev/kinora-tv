@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import it.homecinema.tv.R
+import it.homecinema.tv.ui.catalog.rememberFormatStrings
 import it.homecinema.tv.ui.catalog.EpisodeUi
 import it.homecinema.tv.ui.catalog.ShowDetailModel
 import it.homecinema.tv.ui.components.BackdropLayer
@@ -75,6 +76,7 @@ fun ShowDetailScreen(
     onToggleFavorite: () -> Unit,
     onSetWatched: (List<MediaRef>, Boolean) -> Unit,
 ) {
+    val fmt = rememberFormatStrings()
     if (model == null) {
         UnavailableContent()
         return
@@ -177,7 +179,7 @@ fun ShowDetailScreen(
                         } else {
                             Column {
                                 Text(
-                                    DetailLogic.episodeHeadline(ep),
+                                    DetailLogic.episodeHeadline(ep, fmt),
                                     style = MaterialTheme.typography.titleSmall,
                                     color = Light,
                                     maxLines = 1,

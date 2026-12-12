@@ -13,7 +13,7 @@ import it.homecinema.tv.ui.components.MenuRow
 import it.homecinema.tv.ui.components.ScreenScaffold
 
 @Composable
-fun SettingsScreen(onNetwork: () -> Unit, onTmdb: () -> Unit, tmdb: TmdbAvailability) {
+fun SettingsScreen(onNetwork: () -> Unit, onTmdb: () -> Unit, onLanguage: () -> Unit, tmdb: TmdbAvailability) {
     val focus = remember { FocusRequester() }
     ScreenScaffold(stringResource(R.string.settings)) {
         MenuRow(stringResource(R.string.network), onNetwork, Modifier.focusRequester(focus))
@@ -29,6 +29,7 @@ fun SettingsScreen(onNetwork: () -> Unit, onTmdb: () -> Unit, tmdb: TmdbAvailabi
                 },
             ),
         )
+        MenuRow(stringResource(R.string.language_title), onLanguage, value = currentLanguageLabel())
     }
     InitialFocus(focus)
 }

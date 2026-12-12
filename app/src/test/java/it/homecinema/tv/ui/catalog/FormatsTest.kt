@@ -20,11 +20,11 @@ class FormatsTest {
     }
 
     @Test fun runtime() {
-        assertEquals("1 h 34 min", Formats.runtime(94))
-        assertEquals("48 min", Formats.runtime(48))
-        assertEquals("2 h", Formats.runtime(120))
-        assertEquals("1 h", Formats.runtime(60))
-        assertEquals("0 min", Formats.runtime(-3))
+        assertEquals("1 h 34 min", Formats.runtime(94, EN_FORMATS))
+        assertEquals("48 min", Formats.runtime(48, EN_FORMATS))
+        assertEquals("2 h", Formats.runtime(120, EN_FORMATS))
+        assertEquals("1 h", Formats.runtime(60, EN_FORMATS))
+        assertEquals("0 min", Formats.runtime(-3, EN_FORMATS))
     }
 
     @Test fun rating() {
@@ -36,14 +36,26 @@ class FormatsTest {
     }
 
     @Test fun episodeCode() {
-        assertEquals("S01 E05", Formats.code(1, 5))
-        assertEquals("S10 E123", Formats.code(10, 123))
-        assertEquals("S00 E01", Formats.code(0, 1))
-        assertEquals("S01", Formats.code(1, null))
+        assertEquals("S01 E05", Formats.code(1, 5, EN_FORMATS))
+        assertEquals("S10 E123", Formats.code(10, 123, EN_FORMATS))
+        assertEquals("S00 E01", Formats.code(0, 1, EN_FORMATS))
+        assertEquals("S01", Formats.code(1, null, EN_FORMATS))
     }
 
     @Test fun shortCode() {
-        assertEquals("S1 E3", Formats.shortCode(1, 3))
-        assertEquals("S2", Formats.shortCode(2, null))
+        assertEquals("S1 E3", Formats.shortCode(1, 3, EN_FORMATS))
+        assertEquals("S2", Formats.shortCode(2, null, EN_FORMATS))
+    }
+
+    @Test fun digitsStayAsciiWithAnArabicDefaultLocale() {
+        val saved = java.util.Locale.getDefault()
+        try {
+            java.util.Locale.setDefault(java.util.Locale("ar"))
+            assertEquals("1 h 34 min", Formats.runtime(94, EN_FORMATS))
+            assertEquals("S01 E05", Formats.code(1, 5, EN_FORMATS))
+            assertEquals("S1 E3", Formats.shortCode(1, 3, EN_FORMATS))
+        } finally {
+            java.util.Locale.setDefault(saved)
+        }
     }
 }

@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import it.homecinema.tv.R
+import it.homecinema.tv.ui.catalog.rememberFormatStrings
 import it.homecinema.tv.ui.catalog.EpisodeUi
 import it.homecinema.tv.ui.catalog.SeasonUi
 import it.homecinema.tv.ui.components.WideCard
@@ -61,6 +62,7 @@ internal fun EpisodeRow(
     onMenu: (EpisodeUi) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val fmt = rememberFormatStrings()
     LazyRow(
         state = state,
         modifier = modifier
@@ -75,7 +77,7 @@ internal fun EpisodeRow(
             Column(Modifier.width(EPISODE_WIDTH)) {
                 WideCard(
                     imageUrl = ep.stillUrl ?: fallbackImageUrl,
-                    fallbackText = DetailLogic.episodeFallbackText(ep),
+                    fallbackText = DetailLogic.episodeFallbackText(ep, fmt),
                     onClick = { onClick(ep) },
                     modifier = Modifier
                         .then(if (index == targetIndex) Modifier.focusRequester(targetFocus) else Modifier)

@@ -159,12 +159,12 @@ class MetadataEnricherTest {
         assertEquals(MatchStatus.ERROR, r.library.movies.single().match.status)
         assertNull(r.library.movies.single().meta)
         // the successful search stays in the cache: next round only the details are needed
-        assertTrue(r.library.searchCache.containsKey("movie|it|contact|"))
+        assertTrue(r.library.searchCache.containsKey("movie|contact|"))
     }
 
     @Test fun cachedSearchDoesNotRepeatTheCall() = runTest {
         val api = FakeApi()
-        val cache = mapOf("movie|it|contact|1997" to CachedSearch(listOf(10), now - 29 * day))
+        val cache = mapOf("movie|contact|1997" to CachedSearch(listOf(10), now - 29 * day))
         val r = enricher(api).enrich(lib(movies = listOf(movie("Contact", 1997)), cache = cache))
         assertTrue(api.movieSearches.isEmpty())
         assertEquals(listOf(10), api.movieCalls)
@@ -174,11 +174,11 @@ class MetadataEnricherTest {
 
     @Test fun cachedSearchExpiredAfter30DaysIsRepeated() = runTest {
         val api = FakeApi().apply { movieSearch = { _, _ -> listOf(cand(11, "Contact", 1997)) } }
-        val cache = mapOf("movie|it|contact|1997" to CachedSearch(listOf(10), now - 31 * day))
+        val cache = mapOf("movie|contact|1997" to CachedSearch(listOf(10), now - 31 * day))
         val r = enricher(api).enrich(lib(movies = listOf(movie("Contact", 1997)), cache = cache))
         assertEquals(1, api.movieSearches.size)
         assertEquals(11, r.library.movies.single().meta?.tmdbId)
-        assertEquals(now, r.library.searchCache["movie|it|contact|1997"]?.atMs)
+        assertEquals(now, r.library.searchCache["movie|contact|1997"]?.atMs)
     }
 
     @Test fun itemWithTmdbIdFromTheNameDoesNotSearch() = runTest {

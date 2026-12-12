@@ -1,5 +1,7 @@
 package it.homecinema.tv.ui.catalog
 
+import it.homecinema.tv.library.tmdb.MetadataLanguage
+
 /**
  * Groups the movies of the same TMDb collection (same [CatalogItem.collection] id) into a single
  * [GridEntry.Collection] entry when at least 2 of them are present locally; members are ordered by
@@ -36,6 +38,8 @@ object CollectionGrouper {
             ?: members.first().collection!!
         val poster = CatalogImages.poster(ref.posterPath) ?: sorted.firstNotNullOfOrNull { it.posterUrl }
         val posterCrop = CatalogImages.posterCrop(ref.posterPath) ?: sorted.firstNotNullOfOrNull { it.posterCropUrl }
-        return GridEntry.Collection(ref = ref, posterUrl = poster, members = sorted, posterCropUrl = posterCrop)
+        // The collection name comes from the same TMDb language as the members' titles.
+        val language = sorted.firstNotNullOfOrNull { it.metaLanguage } ?: MetadataLanguage.LEGACY
+        return GridEntry.Collection(ref = ref, posterUrl = poster, members = sorted, posterCropUrl = posterCrop, language = language)
     }
 }

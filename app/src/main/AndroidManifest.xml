@@ -12,6 +12,7 @@
 
     <application
         android:allowBackup="false"
+        android:supportsRtl="true"
         android:name=".FilmApplication"
         android:banner="@drawable/banner"
         android:icon="@mipmap/ic_launcher"

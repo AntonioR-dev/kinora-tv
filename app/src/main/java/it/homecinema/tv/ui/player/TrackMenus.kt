@@ -28,6 +28,10 @@ data class LabelStrings(
     val forced: (String) -> String,
     /** "Track 2": with no language or label, or to tell two identical items apart. */
     val track: (Int) -> String,
+    /** "Mono". */
+    val mono: String,
+    /** "Stereo". */
+    val stereo: String,
 )
 
 /** Track labels in the menus: "English", "English · DTS 5.1", "Italian (forced)". */
@@ -85,9 +89,9 @@ object TrackLabels {
     }
 
     /** Channels: 1 Mono, 2 Stereo, 6 "5.1", 8 "7.1"; others are not shown. */
-    fun channelsName(channels: Int?): String? = when (channels) {
-        1 -> "Mono"
-        2 -> "Stereo"
+    fun channelsName(channels: Int?, s: LabelStrings): String? = when (channels) {
+        1 -> s.mono
+        2 -> s.stereo
         6 -> "5.1"
         8 -> "7.1"
         else -> null
@@ -101,7 +105,7 @@ object TrackLabels {
     fun audio(spec: TrackSpec, dupLang: Boolean, s: LabelStrings): String {
         val name = name(spec, s)
         if (!dupLang) return name
-        val tech = listOfNotNull(codecName(spec.mimeType), channelsName(spec.channels)).joinToString(" ")
+        val tech = listOfNotNull(codecName(spec.mimeType), channelsName(spec.channels, s)).joinToString(" ")
         return if (tech.isEmpty()) name else "$name · $tech"
     }
 

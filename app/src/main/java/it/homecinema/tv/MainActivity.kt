@@ -1,6 +1,8 @@
 package it.homecinema.tv
 
+import android.content.Context
 import android.content.pm.ApplicationInfo
+import android.content.res.Configuration
 import android.os.Bundle
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
@@ -9,12 +11,28 @@ import androidx.lifecycle.lifecycleScope
 import it.homecinema.tv.library.LibraryGraph
 import it.homecinema.tv.ui.FilmApp
 import it.homecinema.tv.ui.player.PlayerKeyRouter
+import it.homecinema.tv.ui.settings.LanguagePrefs
 import it.homecinema.tv.ui.settings.NetworkPrefill
 import it.homecinema.tv.ui.theme.FilmTheme
 import it.homecinema.tv.user.UserGraph
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(LanguagePrefs.wrap(newBase))
+    }
+
+    /**
+     * This activity handles keyboard, navigation, orientation and screen size changes itself (a Bluetooth
+     * remote connecting, for example), and Android may reset the JVM default locale to the system one on
+     * such a change. Reapply the chosen language. This does not recreate the activity or change the
+     * configuration, so it cannot loop.
+     */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        LanguagePrefs.applyDefaultLocale(this, newConfig.locales.get(0))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {

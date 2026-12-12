@@ -27,4 +27,15 @@
     <string name="catalog_title_year">%1$s (%2$d)</string>
     <!-- Collection with no name from TMDb: title of the first movie. -->
     <string name="catalog_collection_fallback">Raccolta di %1$s</string>
+    <!-- Number formats (pure templates, see Formats.kt). Same text in every language for now. -->
+    <string name="format_runtime_hm">%1$d h %2$d min</string>
+    <string name="format_runtime_h">%1$d h</string>
+    <string name="format_runtime_m">%1$d min</string>
+    <!-- "S01 E05" (detail screens) and "S1 E3" (short form); season only: "S01" / "S1". -->
+    <string name="format_episode_code">S%1$02d E%2$02d</string>
+    <string name="format_episode_short">S%1$d E%2$d</string>
+    <string name="format_season_code">S%1$02d</string>
+    <string name="format_season_short">S%1$d</string>
+    <!-- Text on an episode tile without a still: "E5". -->
+    <string name="format_episode_only">E%1$d</string>
 </resources>

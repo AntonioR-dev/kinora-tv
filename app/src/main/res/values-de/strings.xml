@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="menu">Menü</string>
+    <string name="tab_home">Start</string>
+    <string name="tab_movies">Filme</string>
+    <string name="tab_series">Serien</string>
+    <string name="settings">Einstellungen</string>
+    <string name="network">Netzwerk</string>
+    <string name="field_host">PC (IP oder Name)</string>
+    <string name="field_share">Freigabe</string>
+    <string name="field_folder">Ordner</string>
+    <string name="field_username">Benutzername</string>
+    <string name="field_password">Passwort</string>
+    <string name="field_domain">Domäne (optional)</string>
+    <string name="password_saved">Gespeichert</string>
+    <string name="connect">Verbinden und als Standard speichern</string>
+    <string name="connecting">Verbinden…</string>
+    <string name="loading">Wird geladen…</string>
+    <string name="retry">Erneut versuchen</string>
+    <string name="empty_folder">Keine Ordner oder Videos vorhanden.</string>
+    <string name="play">Abspielen</string>
+    <string name="speed_test">Geschwindigkeitstest</string>
+    <string name="speed_running">Messung läuft, etwa eine Minute…</string>
+    <string name="speed_done">Test abgeschlossen</string>
+    <string name="error_missing">PC, Freigabe, Benutzername und Passwort ausfüllen.</string>
+    <string name="error_guest">Der PC hat nur Gastzugriff gewährt. Benutzername und Passwort prüfen.</string>
+    <string name="error_host">PC nicht gefunden. Namen prüfen oder die IP-Adresse verwenden.</string>
+    <string name="error_unreachable">Der PC antwortet nicht. Ist er eingeschaltet und im selben Netzwerk?</string>
+    <string name="error_login">Benutzername oder Passwort falsch.</string>
+    <string name="error_denied">Dieser Benutzer darf diese Freigabe nicht lesen.</string>
+    <string name="error_share">Freigabe nicht gefunden. Namen prüfen.</string>
+    <string name="error_folder">Ordner oder Datei in der Freigabe nicht gefunden.</string>
+    <string name="error_generic">Verbindung zum PC fehlgeschlagen.</string>
+    <string name="error_audio">Das Audioformat dieses Videos wird noch nicht unterstützt.</string>
+    <string name="discovery_running">Suche läuft…</string>
+    <string name="discovery_empty">Kein PC gefunden. Ist er eingeschaltet und die Dateifreigabe aktiviert?</string>
+    <string name="discovery_again">Erneut suchen</string>
+    <string name="network_saved">Gespeicherter Ordner</string>
+    <string name="network_saved_empty">Kein Ordner gespeichert.</string>
+    <string name="network_found">Gefundene Computer</string>
+    <string name="network_manual">Manuell hinzufügen</string>
+    <string name="manual_title">Neue Verbindung</string>
+    <string name="manual_subtitle">PC, Freigabe und Anmeldedaten eingeben</string>
+    <string name="host_smb_open">SMB-Freigabe aktiviert</string>
+    <string name="open">Öffnen</string>
+    <string name="verify">Verbindung testen</string>
+    <string name="verify_running">Wird getestet…</string>
+    <plurals name="verify_ok">
+        <item quantity="one">Verbindung erfolgreich: %1$d Element</item>
+        <item quantity="other">Verbindung erfolgreich: %1$d Elemente</item>
+    </plurals>
+    <string name="remove">Entfernen</string>
+    <string name="remove_message">Gespeicherten Ordner entfernen? Das gespeicherte Passwort wird gelöscht und muss erneut eingegeben werden.</string>
+    <string name="remove_yes">Entfernen und Passwort löschen</string>
+    <string name="cancel">Abbrechen</string>
+    <string name="replace_note">Beim Speichern wird der bereits gespeicherte Ordner ersetzt.</string>
+</resources>

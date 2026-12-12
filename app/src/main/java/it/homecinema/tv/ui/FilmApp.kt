@@ -1,5 +1,6 @@
 package it.homecinema.tv.ui
 
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -23,13 +24,19 @@ import it.homecinema.tv.library.model.ScanStatus
 import it.homecinema.tv.library.model.TmdbAvailability
 import it.homecinema.tv.library.tmdb.KeyCheck
 import it.homecinema.tv.library.tmdb.KeySource
+import it.homecinema.tv.library.tmdb.MetadataLanguage
 import it.homecinema.tv.library.sourceIdOf
 import it.homecinema.tv.ui.browser.BrowserScreen
+import it.homecinema.tv.ui.settings.LanguagePrefs
+import it.homecinema.tv.ui.settings.LanguageScreen
+import it.homecinema.tv.ui.settings.MetadataLanguageScreen
 import it.homecinema.tv.ui.browser.VideoActionsScreen
 import it.homecinema.tv.ui.catalog.CatalogMapper
 import it.homecinema.tv.ui.catalog.CollectionGrouper
 import it.homecinema.tv.ui.catalog.ContinueItem
+import it.homecinema.tv.ui.catalog.FormatStrings
 import it.homecinema.tv.ui.catalog.GridEntry
+import it.homecinema.tv.ui.catalog.rememberFormatStrings
 import it.homecinema.tv.ui.catalog.MediaType
 import it.homecinema.tv.ui.detail.DetailLogic
 import it.homecinema.tv.ui.detail.MovieDetailScreen
@@ -63,6 +70,8 @@ private sealed interface Screen {
     data object Settings : Screen
     data object Network : Screen
     data object Tmdb : Screen
+    data object Language : Screen
+    data object MetadataLanguage : Screen
     data class NetworkForm(val host: String) : Screen
     data class Browser(val path: String) : Screen
     data class Video(val entry: SmbEntry) : Screen
@@ -90,6 +99,8 @@ private fun screenKeyOf(screen: Screen): String = when (screen) {
     Screen.Settings -> "settings"
     Screen.Network -> "network"
     Screen.Tmdb -> "tmdb"
+    Screen.Language -> "language"
+    Screen.MetadataLanguage -> "metadataLanguage"
     is Screen.NetworkForm -> "networkForm:${screen.host}"
     is Screen.Browser -> "browser:${screen.path}"
     is Screen.Video -> "video:${screen.entry.path}"
@@ -112,11 +123,17 @@ fun FilmApp(prefill: NetworkPrefill) {
     var server by remember { mutableStateOf<SmbServer?>(null) }
     var loaded by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val stack = remember { mutableStateListOf<Screen>(Screen.Home) }
+    val activity = LocalActivity.current
+    // After a language change the activity is recreated: come back to Settings instead of Home.
+    val stack = remember {
+        mutableStateListOf<Screen>(Screen.Home).also { if (LanguagePrefs.consumeReopenSettings()) it.add(Screen.Settings) }
+    }
     val holder = rememberSaveableStateHolder()
     val repo = remember { LibraryGraph.repository(context) }
     val keys = remember { LibraryGraph.tmdbKeys(context) }
+    val metaLanguage = remember { LibraryGraph.metadataLanguage(context) }
     val userRepo = remember { UserGraph.repository(context).also { it.start() } }
+    val fmt = rememberFormatStrings()
     val lib by repo.library.collectAsState()
     val scanStatus by repo.status.collectAsState()
     val tmdb by repo.tmdb.collectAsState()
@@ -128,6 +145,8 @@ fun FilmApp(prefill: NetworkPrefill) {
         loaded = true
         // The stored TMDb key must be known before the first matching, or the whole library would be marked NO_KEY.
         keys.load()
+        // The saved metadata language (and the one-time migration) must be known for Settings, with or without a folder.
+        metaLanguage.load()
         // Only on the first start: after an activity recreation the repository already holds the outcome of the last matching.
         if (!repo.isStarted) {
             repo.setTmdbAvailability(
@@ -170,7 +189,7 @@ fun FilmApp(prefill: NetworkPrefill) {
     holder.SaveableStateProvider(screenKeyOf(screen)) {
         when (screen) {
             Screen.Home -> {
-                val model = remember(lib, user) { CatalogMapper.home(lib, user, System.currentTimeMillis()) }
+                val model = remember(lib, user, fmt) { CatalogMapper.home(lib, user, System.currentTimeMillis(), fmt) }
                 val shows = remember(lib) { CatalogMapper.shows(lib) }
                 HomeScreen(
                     model = model,
@@ -185,7 +204,7 @@ fun FilmApp(prefill: NetworkPrefill) {
                         )
                     },
                     onOpenCollection = { open(Screen.CollectionGrid(it)) },
-                    onResume = { c -> resume(c, lib, user, ::open, ::play) },
+                    onResume = { c -> resume(c, lib, user, fmt, ::open, ::play) },
                     onMenuAction = { action ->
                         when (action) {
                             MenuAction.REFRESH -> server?.let { repo.refresh(it, force = true) }
@@ -200,18 +219,18 @@ fun FilmApp(prefill: NetworkPrefill) {
                 val model = remember(lib, user, screen.key) { CatalogMapper.movieDetail(lib, screen.key, user) }
                 MovieDetailScreen(
                     model = model,
-                    onPlay = { file, startMs -> play(file, model?.ref, startMs, model?.let(PlaybackInfo::movie)) },
+                    onPlay = { file, startMs -> play(file, model?.ref, startMs, model?.let { PlaybackInfo.movie(it, fmt) }) },
                     onToggleFavorite = { model?.let { userRepo.toggleFavorite(it.ref) } },
                     onSetWatched = { watched -> model?.let { userRepo.setWatched(listOf(it.ref), watched) } },
                     onClearProgress = { model?.let { clearProgress(userRepo, it.ref) } },
                 )
             }
             is Screen.ShowDetail -> {
-                val model = remember(lib, user, screen.key) { CatalogMapper.showDetail(lib, screen.key, user) }
+                val model = remember(lib, user, screen.key, fmt) { CatalogMapper.showDetail(lib, screen.key, user, fmt) }
                 ShowDetailScreen(
                     model = model,
                     onPlayEpisode = { ep, startMs ->
-                        play(ep.file, ep.ref, startMs, model?.let { PlaybackInfo.episode(it.item, ep) })
+                        play(ep.file, ep.ref, startMs, model?.let { PlaybackInfo.episode(it.item, ep, fmt) })
                     },
                     onToggleFavorite = { model?.let { userRepo.toggleFavorite(it.ref) } },
                     onSetWatched = { refs, watched -> userRepo.setWatched(refs, watched) },
@@ -233,11 +252,49 @@ fun FilmApp(prefill: NetworkPrefill) {
             Screen.Settings -> SettingsScreen(
                 onNetwork = { open(Screen.Network) },
                 onTmdb = { open(Screen.Tmdb) },
+                onLanguage = { open(Screen.Language) },
                 tmdb = tmdb,
+            )
+            Screen.Language -> LanguageScreen(
+                onChosen = { value ->
+                    if (value == LanguagePrefs.get(context)) {
+                        pop()
+                    } else {
+                        scope.launch {
+                            // "Same as the interface" metadata follow the interface language: if the change moves
+                            // the effective metadata language, they are downloaded again (a single rematch). The
+                            // effective language is computed from the saved UI choice, so it is already the new one
+                            // here; no need to wait for the activity to be recreated.
+                            val before = metaLanguage.effective()
+                            LanguagePrefs.save(context, value)
+                            if (metaLanguage.choice.value == MetadataLanguage.SYSTEM && metaLanguage.effective() != before) {
+                                repo.rematch(cancelRunning = true)
+                            }
+                            // Without an activity nothing is recreated: do not leave the flag set for a later start.
+                            activity?.let {
+                                LanguagePrefs.requestReopenSettings()
+                                it.recreate()
+                            }
+                        }
+                    }
+                },
+            )
+            Screen.MetadataLanguage -> MetadataLanguageScreen(
+                setting = metaLanguage,
+                onChosen = { value ->
+                    scope.launch {
+                        // A real change re-fetches all the metadata (rematch: the "Metadata x/y" status line); never on a repeat pick.
+                        // It replaces a rematch already running, which would finish with the old language.
+                        if (metaLanguage.set(value)) repo.rematch(cancelRunning = true)
+                        if (stack.lastOrNull() == Screen.MetadataLanguage) pop()
+                    }
+                },
             )
             Screen.Tmdb -> TmdbKeyScreen(
                 keys = keys,
                 workScope = scope,
+                metaLanguage = metaLanguage,
+                onMetaLanguage = { open(Screen.MetadataLanguage) },
                 onKeySaved = { check ->
                     repo.setTmdbAvailability(if (check == KeyCheck.VALID) TmdbAvailability.AVAILABLE else TmdbAvailability.UNREACHABLE)
                     repo.rematch()
@@ -308,9 +365,9 @@ fun FilmApp(prefill: NetworkPrefill) {
                 val ref = screen.ref
                 // Show: episodes for the "Episodes" tab and for "Next episode". Recomputed on every
                 // progress save (watched, percentages): it is only a data transformation.
-                val show = remember(lib, user, ref?.itemKey) {
+                val show = remember(lib, user, ref?.itemKey, fmt) {
                     ref?.takeIf { it.type == UserMediaType.EPISODE }
-                        ?.let { CatalogMapper.showDetail(lib, it.itemKey, user) }
+                        ?.let { CatalogMapper.showDetail(lib, it.itemKey, user, fmt) }
                 }
                 val episodes = remember(show, ref) {
                     if (show != null && ref != null) {
@@ -332,7 +389,7 @@ fun FilmApp(prefill: NetworkPrefill) {
                     onPlayEpisode = show?.let { s ->
                         { ep ->
                             replaceTop(
-                                Screen.Playback(entryOf(ep.file), ep.ref, DetailLogic.episodeStartMs(ep), PlaybackInfo.episode(s.item, ep)),
+                                Screen.Playback(entryOf(ep.file), ep.ref, DetailLogic.episodeStartMs(ep), PlaybackInfo.episode(s.item, ep, fmt)),
                             )
                         }
                     },
@@ -353,19 +410,20 @@ private fun resume(
     c: ContinueItem,
     lib: Library?,
     user: UserState,
+    fmt: FormatStrings,
     open: (Screen) -> Unit,
     play: (FileRef, MediaRef?, Long, PlaybackInfo?) -> Unit,
 ) {
     val target: Pair<FileRef, PlaybackInfo>? = when (c.ref.type) {
         // First file of the movie, as on the detail page.
         UserMediaType.MOVIE -> CatalogMapper.movieDetail(lib, c.itemKey, user)?.let { detail ->
-            detail.files.firstOrNull()?.let { it to PlaybackInfo.movie(detail) }
+            detail.files.firstOrNull()?.let { it to PlaybackInfo.movie(detail, fmt) }
         }
         // Same file choice as the detail page (for the same episode, the largest).
-        UserMediaType.EPISODE -> CatalogMapper.showDetail(lib, c.itemKey, user)?.let { detail ->
+        UserMediaType.EPISODE -> CatalogMapper.showDetail(lib, c.itemKey, user, fmt)?.let { detail ->
             detail.seasons.asSequence().flatMap { it.episodes }
                 .firstOrNull { it.ref.mediaKey == c.ref.mediaKey }
-                ?.let { ep -> ep.file to PlaybackInfo.episode(detail.item, ep) }
+                ?.let { ep -> ep.file to PlaybackInfo.episode(detail.item, ep, fmt) }
         }
         UserMediaType.SHOW -> null
     }

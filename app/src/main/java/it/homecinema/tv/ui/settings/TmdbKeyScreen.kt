@@ -24,6 +24,8 @@ import androidx.tv.material3.Text
 import it.homecinema.tv.R
 import it.homecinema.tv.library.tmdb.KeyCheck
 import it.homecinema.tv.library.tmdb.KeySource
+import it.homecinema.tv.library.tmdb.MetadataLanguage
+import it.homecinema.tv.library.tmdb.MetadataLanguageSetting
 import it.homecinema.tv.library.tmdb.SubmitResult
 import it.homecinema.tv.library.tmdb.TmdbKeyManager
 import it.homecinema.tv.ui.components.InitialFocus
@@ -44,6 +46,7 @@ private const val MASK = "••••••••"
  * @param onKeySaved a key was saved (VALID, or UNREACHABLE when TMDb could not be asked)
  * @param onKeyRemoved the user key was deleted (the build key, if any, is in use now)
  * @param onVerified result of a check of the key in use (also the automatic one on opening)
+ * @param metaLanguage the saved metadata language choice, shown in its own row (see [MetadataLanguageScreen])
  * @param workScope outlives this screen: saving or removing a key (and the callbacks that follow) must finish
  *   even if the user presses Back while TMDb is being asked
  */
@@ -54,6 +57,8 @@ fun TmdbKeyScreen(
     onKeyRemoved: () -> Unit,
     onVerified: (KeyCheck) -> Unit,
     workScope: CoroutineScope,
+    metaLanguage: MetadataLanguageSetting,
+    onMetaLanguage: () -> Unit,
 ) {
     val effective by keys.state.collectAsState()
     var status by remember { mutableStateOf(KeyStatus.UNKNOWN) }
@@ -155,6 +160,9 @@ fun TmdbKeyScreen(
     }
 
     val source = effective.source
+    val languageChoice by metaLanguage.choice.collectAsState()
+    // "Same as the interface" shows the language it resolves to (the interface language really shown).
+    val systemName = MetadataLanguage.SUPPORTED.first { it.tag == metaLanguage.systemNow() }.nativeName
     val statusRes: Int = when {
         source == KeySource.NONE -> R.string.tmdb_settings_status_none
         else -> when (status) {
@@ -193,6 +201,12 @@ fun TmdbKeyScreen(
         if (source == KeySource.USER) {
             MenuRow(stringResource(R.string.tmdb_settings_remove), { confirmRemove = true })
         }
+        MenuRow(
+            label = stringResource(R.string.tmdb_meta_language_title),
+            onClick = onMetaLanguage,
+            value = MetadataLanguage.SUPPORTED.firstOrNull { it.tag == languageChoice }?.nativeName
+                ?: stringResource(R.string.tmdb_meta_language_system_with, systemName),
+        )
         message?.let {
             Spacer(Modifier.height(12.dp))
             Text(stringResource(it), color = MaterialTheme.colorScheme.onBackground)

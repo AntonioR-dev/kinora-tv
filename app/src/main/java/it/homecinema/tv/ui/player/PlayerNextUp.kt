@@ -40,6 +40,7 @@ import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import it.homecinema.tv.R
+import it.homecinema.tv.ui.catalog.rememberFormatStrings
 import it.homecinema.tv.ui.catalog.EpisodeUi
 import it.homecinema.tv.ui.detail.DetailLogic
 import it.homecinema.tv.ui.theme.Dark
@@ -103,6 +104,7 @@ internal fun NextUpTicker(player: Player, ui: PlayerUiState, enabled: Boolean) {
  */
 @Composable
 internal fun NextUpCard(ui: PlayerUiState, player: Player, modifier: Modifier = Modifier) {
+    val fmt = rememberFormatStrings()
     // During the closing fade the last proposed episode is still needed.
     val last = remember { arrayOfNulls<EpisodeUi>(1) }
     val episodes = ui.episodes
@@ -138,7 +140,7 @@ internal fun NextUpCard(ui: PlayerUiState, player: Player, modifier: Modifier = 
                     maxLines = 1,
                 )
                 Text(
-                    DetailLogic.episodeHeadline(next),
+                    DetailLogic.episodeHeadline(next, fmt),
                     style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium),
                     color = Light,
                     maxLines = 1,

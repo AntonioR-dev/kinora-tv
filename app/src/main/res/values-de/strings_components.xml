@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cmp_view_list_active">Listenansicht aktiv. OK drücken für Raster</string>
+    <string name="cmp_view_grid_active">Rasteransicht aktiv. OK drücken für Kacheln</string>
+    <string name="cmp_view_wide_active">Kachelansicht aktiv. OK drücken für Liste</string>
+</resources>

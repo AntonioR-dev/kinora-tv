@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_menu_speed">Vitesse</string>
+    <string name="player_menu_subtitles">Sous-titres</string>
+    <string name="player_menu_audio">Audio</string>
+    <string name="player_menu_zoom">Zoom</string>
+    <string name="player_sub_off">Aucun</string>
+    <string name="player_track_forced">%1$s (forcé)</string>
+    <string name="player_track_unknown">Piste %1$d</string>
+    <string name="player_lang_unknown">Langue inconnue</string>
+    <string name="player_zoom_fit">Ajuster</string>
+    <string name="player_zoom_fill">Remplir</string>
+    <string name="player_zoom_stretch">Étirer</string>
+    <string name="player_speed_unavailable">La vitesse n’est pas disponible avec cet audio</string>
+    <string name="player_error_title">Impossible de lire cette vidéo</string>
+    <string name="player_error_code">Code : %1$s</string>
+    <string name="player_error_hint">Appuyez sur Retour pour revenir</string>
+    <string name="player_tab_info">Infos</string>
+    <string name="player_tab_episodes">Épisodes</string>
+    <string name="player_info_video">Vidéo</string>
+    <string name="player_now_playing">En cours de lecture</string>
+    <string name="player_next_title">Épisode suivant</string>
+    <string name="player_next_countdown">Dans %1$d s</string>
+    <string name="player_next_play">Lire</string>
+    <string name="player_channels_mono">Mono</string>
+    <string name="player_channels_stereo">Stéréo</string>
+</resources>

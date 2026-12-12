@@ -117,11 +117,15 @@ internal fun labelStrings(): LabelStrings {
     val unknown = stringResource(R.string.player_lang_unknown)
     val forced = stringResource(R.string.player_track_forced)
     val track = stringResource(R.string.player_track_unknown)
-    return remember(unknown, forced, track) {
+    val mono = stringResource(R.string.player_channels_mono)
+    val stereo = stringResource(R.string.player_channels_stereo)
+    return remember(unknown, forced, track, mono, stereo) {
         LabelStrings(
             unknownLanguage = unknown,
             forced = { String.format(Locale.getDefault(), forced, it) },
             track = { String.format(Locale.getDefault(), track, it) },
+            mono = mono,
+            stereo = stereo,
         )
     }
 }

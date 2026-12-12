@@ -1,5 +1,6 @@
 package it.homecinema.tv.ui.catalog
 
+import it.homecinema.tv.library.tmdb.MetadataLanguage
 import it.homecinema.tv.library.model.CastMember
 import it.homecinema.tv.library.model.EpisodeItem
 import it.homecinema.tv.library.model.Library
@@ -36,7 +37,7 @@ object CatalogMapper {
     /** Shows sorted by [CatalogItem.sortKey]; duplicate keys: the first one is kept. */
     fun shows(lib: Library?): List<CatalogItem> = lib?.shows.orEmpty().map(::showItem).sortedCatalog()
 
-    fun home(lib: Library?, user: UserState, nowMs: Long): HomeModel {
+    fun home(lib: Library?, user: UserState, nowMs: Long, fmt: FormatStrings): HomeModel {
         val movies = movies(lib)
         val shows = shows(lib)
         val all = movies + shows
@@ -48,7 +49,7 @@ object CatalogMapper {
             .map { it.first }
 
         return HomeModel(
-            continueWatching = continueWatching(lib, user),
+            continueWatching = continueWatching(lib, user, fmt),
             movies = recent(movies, HOME_ROW_LIMIT),
             shows = recent(shows, HOME_ROW_LIMIT),
             favorites = favorites,
@@ -78,7 +79,7 @@ object CatalogMapper {
         )
     }
 
-    fun showDetail(lib: Library?, key: String, user: UserState): ShowDetailModel? {
+    fun showDetail(lib: Library?, key: String, user: UserState, fmt: FormatStrings): ShowDetailModel? {
         val show = lib?.shows?.firstOrNull { it.key == key } ?: return null
         val item = showItem(show)
         val meta = show.meta
@@ -95,7 +96,7 @@ object CatalogMapper {
                 ),
                 season = ep.season,
                 episode = number,
-                code = Formats.code(ep.season, number),
+                code = Formats.code(ep.season, number, fmt),
                 title = ep.meta?.title?.takeIf { it.isNotBlank() },
                 overview = ep.meta?.overview?.takeIf { it.isNotBlank() },
                 stillUrl = CatalogImages.stillLarge(ep.meta?.stillPath),
@@ -144,7 +145,7 @@ object CatalogMapper {
             key = m.key,
             type = MediaType.MOVIE,
             title = title,
-            sortKey = SortKey.of(title),
+            sortKey = SortKey.of(title, meta?.metaLanguage ?: MetadataLanguage.LEGACY),
             year = yearOf(meta?.releaseDate) ?: m.year,
             posterUrl = CatalogImages.poster(meta?.posterPath),
             posterLargeUrl = CatalogImages.posterLarge(meta?.posterPath),
@@ -161,6 +162,7 @@ object CatalogMapper {
             wideArtUrl = CatalogImages.backdropMedium(textless),
             logoSmallUrl = CatalogImages.logoSmall(meta?.logoPath),
             posterCropUrl = CatalogImages.posterCrop(textlessPoster ?: meta?.posterPath),
+            metaLanguage = meta?.metaLanguage,
         )
     }
 
@@ -174,7 +176,7 @@ object CatalogMapper {
             key = s.key,
             type = MediaType.SHOW,
             title = title,
-            sortKey = SortKey.of(title),
+            sortKey = SortKey.of(title, meta?.metaLanguage ?: MetadataLanguage.LEGACY),
             year = meta?.firstAirYear ?: s.year,
             posterUrl = CatalogImages.poster(meta?.posterPath),
             posterLargeUrl = CatalogImages.posterLarge(meta?.posterPath),
@@ -191,6 +193,7 @@ object CatalogMapper {
             wideArtUrl = CatalogImages.backdropMedium(textless),
             logoSmallUrl = CatalogImages.logoSmall(meta?.logoPath),
             posterCropUrl = CatalogImages.posterCrop(textlessPoster ?: meta?.posterPath),
+            metaLanguage = meta?.metaLanguage,
         )
     }
 
@@ -222,7 +225,7 @@ object CatalogMapper {
      * In descending `updatedMs` order, one tile per show (its most recent episode), at most [CONTINUE_LIMIT].
      * Progress entries for items or episodes that are no longer in the library are skipped.
      */
-    private fun continueWatching(lib: Library?, user: UserState): List<ContinueItem> {
+    private fun continueWatching(lib: Library?, user: UserState, fmt: FormatStrings): List<ContinueItem> {
         if (lib == null || user.progress.isEmpty()) return emptyList()
         val moviesByKey = lib.movies.associateBy { it.key }
         val moviesByTmdb = lib.movies.filter { it.meta != null }.associateBy { it.meta!!.tmdbId }
@@ -256,7 +259,7 @@ object CatalogMapper {
                     val (mediaKey, ep) = findEpisode(show, storedKey, p) ?: continue
                     shownShows += show.key
                     val meta = show.meta
-                    val code = Formats.shortCode(ep.season, ep.episode)
+                    val code = Formats.shortCode(ep.season, ep.episode, fmt)
                     val epTitle = ep.meta?.title?.takeIf { it.isNotBlank() }
                     out += ContinueItem(
                         ref = MediaRef(mediaKey, show.key, UserMediaType.EPISODE, meta?.tmdbId, ep.season, ep.episode),

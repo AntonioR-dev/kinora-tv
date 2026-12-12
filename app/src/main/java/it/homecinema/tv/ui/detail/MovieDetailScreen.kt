@@ -31,6 +31,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import it.homecinema.tv.R
 import it.homecinema.tv.library.model.FileRef
+import it.homecinema.tv.ui.catalog.rememberFormatStrings
 import it.homecinema.tv.ui.catalog.Formats
 import it.homecinema.tv.ui.catalog.MovieDetailModel
 import it.homecinema.tv.ui.components.BackdropLayer
@@ -67,6 +68,7 @@ fun MovieDetailScreen(
     onSetWatched: (Boolean) -> Unit,
     onClearProgress: () -> Unit,
 ) {
+    val fmt = rememberFormatStrings()
     if (model == null) {
         UnavailableContent()
         return
@@ -107,7 +109,7 @@ fun MovieDetailScreen(
         ) {
             Column(Modifier.graphicsLayer { alpha = 1f - page }) {
                 MetaLine(
-                    parts = DetailLogic.movieMetaParts(item),
+                    parts = DetailLogic.movieMetaParts(item, fmt),
                     badge = model.certification,
                     rating = model.rating?.takeIf { it > 0 }?.let(Formats::rating),
                     modifier = Modifier.padding(start = SAFE_H),

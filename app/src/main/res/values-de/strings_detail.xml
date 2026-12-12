@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="detail_play">Abspielen</string>
+    <string name="detail_resume">Fortsetzen</string>
+    <string name="detail_remaining">Noch %s</string>
+    <string name="detail_restart">Von vorn beginnen</string>
+    <string name="detail_play_from_start">Von vorn abspielen</string>
+    <string name="detail_favorites">Favoriten</string>
+    <string name="detail_favorite_add">Zu Favoriten hinzufügen</string>
+    <string name="detail_favorite_remove">Aus Favoriten entfernen</string>
+    <string name="detail_mark_watched">Als gesehen markieren</string>
+    <string name="detail_mark_unwatched">Als ungesehen markieren</string>
+    <string name="detail_mark_show_watched">Serie als gesehen markieren</string>
+    <string name="detail_mark_show_unwatched">Serie als ungesehen markieren</string>
+    <string name="detail_versions">Versionen</string>
+    <plurals name="detail_version_count">
+        <item quantity="one">%d Version</item>
+        <item quantity="other">%d Versionen</item>
+    </plurals>
+    <plurals name="detail_season_count">
+        <item quantity="one">%d Staffel</item>
+        <item quantity="other">%d Staffeln</item>
+    </plurals>
+    <string name="detail_cast">Besetzung</string>
+    <string name="detail_season">Staffel %d</string>
+    <string name="detail_specials">Specials</string>
+    <string name="detail_watched">Gesehen</string>
+    <string name="detail_more">Weitere Optionen</string>
+    <string name="detail_file_info">Dateiinfo</string>
+    <string name="detail_clear_progress">Fortschritt löschen</string>
+    <string name="detail_fix_match">Zuordnung korrigieren</string>
+    <string name="detail_coming_soon">in Kürze</string>
+    <string name="detail_choose_version">Version wählen</string>
+    <string name="detail_audio_langs">Audio</string>
+    <string name="detail_sub_langs">Untertitel</string>
+    <string name="detail_unavailable">Inhalt nicht mehr verfügbar</string>
+    <string name="detail_unavailable_hint">Zum Verlassen „Zurück“ drücken</string>
+</resources>

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="detail_play">Lire</string>
+    <string name="detail_resume">Reprendre</string>
+    <string name="detail_remaining">Il reste %s</string>
+    <string name="detail_restart">Recommencer</string>
+    <string name="detail_play_from_start">Lire depuis le début</string>
+    <string name="detail_favorites">Favoris</string>
+    <string name="detail_favorite_add">Ajouter aux favoris</string>
+    <string name="detail_favorite_remove">Retirer des favoris</string>
+    <string name="detail_mark_watched">Marquer comme vu</string>
+    <string name="detail_mark_unwatched">Marquer comme non vu</string>
+    <string name="detail_mark_show_watched">Marquer la série comme vue</string>
+    <string name="detail_mark_show_unwatched">Marquer la série comme non vue</string>
+    <string name="detail_versions">Versions</string>
+    <plurals name="detail_version_count">
+        <item quantity="one">%d version</item>
+        <item quantity="many">%d versions</item>
+        <item quantity="other">%d versions</item>
+    </plurals>
+    <plurals name="detail_season_count">
+        <item quantity="one">%d saison</item>
+        <item quantity="many">%d saisons</item>
+        <item quantity="other">%d saisons</item>
+    </plurals>
+    <string name="detail_cast">Distribution</string>
+    <string name="detail_season">Saison %d</string>
+    <string name="detail_specials">Épisodes spéciaux</string>
+    <string name="detail_watched">Vu</string>
+    <string name="detail_more">Plus d’options</string>
+    <string name="detail_file_info">Infos sur le fichier</string>
+    <string name="detail_clear_progress">Effacer la progression</string>
+    <string name="detail_fix_match">Corriger l’association</string>
+    <string name="detail_coming_soon">bientôt disponible</string>
+    <string name="detail_choose_version">Choisir une version</string>
+    <string name="detail_audio_langs">Audio</string>
+    <string name="detail_sub_langs">Sous-titres</string>
+    <string name="detail_unavailable">Contenu indisponible</string>
+    <string name="detail_unavailable_hint">Appuyez sur Retour pour revenir</string>
+</resources>

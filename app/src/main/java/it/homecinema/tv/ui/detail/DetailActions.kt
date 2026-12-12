@@ -20,8 +20,10 @@ import it.homecinema.tv.R
 import it.homecinema.tv.library.model.FileRef
 import it.homecinema.tv.ui.catalog.CatalogItem
 import it.homecinema.tv.ui.catalog.EpisodeUi
+import it.homecinema.tv.ui.catalog.FormatStrings
 import it.homecinema.tv.ui.catalog.Formats
 import it.homecinema.tv.ui.catalog.SeasonUi
+import it.homecinema.tv.ui.catalog.rememberFormatStrings
 import it.homecinema.tv.ui.catalog.TechInfo
 import it.homecinema.tv.ui.components.MetaBadge
 import it.homecinema.tv.ui.components.PillButton
@@ -51,7 +53,7 @@ object DetailLogic {
     }
 
     /** Text after "left " ("42 min", "1 h 2 min"); null if it cannot be computed. */
-    fun remainingText(p: Progress?): String? = remainingMinutes(p)?.let(Formats::runtime)
+    fun remainingText(p: Progress?, fmt: FormatStrings): String? = remainingMinutes(p)?.let { Formats.runtime(it, fmt) }
 
     /** "Restart" only with progress; "Versions" only with more than one file. */
     fun movieActions(progress: Progress?, fileCount: Int): MovieActions {
@@ -60,9 +62,9 @@ object DetailLogic {
     }
 
     /** Items of the movie data row: year, runtime, at most 3 genres. */
-    fun movieMetaParts(item: CatalogItem): List<String> = buildList {
+    fun movieMetaParts(item: CatalogItem, fmt: FormatStrings): List<String> = buildList {
         item.year?.let { add(it.toString()) }
-        item.runtimeMin?.takeIf { it > 0 }?.let { add(Formats.runtime(it)) }
+        item.runtimeMin?.takeIf { it > 0 }?.let { add(Formats.runtime(it, fmt)) }
         addAll(item.genres.filter { it.isNotBlank() }.take(MAX_GENRES))
     }
 
@@ -103,8 +105,8 @@ object DetailLogic {
     fun allEpisodeRefs(seasons: List<SeasonUi>): List<MediaRef> = seasons.flatMap { s -> s.episodes.map { it.ref } }
 
     /** "S1 E3 · Title" (or just "S1 E3"). */
-    fun episodeHeadline(ep: EpisodeUi): String {
-        val code = Formats.shortCode(ep.season, ep.episode)
+    fun episodeHeadline(ep: EpisodeUi, fmt: FormatStrings): String {
+        val code = Formats.shortCode(ep.season, ep.episode, fmt)
         return ep.title?.takeIf { it.isNotBlank() }?.let { "$code · $it" } ?: code
     }
 
@@ -114,7 +116,8 @@ object DetailLogic {
             .joinToString(" · ").ifEmpty { null }
 
     /** Text in the middle of a tile without a still: "E5" (without a number: the code). */
-    fun episodeFallbackText(ep: EpisodeUi): String = ep.episode?.let { "E$it" } ?: ep.code
+    fun episodeFallbackText(ep: EpisodeUi, fmt: FormatStrings): String =
+        ep.episode?.let { Formats.episodeOnly(it, fmt) } ?: ep.code
 
     /** Start position on OK on an episode: resumes from the saved progress, otherwise 0. */
     fun episodeStartMs(ep: EpisodeUi): Long = ep.resumeMs?.takeIf { it > 0 } ?: 0L
@@ -189,6 +192,7 @@ internal fun MovieActionRow(
     modifier: Modifier = Modifier,
 ) {
     val actions = DetailLogic.movieActions(progress, fileCount)
+    val fmt = rememberFormatStrings()
     val nav = Modifier.focusProperties {
         up = upFocus
         down = downFocus ?: FocusRequester.Cancel
@@ -198,7 +202,7 @@ internal fun MovieActionRow(
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val remaining = if (actions.resume) DetailLogic.remainingText(progress) else null
+        val remaining = if (actions.resume) DetailLogic.remainingText(progress, fmt) else null
         PillButton(
             text = stringResource(if (actions.resume) R.string.detail_resume else R.string.detail_play),
             icon = R.drawable.ic_play,

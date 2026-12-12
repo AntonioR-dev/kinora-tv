@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="catalog_movies">
+        <item quantity="one">%d película</item>
+        <item quantity="many">%d películas</item>
+        <item quantity="other">%d películas</item>
+    </plurals>
+    <plurals name="catalog_collections">
+        <item quantity="one">%d colección</item>
+        <item quantity="many">%d colecciones</item>
+        <item quantity="other">%d colecciones</item>
+    </plurals>
+    <plurals name="catalog_shows">
+        <item quantity="one">%d serie</item>
+        <item quantity="many">%d series</item>
+        <item quantity="other">%d series</item>
+    </plurals>
+    <plurals name="catalog_seasons">
+        <item quantity="one">%d temporada</item>
+        <item quantity="many">%d temporadas</item>
+        <item quantity="other">%d temporadas</item>
+    </plurals>
+    <string name="catalog_movies_and_collections">%1$s y %2$s</string>
+    <string name="catalog_title_year">%1$s (%2$d)</string>
+    <string name="catalog_collection_fallback">Colección %1$s</string>
+    <string name="format_runtime_hm">%1$d h %2$d min</string>
+    <string name="format_runtime_h">%1$d h</string>
+    <string name="format_runtime_m">%1$d min</string>
+    <string name="format_episode_code">S%1$02d E%2$02d</string>
+    <string name="format_episode_short">S%1$d E%2$d</string>
+    <string name="format_season_code">S%1$02d</string>
+    <string name="format_season_short">S%1$d</string>
+    <string name="format_episode_only">E%1$d</string>
+</resources>

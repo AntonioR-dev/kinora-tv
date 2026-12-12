@@ -1,6 +1,7 @@
 package it.homecinema.tv.ui.player
 
 import it.homecinema.tv.library.model.FileRef
+import it.homecinema.tv.ui.catalog.EN_FORMATS
 import it.homecinema.tv.ui.catalog.CatalogItem
 import it.homecinema.tv.ui.catalog.EpisodeUi
 import it.homecinema.tv.ui.catalog.MediaType
@@ -39,7 +40,7 @@ class PlaybackInfoTest {
             files = emptyList(), cast = emptyList(), ref = MediaRef("k", "k", UserMediaType.MOVIE),
             isFavorite = false, isWatched = false, progress = null,
         )
-        val info = PlaybackInfo.movie(detail)
+        val info = PlaybackInfo.movie(detail, EN_FORMATS)
         assertEquals("Contact", info.title)
         assertEquals("The plot.", info.overview)
         assertEquals(listOf("1997", "2 h 30 min", "Drama", "Science Fiction", "PG"), info.facts)
@@ -54,7 +55,7 @@ class PlaybackInfoTest {
 
     @Test fun episodeWithTitle() {
         val show = catalogItem("Some Show", MediaType.SHOW, "https://x/got.png")
-        val info = PlaybackInfo.episode(show, episode(1, 3, "Lord Snow"))
+        val info = PlaybackInfo.episode(show, episode(1, 3, "Lord Snow"), EN_FORMATS)
         assertEquals("Lord Snow", info.title)
         assertEquals("Some Show · S1 E3", info.subtitle)
         assertEquals("https://x/got.png", info.logoUrl)
@@ -62,19 +63,19 @@ class PlaybackInfoTest {
 
     @Test fun episodeCarriesPlot() {
         val show = catalogItem("Dark", MediaType.SHOW, null)
-        val info = PlaybackInfo.episode(show, episode(1, 1, "Secrets").copy(overview = "Episode plot."))
+        val info = PlaybackInfo.episode(show, episode(1, 1, "Secrets").copy(overview = "Episode plot."), EN_FORMATS)
         assertEquals("Episode plot.", info.overview)
         assertEquals(emptyList<String>(), info.facts)
     }
 
     @Test fun episodeWithoutTitleUsesCode() {
         val show = catalogItem("Dark", MediaType.SHOW, null)
-        assertEquals(PlaybackInfo("S2 E10", "Dark · S2 E10", null), PlaybackInfo.episode(show, episode(2, 10, null)))
-        assertEquals("S2 E10", PlaybackInfo.episode(show, episode(2, 10, "  ")).title)
+        assertEquals(PlaybackInfo("S2 E10", "Dark · S2 E10", null), PlaybackInfo.episode(show, episode(2, 10, null), EN_FORMATS))
+        assertEquals("S2 E10", PlaybackInfo.episode(show, episode(2, 10, "  "), EN_FORMATS).title)
     }
 
     @Test fun episodeWithoutNumber() {
-        val info = PlaybackInfo.episode(catalogItem("Dark", MediaType.SHOW, null), episode(1, null, null))
+        val info = PlaybackInfo.episode(catalogItem("Dark", MediaType.SHOW, null), episode(1, null, null), EN_FORMATS)
         assertEquals("S1", info.title)
         assertEquals("Dark · S1", info.subtitle)
     }

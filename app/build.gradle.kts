@@ -25,6 +25,15 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    lint {
+        // Translations must stay complete and consistent as languages are added.
+        error += listOf(
+            "MissingTranslation", "MissingQuantity", "StringFormatMatches", "StringFormatInvalid", "ExtraTranslation",
+        )
+        enable += "UnusedResources"
+        warning += "UnusedResources"
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true
@@ -38,6 +47,8 @@ android {
         }
         val testTmdbKey = "\"${local.getProperty("tmdb.apiKey", "")}\""
         getByName("debug") {
+            // Pseudo-locales (en-XA long text, ar-XB right-to-left) to test the layout; offered in the language list.
+            isPseudoLocalesEnabled = true
             buildConfigField("String", "TMDB_API_KEY", testTmdbKey)
         }
         getByName("release") {

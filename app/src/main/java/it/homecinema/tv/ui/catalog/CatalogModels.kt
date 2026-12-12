@@ -2,6 +2,7 @@ package it.homecinema.tv.ui.catalog
 
 import it.homecinema.tv.library.model.CollectionRef
 import it.homecinema.tv.library.model.FileRef
+import it.homecinema.tv.library.tmdb.MetadataLanguage
 import it.homecinema.tv.user.model.MediaRef
 import it.homecinema.tv.user.model.Progress
 
@@ -37,6 +38,8 @@ data class CatalogItem(
     val logoSmallUrl: String? = null,
     /** Poster (w500) to crop into the 16:9 tile when the backdrop or logo is missing. */
     val posterCropUrl: String? = null,
+    /** Language of the metadata ([title] and [sortKey] come from it); null = saved before the setting existed (it-IT). */
+    val metaLanguage: String? = null,
 )
 
 /** What the 16:9 tile of an entry draws: backdrop with logo, cropped poster, or just the title. */
@@ -64,9 +67,11 @@ sealed interface GridEntry {
         val posterUrl: String?,
         val members: List<CatalogItem>,
         val posterCropUrl: String? = null,
+        /** Language of the collection name, for [sortKey] (that of the members' metadata). */
+        val language: String = MetadataLanguage.LEGACY,
     ) : GridEntry {
         override val key: String get() = "c:${ref.id}"
-        override val sortKey: String = SortKey.of(ref.name)
+        override val sortKey: String = SortKey.of(ref.name, language)
         override val title: String get() = ref.name
     }
 }

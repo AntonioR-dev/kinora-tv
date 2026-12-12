@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_row_continue">Continuar viendo</string>
+    <string name="home_row_movies">Películas</string>
+    <string name="home_row_shows">Series</string>
+    <string name="home_row_favorites">Favoritos</string>
+    <string name="home_menu_profile">Perfil</string>
+    <string name="home_menu_profile_name">Perfil 1</string>
+    <string name="home_menu_refresh">Actualizar biblioteca</string>
+    <string name="home_menu_network">Red</string>
+    <string name="home_menu_settings">Ajustes</string>
+    <string name="home_menu_about">Acerca de</string>
+    <plurals name="home_seasons">
+        <item quantity="one">%d temporada</item>
+        <item quantity="many">%d temporadas</item>
+        <item quantity="other">%d temporadas</item>
+    </plurals>
+    <string name="home_status_scanning">Actualizando biblioteca…</string>
+    <string name="home_status_matching">Metadatos %1$d/%2$d</string>
+    <string name="home_status_offline">PC inaccesible</string>
+    <string name="home_status_tmdb_no_key">TMDb: sin clave</string>
+    <string name="home_status_tmdb_invalid">TMDb: clave no válida</string>
+    <string name="home_status_tmdb_unreachable">TMDb inaccesible</string>
+</resources>

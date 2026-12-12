@@ -71,7 +71,7 @@ logos come from [TMDB](https://www.themoviedb.org/) and belong to their respecti
 
 This is an alpha. Known gaps, all planned:
 
-- **Settings** menu is unfinished: only *Network* and *TMDb* entries exist, with very few options.
+- **Settings** menu is unfinished: only *Network*, *TMDb* and *Language / Lingua* entries exist, with very few options.
 - **Network** screen is a first version: it works for one saved folder, but discovery, editing and error
   messages need polish.
 - **Single share, single profile.** Multiple profiles and multiple sources are not supported yet.
@@ -82,9 +82,17 @@ This is an alpha. Known gaps, all planned:
 - **No automatic refresh-rate switching** (24 Hz / 50 Hz); 24p content plays on whatever mode the
   stick outputs.
 - The progress bar is still shown on episodes you have fully watched.
-- **Languages:** the interface is available in English (default) and Italian; more languages are planned.
-  **Metadata fetched from TMDB (titles, overviews, genres, posters) is currently always requested in Italian**;
-  a metadata-language setting is on the roadmap.
+- **Languages:** the interface is available in English (default), Italiano, Español, Deutsch and Français.
+  The Spanish, German and French translations are machine-generated drafts awaiting review by native speakers.
+  You can pick *System* or any of these languages in Settings > *Language / Lingua* (this changes the interface and, if the metadata
+  language is *Same as the interface*, also the metadata, which are then downloaded again).
+  The language of the metadata fetched from TMDB (titles, overviews, genres, logos, age ratings) is a separate
+  setting: *Settings > TMDb > Metadata language*. The default is *Same as the interface* (the interface language
+  really shown, not the device language: a device in German with the English interface gets English metadata); you can also pick
+  Italiano, English, Español, Deutsch or Français. Changing it downloads all the metadata again (progress
+  is shown as "Metadata x/y"). If a title is not found, or only with low confidence, in the chosen language,
+  the search is retried once in the interface language (only when it differs from the chosen one).
+  An existing library from an older version keeps Italian metadata until you choose another language.
 - Title recognition works best with common naming conventions (`Movie Name (2019)`,
   `Show Name/Season 1/Show Name S01E02.mkv`); odd names may stay unmatched.
 - Tested only on a **Fire TV Stick 4K Max (Fire OS 7)** with a Windows PC as the SMB server. Other devices
@@ -136,12 +144,13 @@ Developers may add `tmdb.apiKey=<your key>` to `local.properties` to embed a dev
 Next steps, in rough order:
 
 1. **Fix:** on the Home, moving focus up from the TV Shows row lands on a movie further along the Movies row instead of the tile directly above.
-2. **Localization** into more languages (starting from the English strings).
-3. **Player:** *Skip recap* and *Skip intro* buttons.
-4. **Network screen:** polish and better diagnostics.
-5. **Settings:** many more options.
-6. **Subtitles:** more options (size, background, delay/advance).
-7. **Hide the progress bar** on episodes that are completely watched.
+2. **Localization:** native-speaker review of the Spanish, German and French drafts, and further languages on request.
+3. **Fix:** in the player, the elapsed and remaining time labels overlap at the bottom right when the position is near the end.
+4. **Player:** *Skip recap* and *Skip intro* buttons.
+5. **Network screen:** polish and better diagnostics.
+6. **Settings:** many more options.
+7. **Subtitles:** more options (size, background, delay/advance).
+8. **Hide the progress bar** on episodes that are completely watched.
 
 Further ideas: external subtitle files, automatic refresh-rate matching, multiple profiles, more source
 types, trailers, "up next" tile on the Home screen.

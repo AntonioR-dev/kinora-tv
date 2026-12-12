@@ -23,4 +23,6 @@
     <string name="player_next_title">Prossimo episodio</string>
     <string name="player_next_countdown">Tra %1$d s</string>
     <string name="player_next_play">Riproduci</string>
+    <string name="player_channels_mono">Mono</string>
+    <string name="player_channels_stereo">Stereo</string>
 </resources>

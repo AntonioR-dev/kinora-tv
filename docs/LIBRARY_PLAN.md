@@ -133,7 +133,7 @@ sealed interface ScanStatus {
 }
 enum class TmdbAvailability { AVAILABLE, NO_KEY, INVALID_KEY, UNREACHABLE }
 ```
-`library/tmdb/TmdbApi.kt` (interface only; language fixed to it-IT inside the implementation):
+`library/tmdb/TmdbApi.kt` (interface only; the language is chosen when the implementation is created, it-IT by default):
 ```kotlin
 data class TmdbCandidate(val id: Int, val title: String, val originalTitle: String, val year: Int?,
     val popularity: Double, val originCountries: List<String> = emptyList())
@@ -236,7 +236,7 @@ object TmdbImages {
     fun profile(path: String?): String?  // w185
 }
 ```
-Calls: movie search `/3/search/movie?query=&year=&language=it-IT&include_adult=false`; TV search `/3/search/tv?query=&first_air_date_year=&language=it-IT`; movie `/3/movie/{id}?language=it-IT&append_to_response=credits,translations`; TV show `/3/tv/{id}?language=it-IT&append_to_response=credits,translations,season/1,season/3` with only the seasons present locally, at most 20 appended per call. **To verify with a real call:** that `season/N` in `append_to_response` returns the episodes; otherwise `/3/tv/{id}/season/{n}`. Empty Italian overview → the `en` one from the translations. Cast: first 15. 429: wait `Retry-After` (default 2 s), at most 2 retries. 5xx: one retry after 1 s.
+Calls (language shown as it-IT, the default; since the metadata language setting it is the chosen one): movie search `/3/search/movie?query=&year=&language=it-IT&include_adult=false`; TV search `/3/search/tv?query=&first_air_date_year=&language=it-IT`; movie `/3/movie/{id}?language=it-IT&append_to_response=credits,translations`; TV show `/3/tv/{id}?language=it-IT&append_to_response=credits,translations,season/1,season/3` with only the seasons present locally, at most 20 appended per call. **To verify with a real call:** that `season/N` in `append_to_response` returns the episodes; otherwise `/3/tv/{id}/season/{n}`. Empty Italian overview → the `en` one from the translations. Cast: first 15. 429: wait `Retry-After` (default 2 s), at most 2 retries. 5xx: one retry after 1 s.
 Tests: response conversion; 401/404/429/500 → correct exception; English overview fallback; **the key does not leak**: a fake `HttpTransport` throws `IOException("…api_key=SECRET…")` and neither `message`, nor `toString()`, nor the stack of the `TmdbException` contains `SECRET`; `TmdbCredential.toString()`.
 Done when: tests green and no `Log` call with a URL or key.
 

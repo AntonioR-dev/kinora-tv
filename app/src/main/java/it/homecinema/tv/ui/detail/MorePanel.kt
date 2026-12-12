@@ -19,6 +19,7 @@ import androidx.tv.material3.Text
 import it.homecinema.tv.R
 import it.homecinema.tv.library.model.FileRef
 import it.homecinema.tv.library.parse.TechTags
+import it.homecinema.tv.ui.catalog.rememberFormatStrings
 import it.homecinema.tv.ui.catalog.EpisodeUi
 import it.homecinema.tv.ui.components.SidePanel
 import it.homecinema.tv.ui.theme.Dark
@@ -144,9 +145,10 @@ internal fun EpisodePanel(
     onPlayFromStart: (EpisodeUi) -> Unit,
     onToggleWatched: (EpisodeUi) -> Unit,
 ) {
+    val fmt = rememberFormatStrings()
     SidePanel(visible = visible && episode != null, fromStart = false, onDismiss = onDismiss) {
         if (episode != null) {
-            PanelTitle(DetailLogic.episodeHeadline(episode))
+            PanelTitle(DetailLogic.episodeHeadline(episode, fmt))
             PanelItem(stringResource(R.string.detail_play_from_start), { onPlayFromStart(episode) })
             PanelItem(
                 stringResource(if (episode.watched) R.string.detail_mark_unwatched else R.string.detail_mark_watched),

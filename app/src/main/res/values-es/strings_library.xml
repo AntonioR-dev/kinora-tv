@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="library_no_folder">No hay carpeta guardada. Añade una desde Menú &gt; Red.</string>
+    <string name="library_scanning">Actualizando biblioteca…</string>
+    <string name="library_empty">No se encontraron películas ni series en la carpeta.</string>
+    <string name="status_matching">Metadatos: %1$d de %2$d</string>
+    <string name="status_offline">%1$s Se muestra la biblioteca guardada.</string>
+    <string name="tmdb_no_key">Metadatos de TMDb no disponibles: no hay clave de API. Los títulos se toman de los nombres de archivo.</string>
+    <string name="tmdb_invalid_key">La clave de TMDb no es válida. Los títulos se toman de los nombres de archivo.</string>
+    <string name="tmdb_unreachable">TMDb inaccesible: los metadatos que faltan se descargarán en el próximo inicio.</string>
+    <string name="tmdb_attribution">Este producto usa la API de TMDB, pero no está respaldado ni certificado por TMDB.</string>
+</resources>

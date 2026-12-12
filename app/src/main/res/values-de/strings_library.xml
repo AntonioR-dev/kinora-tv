@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="library_no_folder">Kein Ordner gespeichert. Hinzufügen unter Menü &gt; Netzwerk.</string>
+    <string name="library_scanning">Mediathek wird aktualisiert…</string>
+    <string name="library_empty">Keine Filme oder Serien im Ordner gefunden.</string>
+    <string name="status_matching">Metadaten: %1$d von %2$d</string>
+    <string name="status_offline">%1$s Gespeicherte Mediathek wird angezeigt.</string>
+    <string name="tmdb_no_key">TMDb-Metadaten nicht verfügbar: kein API-Schlüssel. Titel stammen aus den Dateinamen.</string>
+    <string name="tmdb_invalid_key">Der TMDb-Schlüssel ist ungültig. Titel stammen aus den Dateinamen.</string>
+    <string name="tmdb_unreachable">TMDb nicht erreichbar: Fehlende Metadaten werden beim nächsten Start geladen.</string>
+    <string name="tmdb_attribution">Dieses Produkt nutzt die TMDB-API, wird aber von TMDB weder unterstützt noch zertifiziert.</string>
+</resources>

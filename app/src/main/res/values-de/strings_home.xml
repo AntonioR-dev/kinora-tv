@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_row_continue">Weiterschauen</string>
+    <string name="home_row_movies">Filme</string>
+    <string name="home_row_shows">Serien</string>
+    <string name="home_row_favorites">Favoriten</string>
+    <string name="home_menu_profile">Profil</string>
+    <string name="home_menu_profile_name">Profil 1</string>
+    <string name="home_menu_refresh">Mediathek aktualisieren</string>
+    <string name="home_menu_network">Netzwerk</string>
+    <string name="home_menu_settings">Einstellungen</string>
+    <string name="home_menu_about">Info</string>
+    <plurals name="home_seasons">
+        <item quantity="one">%d Staffel</item>
+        <item quantity="other">%d Staffeln</item>
+    </plurals>
+    <string name="home_status_scanning">Aktualisiere Mediathek…</string>
+    <string name="home_status_matching">Metadaten %1$d/%2$d</string>
+    <string name="home_status_offline">PC nicht erreichbar</string>
+    <string name="home_status_tmdb_no_key">TMDb: kein Schlüssel</string>
+    <string name="home_status_tmdb_invalid">TMDb: Schlüssel ungültig</string>
+    <string name="home_status_tmdb_unreachable">TMDb nicht erreichbar</string>
+</resources>

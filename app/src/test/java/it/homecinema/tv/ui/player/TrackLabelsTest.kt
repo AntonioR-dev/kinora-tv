@@ -14,6 +14,8 @@ class TrackLabelsTest {
         unknownLanguage = "Unknown language",
         forced = { "$it (forced)" },
         track = { "Track $it" },
+        mono = "Mono",
+        stereo = "Stereo",
     )
 
     private lateinit var previousLocale: Locale
@@ -67,10 +69,10 @@ class TrackLabelsTest {
         assertEquals("DTS-HD", TrackLabels.codecName(MimeTypes.AUDIO_DTS_HD))
         assertEquals("AAC", TrackLabels.codecName(MimeTypes.AUDIO_AAC))
         assertNull(TrackLabels.codecName("audio/x-unknown"))
-        assertEquals("Mono", TrackLabels.channelsName(1))
-        assertEquals("Stereo", TrackLabels.channelsName(2))
-        assertEquals("7.1", TrackLabels.channelsName(8))
-        assertNull(TrackLabels.channelsName(null))
+        assertEquals("Mono", TrackLabels.channelsName(1, s))
+        assertEquals("Stereo", TrackLabels.channelsName(2, s))
+        assertEquals("7.1", TrackLabels.channelsName(8, s))
+        assertNull(TrackLabels.channelsName(null, s))
         assertEquals("English · Dolby TrueHD 7.1", TrackLabels.audio(TrackSpec("en", null, 8, MimeTypes.AUDIO_TRUEHD), true, s))
     }
 

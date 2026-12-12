@@ -16,10 +16,12 @@
     <string name="detail_versions">Versioni</string>
     <plurals name="detail_version_count">
         <item quantity="one">%d versione</item>
+        <item quantity="many">%d versioni</item>
         <item quantity="other">%d versioni</item>
     </plurals>
     <plurals name="detail_season_count">
         <item quantity="one">%d stagione</item>
+        <item quantity="many">%d stagioni</item>
         <item quantity="other">%d stagioni</item>
     </plurals>
     <string name="detail_cast">Cast</string>

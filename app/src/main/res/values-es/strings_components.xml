@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cmp_view_list_active">Vista de lista activa. Pulsa OK para cambiar a cuadrícula</string>
+    <string name="cmp_view_grid_active">Vista de cuadrícula activa. Pulsa OK para cambiar a mosaicos</string>
+    <string name="cmp_view_wide_active">Vista de mosaicos activa. Pulsa OK para cambiar a lista</string>
+</resources>

@@ -4,11 +4,13 @@ import android.content.Context
 import it.homecinema.tv.BuildConfig
 import it.homecinema.tv.data.net.HttpClients
 import it.homecinema.tv.data.smb.DebugListing
+import it.homecinema.tv.data.tmdb.MetadataLanguageStore
 import it.homecinema.tv.data.tmdb.TmdbKeyStore
 import it.homecinema.tv.library.model.TmdbAvailability
 import it.homecinema.tv.library.scan.SmbRemoteLister
 import it.homecinema.tv.library.store.JsonLibraryStore
 import it.homecinema.tv.library.tmdb.MetadataEnricher
+import it.homecinema.tv.library.tmdb.MetadataLanguageSetting
 import it.homecinema.tv.library.tmdb.OkHttpTransport
 import it.homecinema.tv.library.tmdb.RateLimiter
 import it.homecinema.tv.library.tmdb.TmdbApi
@@ -16,6 +18,7 @@ import it.homecinema.tv.library.tmdb.TmdbCredential
 import it.homecinema.tv.library.tmdb.TmdbHttpApi
 import it.homecinema.tv.library.tmdb.TmdbKeyManager
 import it.homecinema.tv.library.tmdb.TmdbKeyRules
+import it.homecinema.tv.ui.settings.LanguagePrefs
 import java.io.File
 import java.util.Calendar
 import kotlinx.coroutines.CoroutineScope
@@ -28,12 +31,16 @@ object LibraryGraph {
 
     @Volatile private var instance: LibraryRepository? = null
     @Volatile private var keys: TmdbKeyManager? = null
+    @Volatile private var metaLanguage: MetadataLanguageSetting? = null
+    @Volatile private var libraryStore: JsonLibraryStore? = null
 
     // One transport and one rate limiter for the whole process: matching and key checks share the TMDb quota.
     private val transport by lazy { OkHttpTransport(HttpClients.okHttp) }
     private val limiter = RateLimiter(20)
 
-    private var lastApi: Pair<TmdbCredential, TmdbApi>? = null
+    private class CachedApi(val credential: TmdbCredential, val language: String, val api: TmdbApi)
+
+    private var lastApi: CachedApi? = null
 
     fun repository(context: Context): LibraryRepository =
         instance ?: synchronized(this) {
@@ -52,21 +59,57 @@ object LibraryGraph {
             ).also { keys = it }
         }
 
-    /** The api for [credential], rebuilt only when the credential instance changes (it has no equals on purpose). */
-    private fun apiFor(credential: TmdbCredential): TmdbApi = synchronized(this) {
-        lastApi?.takeIf { it.first === credential }?.second
-            ?: TmdbHttpApi(credential, transport, limiter).also { lastApi = credential to it }
+    /** The one store of the library file (shared by the repository and the first read of the metadata language). */
+    private fun libraryStore(app: Context): JsonLibraryStore =
+        libraryStore ?: synchronized(this) {
+            libraryStore ?: JsonLibraryStore(File(app.filesDir, "library/library.json")).also { libraryStore = it }
+        }
+
+    /**
+     * The metadata language setting (same as the interface by default). Call `load()` before reading the saved choice.
+     * "Same as the interface" follows the language the interface really shows (see [LanguagePrefs.effectiveLocale]).
+     */
+    fun metadataLanguage(context: Context): MetadataLanguageSetting =
+        metaLanguage ?: synchronized(this) {
+            val app = context.applicationContext
+            metaLanguage ?: MetadataLanguageSetting(
+                storage = MetadataLanguageStore(app),
+                uiLocale = { LanguagePrefs.effectiveLocale(app) },
+                // A library saved before the setting existed carries metadata without a language (always it-IT).
+                hasLegacyLibrary = {
+                    libraryStore(app).load()?.let { lib ->
+                        lib.movies.any { it.meta != null && it.meta.metaLanguage == null } ||
+                            lib.shows.any { it.meta != null && it.meta.metaLanguage == null }
+                    } ?: false
+                },
+            ).also { metaLanguage = it }
+        }
+
+    /** The api for [credential] and [language], rebuilt only when either changes (the credential has no equals on purpose). */
+    private fun apiFor(credential: TmdbCredential, language: String): TmdbApi = synchronized(this) {
+        lastApi?.takeIf { it.credential === credential && it.language == language }?.api
+            ?: TmdbHttpApi(credential, transport, limiter, language = language)
+                .also { lastApi = CachedApi(credential, language, it) }
     }
 
     private fun create(app: Context): LibraryRepository {
-        val store = JsonLibraryStore(File(app.filesDir, "library/library.json"))
+        val store = libraryStore(app)
         val keys = tmdbKeys(app)
+        val language = metadataLanguage(app)
         val clock: () -> Long = System::currentTimeMillis
         return LibraryRepository(
             store = store,
             listerFor = { server -> SmbRemoteLister(server) },
             // The key is read at every run: waits for the stored key to load, then no key = NO_KEY, no calls.
-            enricher = MetadataEnricher({ keys.awaitLoaded().credential?.let(::apiFor) }, clock),
+            enricher = MetadataEnricher(
+                // Only used when apiForLanguage is absent; kept consistent with it anyway.
+                apiProvider = { keys.awaitLoaded().credential?.let { apiFor(it, language.effective()) } },
+                clock = clock,
+                // The language is read at every run too: a change in Settings applies to the next run.
+                languageProvider = { language.effective() },
+                searchFallback = language::searchFallback,
+                apiForLanguage = { lang -> keys.awaitLoaded().credential?.let { apiFor(it, lang) } },
+            ),
             scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
             clock = clock,
             currentYear = { Calendar.getInstance().get(Calendar.YEAR) },

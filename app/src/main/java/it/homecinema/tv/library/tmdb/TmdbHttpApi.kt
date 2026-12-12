@@ -69,7 +69,7 @@ class OkHttpTransport(private val client: OkHttpClient) : HttpTransport {
 }
 
 /**
- * TMDb client. Fixed language it-IT. The key never appears in messages, `toString()`, causes or logs
+ * TMDb client. [language] is the full BCP-47 tag of the metadata (see [MetadataLanguage]). The key never appears in messages, `toString()`, causes or logs
  * (this class writes no logs). [sleeper] (milliseconds) can be injected for tests.
  */
 class TmdbHttpApi(
@@ -77,13 +77,17 @@ class TmdbHttpApi(
     private val transport: HttpTransport,
     private val limiter: RateLimiter = RateLimiter(20),
     private val sleeper: suspend (Long) -> Unit = { delay(it) },
+    private val language: String = MetadataLanguage.LEGACY,
 ) : TmdbApi {
+
+    /** `include_image_language`: the chosen language, English, no language ("null") and "xx" (no duplicates). */
+    private val imageLanguages = listOf(MetadataLanguage.iso639(language), "en", "null", "xx").distinct().joinToString(",")
 
     override suspend fun searchMovies(query: String, year: Int?): List<TmdbCandidate> {
         val url = urlOf("search/movie") {
             addQueryParameter("query", query)
             if (year != null) addQueryParameter("year", year.toString())
-            addQueryParameter("language", LANGUAGE)
+            addQueryParameter("language", language)
             addQueryParameter("include_adult", "false")
         }
         return decode<SearchResponseDto>(fetch(url)).results.map { it.toCandidate(show = false) }
@@ -93,7 +97,7 @@ class TmdbHttpApi(
         val url = urlOf("search/tv") {
             addQueryParameter("query", query)
             if (year != null) addQueryParameter("first_air_date_year", year.toString())
-            addQueryParameter("language", LANGUAGE)
+            addQueryParameter("language", language)
             addQueryParameter("include_adult", "false")
         }
         return decode<SearchResponseDto>(fetch(url)).results.map { it.toCandidate(show = true) }
@@ -101,9 +105,9 @@ class TmdbHttpApi(
 
     override suspend fun movie(id: Int, nowMs: Long): MovieMeta {
         val url = urlOf("movie/$id") {
-            addQueryParameter("language", LANGUAGE)
+            addQueryParameter("language", language)
             addQueryParameter("append_to_response", MOVIE_APPENDS.joinToString(","))
-            addQueryParameter("include_image_language", IMAGE_LANGUAGES)
+            addQueryParameter("include_image_language", imageLanguages)
         }
         val d = decode<MovieDto>(fetch(url))
         return MovieMeta(
@@ -127,11 +131,13 @@ class TmdbHttpApi(
                     .mapNotNull { r -> r.country.blankToNull()?.let { it.uppercase() to r } }
                     .groupBy({ it.first }, { it.second })
                     .mapValues { (_, rs) -> rs.flatMap { r -> r.releaseDates.map { it.certification.orEmpty() to it.type } } },
+                language,
             ),
             collection = d.belongsToCollection?.takeIf { it.id > 0 }?.let {
                 CollectionRef(it.id, it.name?.trim().orEmpty(), it.posterPath.blankToNull(), it.backdropPath.blankToNull())
             },
             metaSchema = MetaSchema.CURRENT,
+            metaLanguage = language,
         )
     }
 
@@ -143,12 +149,12 @@ class TmdbHttpApi(
 
         val root = fetchObject(
             urlOf("tv/$id") {
-                addQueryParameter("language", LANGUAGE)
+                addQueryParameter("language", language)
                 addQueryParameter(
                     "append_to_response",
                     (SHOW_APPENDS + firstBatch.map { "season/$it" }).joinToString(","),
                 )
-                addQueryParameter("include_image_language", IMAGE_LANGUAGES)
+                addQueryParameter("include_image_language", imageLanguages)
             },
         )
         val d = json.decodeFromJsonElement(ShowDto.serializer(), root)
@@ -158,7 +164,7 @@ class TmdbHttpApi(
         for (batch in rest) {
             val extra = fetchObject(
                 urlOf("tv/$id") {
-                    addQueryParameter("language", LANGUAGE)
+                    addQueryParameter("language", language)
                     addQueryParameter("append_to_response", batch.joinToString(",") { "season/$it" })
                 },
             )
@@ -168,7 +174,7 @@ class TmdbHttpApi(
         for (n in wanted) {
             if (n in seasonObjects) continue
             try {
-                seasonObjects[n] = fetchObject(urlOf("tv/$id/season/$n") { addQueryParameter("language", LANGUAGE) })
+                seasonObjects[n] = fetchObject(urlOf("tv/$id/season/$n") { addQueryParameter("language", language) })
             } catch (_: TmdbException.NotFound) {
                 // season missing on TMDb: no episodes
             }
@@ -209,10 +215,12 @@ class TmdbHttpApi(
                 d.contentRatings?.results.orEmpty()
                     .mapNotNull { r -> r.country.blankToNull()?.let { c -> r.rating.blankToNull()?.let { c.uppercase() to it } } }
                     .toMap(),
+                language,
             ),
             voteAverage = d.voteAverage?.takeIf { it > 0.0 },
             numberOfSeasons = d.numberOfSeasons?.takeIf { it >= 0 },
             metaSchema = MetaSchema.CURRENT,
+            metaLanguage = language,
         )
         return ShowDetails(meta, episodes)
     }
@@ -308,6 +316,7 @@ class TmdbHttpApi(
                 val path = l.filePath.blankToNull() ?: return@mapNotNull null
                 LogoCandidate(path, l.language, l.voteAverage, l.voteCount, l.width, l.aspectRatio)
             },
+            language,
         )
 
     /** Text-free backdrop from `images.backdrops` (see [BackdropPicker]); null if none is suitable. */
@@ -338,9 +347,9 @@ class TmdbHttpApi(
             }
             .take(MAX_CAST)
 
-    /** Italian overview; if empty, the English one from the translations; otherwise null. */
-    private fun overviewWithFallback(italian: String?, translations: TranslationsDto?): String? =
-        italian.blankToNull() ?: translations?.translations.orEmpty()
+    /** Overview in the chosen language; if empty, the English one from the translations; otherwise null. */
+    private fun overviewWithFallback(chosen: String?, translations: TranslationsDto?): String? =
+        chosen.blankToNull() ?: translations?.translations.orEmpty()
             .firstOrNull { t -> t.language == "en" && !t.data?.overview.isNullOrBlank() }
             ?.data?.overview.blankToNull()
 
@@ -350,15 +359,11 @@ class TmdbHttpApi(
 
     private companion object {
         const val BASE = "https://api.themoviedb.org/3/"
-        const val LANGUAGE = "it-IT"
         const val MAX_APPENDS = 20
         val MOVIE_APPENDS = listOf("credits", "translations", "images", "release_dates")
         val SHOW_APPENDS = listOf("credits", "translations", "images", "content_ratings")
-        /**
-         * Required: without it, `images` returns only the images in the request language.
-         * "xx" is the TMDb code for "no language": the text-free backdrops are needed (BackdropPicker).
-         */
-        const val IMAGE_LANGUAGES = "it,en,null,xx"
+        // `include_image_language` is required: without it, `images` returns only the images in the request
+        // language. "xx" is the TMDb code for "no language": the text-free backdrops are needed (BackdropPicker).
         const val MAX_CAST = 15
         const val MAX_RATE_RETRIES = 2
         const val DEFAULT_RETRY_AFTER_S = 2

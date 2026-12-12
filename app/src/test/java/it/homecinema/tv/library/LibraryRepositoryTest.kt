@@ -433,6 +433,41 @@ class LibraryRepositoryTest {
     }
 
     @Test
+    fun rematchWithCancelRunningReplacesTheRunningRematch() = runTest {
+        var reads = 0
+        val gate = CompletableDeferred<Unit>() // never completed: the first rematch can only end by cancellation
+        // Reads: 1 = first refresh, 2 = a rematch stuck waiting for its api, 3 = the rematch that replaces it.
+        val e = env(apiProvider = { if (++reads == 2) gate.await(); MatrixApi() })
+        e.repo.start(server)
+        advanceUntilIdle()
+
+        val first = e.repo.rematch()
+        runCurrent()
+        val second = e.repo.rematch(cancelRunning = true)
+        advanceUntilIdle()
+
+        assertTrue("the old rematch was cancelled", first.isCancelled)
+        assertTrue("the new one really ran", second !== first && second.isCompleted && !second.isCancelled)
+        assertEquals(3, reads)
+        assertTrue(e.repo.status.value is ScanStatus.Done)
+    }
+
+    @Test
+    fun rematchWithCancelRunningStillWaitsForARunningRefresh() = runTest {
+        var reads = 0
+        val e = env(apiProvider = { reads++; MatrixApi() })
+        e.repo.start(server)
+        advanceUntilIdle()
+
+        val refresh = e.repo.refresh(server)
+        val queued = e.repo.rematch(cancelRunning = true)
+        assertTrue("the refresh is not cancelled", queued === refresh)
+        advanceUntilIdle()
+        assertFalse(refresh.isCancelled)
+        assertEquals("refresh + one queued rematch", 3, reads)
+    }
+
+    @Test
     fun rematchWithoutLibraryDoesNothing() = runTest {
         val e = env(apiProvider = { MatrixApi() })
         e.repo.rematch()

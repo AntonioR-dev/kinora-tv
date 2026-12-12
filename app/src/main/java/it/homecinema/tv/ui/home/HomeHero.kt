@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.unit.dp
 import coil3.compose.LocalPlatformContext
 import it.homecinema.tv.R
+import it.homecinema.tv.ui.catalog.rememberFormatStrings
 import it.homecinema.tv.ui.catalog.CatalogItem
 import it.homecinema.tv.ui.catalog.Formats
 import it.homecinema.tv.ui.components.ComponentImages
@@ -31,6 +32,7 @@ import kotlinx.coroutines.launch
  */
 @Composable
 internal fun HomeHero(item: CatalogItem?, fadeMs: Int, modifier: Modifier = Modifier) {
+    val fmt = rememberFormatStrings()
     val resources = LocalResources.current
     Crossfade(targetState = item, animationSpec = tween(fadeMs), label = "hero", modifier = modifier) { shown ->
         Column(
@@ -49,7 +51,7 @@ internal fun HomeHero(item: CatalogItem?, fadeMs: Int, modifier: Modifier = Modi
                 MetaLine(
                     parts = HomeLogic.heroMetaParts(
                         shown,
-                        runtime = Formats::runtime,
+                        runtime = { Formats.runtime(it, fmt) },
                         seasons = { n -> resources.getQuantityString(R.plurals.home_seasons, n, n) },
                     ),
                 )

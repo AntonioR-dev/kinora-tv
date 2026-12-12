@@ -15,6 +15,7 @@
 
     <plurals name="home_seasons">
         <item quantity="one">%d stagione</item>
+        <item quantity="many">%d stagioni</item>
         <item quantity="other">%d stagioni</item>
     </plurals>
 

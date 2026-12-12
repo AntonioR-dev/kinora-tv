@@ -1,7 +1,6 @@
 package it.homecinema.tv.ui.player
 
 import it.homecinema.tv.ui.catalog.EpisodeUi
-import it.homecinema.tv.ui.catalog.Formats
 import it.homecinema.tv.ui.catalog.SeasonUi
 import it.homecinema.tv.user.model.MediaRef
 
@@ -54,7 +53,7 @@ data class PlayerEpisodes(
         }
 
         /** "S1E3": code without spaces, for logs. */
-        fun logCode(ep: EpisodeUi): String = Formats.shortCode(ep.season, ep.episode).replace(" ", "")
+        fun logCode(ep: EpisodeUi): String = "S${ep.season}" + (ep.episode?.let { "E$it" } ?: "")
 
         private fun locate(seasons: List<SeasonUi>, match: (EpisodeUi) -> Boolean): Pair<Int, Int>? {
             seasons.forEachIndexed { s, season ->

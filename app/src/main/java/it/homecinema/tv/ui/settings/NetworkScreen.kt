@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ExperimentalTvMaterial3Api
@@ -100,7 +101,7 @@ fun NetworkScreen(
     fun verifyText(): String? = when (val v = verify) {
         Verify.Idle -> null
         Verify.Running -> stringResource(R.string.verify_running)
-        is Verify.Ok -> stringResource(R.string.verify_ok, v.count)
+        is Verify.Ok -> pluralStringResource(R.plurals.verify_ok, v.count, v.count)
         is Verify.Failed -> stringResource(v.message)
     }
 
