@@ -145,12 +145,11 @@ Next steps, in rough order:
 
 1. **Fix:** on the Home, moving focus up from the TV Shows row lands on a movie further along the Movies row instead of the tile directly above.
 2. **Localization:** native-speaker review of the Spanish, German and French drafts, and further languages on request.
-3. **Fix:** in the player, the elapsed and remaining time labels overlap at the bottom right when the position is near the end.
-4. **Player:** *Skip recap* and *Skip intro* buttons.
-5. **Network screen:** polish and better diagnostics.
-6. **Settings:** many more options.
-7. **Subtitles:** more options (size, background, delay/advance).
-8. **Hide the progress bar** on episodes that are completely watched.
+3. **Player:** *Skip recap* and *Skip intro* buttons.
+4. **Network screen:** polish and better diagnostics.
+5. **Settings:** many more options.
+6. **Subtitles:** more options (size, background, delay/advance).
+7. **Hide the progress bar** on episodes that are completely watched.
 
 Further ideas: external subtitle files, automatic refresh-rate matching, multiple profiles, more source
 types, trailers, "up next" tile on the Home screen.

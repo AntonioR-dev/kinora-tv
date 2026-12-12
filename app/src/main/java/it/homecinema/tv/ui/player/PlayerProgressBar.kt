@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
@@ -87,8 +88,7 @@ internal fun PlayerProgressBar(player: Player, ui: PlayerUiState, modifier: Modi
         }
         Spacer(Modifier.height(2.dp))
         Box(Modifier.fillMaxWidth().height(TIME_ROW)) {
-            ElapsedTime(player, ui, tick)
-            RemainingTime(player, ui, tick, Modifier.align(Alignment.CenterEnd))
+            TimeLabels(player, ui, tick)
         }
     }
 }
@@ -137,14 +137,29 @@ private fun DrawScope.marker(centerX: Float, w: Float, h: Float) {
 private fun timeStyle(): TextStyle =
     MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp, fontFeatureSettings = "tnum")
 
-/** Elapsed time (or the target point during a seek), centered under the position and kept inside the bar. */
+/**
+ * Left edge of the elapsed-time label: centered under the position, kept inside the bar and, when a
+ * remaining-time label sits at the end, kept clear of it by [gap] (the labels never overlap).
+ */
+internal fun elapsedLabelX(fraction: Float, width: Int, labelWidth: Int, endLabelWidth: Int, gap: Int): Int {
+    val maxX = max(0, width - endLabelWidth - gap - labelWidth)
+    return (fraction * width - labelWidth / 2f).roundToInt().coerceIn(0, maxX)
+}
+
+/**
+ * Elapsed time (or the target point during a seek), centered under the position, and the remaining
+ * time ("−1:05:49") at the end; the elapsed label stops before the remaining one. The remaining time
+ * is omitted if the duration is unknown.
+ */
 @Composable
-private fun ElapsedTime(player: Player, ui: PlayerUiState, tick: MutableIntState) {
+private fun TimeLabels(player: Player, ui: PlayerUiState, tick: MutableIntState) {
     tick.intValue
     val durationMs = player.duration
     val positionMs = ui.scrubTargetMs ?: player.currentPosition
     val paused = !ui.playWhenReady
     val style = timeStyle()
+    val remaining = PlayerTime.remaining(positionMs, durationMs)
+    val gapPx = with(LocalDensity.current) { 12.dp.roundToPx() }
     Layout(
         content = {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -159,22 +174,20 @@ private fun ElapsedTime(player: Player, ui: PlayerUiState, tick: MutableIntState
                     )
                 }
             }
+            if (remaining != null) Text(remaining, style = style, color = Light.copy(alpha = 0.8f))
         },
         modifier = Modifier.fillMaxWidth(),
     ) { measurables, constraints ->
-        val placeable = measurables.first().measure(constraints.copy(minWidth = 0, minHeight = 0))
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val elapsed = measurables[0].measure(loose)
+        val end = measurables.getOrNull(1)?.measure(loose)
         val width = constraints.maxWidth
         val fraction = if (durationMs > 0) positionMs.coerceIn(0L, durationMs).toFloat() / durationMs else 0f
-        val x = (fraction * width - placeable.width / 2f).roundToInt().coerceIn(0, max(0, width - placeable.width))
-        val height = max(placeable.height, constraints.minHeight)
-        layout(width, height) { placeable.place(x, (height - placeable.height) / 2) }
+        val x = elapsedLabelX(fraction, width, elapsed.width, end?.width ?: 0, if (end != null) gapPx else 0)
+        val height = max(max(elapsed.height, end?.height ?: 0), constraints.minHeight)
+        layout(width, height) {
+            elapsed.place(x, (height - elapsed.height) / 2)
+            end?.place(width - end.width, (height - end.height) / 2)
+        }
     }
-}
-
-/** Remaining time, on the right ("−1:05:49"); nothing if the duration is unknown. */
-@Composable
-private fun RemainingTime(player: Player, ui: PlayerUiState, tick: MutableIntState, modifier: Modifier) {
-    tick.intValue
-    val text = PlayerTime.remaining(ui.scrubTargetMs ?: player.currentPosition, player.duration) ?: return
-    Text(text, style = timeStyle(), color = Light.copy(alpha = 0.8f), modifier = modifier)
 }
