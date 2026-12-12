@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Shared components (T5): cmp_ prefix to avoid clashing with the other strings_*.xml files. -->
+    <string name="cmp_view_list_active">Vista elenco attiva. OK per passare alla griglia</string>
+    <string name="cmp_view_grid_active">Vista griglia attiva. OK per passare ai riquadri</string>
+    <string name="cmp_view_wide_active">Vista a riquadri attiva. OK per passare all\'elenco</string>
+</resources>

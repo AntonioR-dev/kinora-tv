@@ -1,0 +1,40 @@
+{
+  "id": 686,
+  "title": "Contact",
+  "original_title": "Contact",
+  "overview": "Una giovane astronoma capta un segnale dallo spazio.",
+  "release_date": "1997-07-11",
+  "runtime": 150,
+  "vote_average": 7.4,
+  "poster_path": "/poster686.jpg",
+  "backdrop_path": "/back686.jpg",
+  "genres": [{"id": 18, "name": "Drammatico"}, {"id": 878, "name": "Fantascienza"}],
+  "unknown_field": {"ignored": true},
+  "credits": {
+    "cast": [
+      {"name": "Jodie Foster", "character": "Ellie Arroway", "profile_path": "/jf.jpg", "order": 0},
+      {"name": "Matthew McConaughey", "character": "Palmer Joss", "profile_path": null, "order": 1},
+      {"name": "Comparsa 02", "character": "", "order": 2},
+      {"name": "Comparsa 03", "character": "A", "order": 3},
+      {"name": "Comparsa 04", "character": "A", "order": 4},
+      {"name": "Comparsa 05", "character": "A", "order": 5},
+      {"name": "Comparsa 06", "character": "A", "order": 6},
+      {"name": "Comparsa 07", "character": "A", "order": 7},
+      {"name": "Comparsa 08", "character": "A", "order": 8},
+      {"name": "Comparsa 09", "character": "A", "order": 9},
+      {"name": "Comparsa 10", "character": "A", "order": 10},
+      {"name": "Comparsa 11", "character": "A", "order": 11},
+      {"name": "Comparsa 12", "character": "A", "order": 12},
+      {"name": "Comparsa 13", "character": "A", "order": 13},
+      {"name": "Comparsa 14", "character": "A", "order": 14},
+      {"name": "Comparsa 15", "character": "A", "order": 15},
+      {"name": "Comparsa 16", "character": "A", "order": 16}
+    ],
+    "crew": []
+  },
+  "translations": {
+    "translations": [
+      {"iso_639_1": "en", "iso_3166_1": "US", "data": {"overview": "A scientist detects a signal.", "title": "Contact"}}
+    ]
+  }
+}

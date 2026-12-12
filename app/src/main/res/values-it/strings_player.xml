@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Player controls (docs/UI_DESIGN.md §C, Wave 1 D). -->
+<resources>
+    <string name="player_menu_speed">Velocità</string>
+    <string name="player_menu_subtitles">Sottotitoli</string>
+    <string name="player_menu_audio">Audio</string>
+    <string name="player_menu_zoom">Formato</string>
+    <string name="player_sub_off">Nessuno</string>
+    <string name="player_track_forced">%1$s (forzati)</string>
+    <string name="player_track_unknown">Traccia %1$d</string>
+    <string name="player_lang_unknown">Lingua sconosciuta</string>
+    <string name="player_zoom_fit">Adatta</string>
+    <string name="player_zoom_fill">Riempi</string>
+    <string name="player_zoom_stretch">Allunga</string>
+    <string name="player_speed_unavailable">Velocità non disponibile con questo audio</string>
+    <string name="player_error_title">Impossibile riprodurre il video</string>
+    <string name="player_error_code">Codice: %1$s</string>
+    <string name="player_error_hint">Premi Indietro per tornare</string>
+    <string name="player_tab_info">Info</string>
+    <string name="player_tab_episodes">Episodi</string>
+    <string name="player_info_video">Video</string>
+    <string name="player_now_playing">In riproduzione</string>
+    <string name="player_next_title">Prossimo episodio</string>
+    <string name="player_next_countdown">Tra %1$d s</string>
+    <string name="player_next_play">Riproduci</string>
+</resources>

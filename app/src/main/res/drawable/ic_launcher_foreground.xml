@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Adaptive icon: a row of 16:9 tiles, the one in the middle in focus (see docs/icon/generate_icon.py). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:fillColor="#46F5F5F7" android:pathData="M-5.2,42.75h28.8a5.6,5.6 0 0 1 5.6,5.6v11.3a5.6,5.6 0 0 1 -5.6,5.6h-28.8a5.6,5.6 0 0 1 -5.6,-5.6v-11.3a5.6,5.6 0 0 1 5.6,-5.6z" />
+    <path android:fillColor="#46F5F5F7" android:pathData="M84.4,42.75h28.8a5.6,5.6 0 0 1 5.6,5.6v11.3a5.6,5.6 0 0 1 -5.6,5.6h-28.8a5.6,5.6 0 0 1 -5.6,-5.6v-11.3a5.6,5.6 0 0 1 5.6,-5.6z" />
+    <path android:fillColor="#F5F5F7" android:pathData="M39.6,42.75h28.8a5.6,5.6 0 0 1 5.6,5.6v11.3a5.6,5.6 0 0 1 -5.6,5.6h-28.8a5.6,5.6 0 0 1 -5.6,-5.6v-11.3a5.6,5.6 0 0 1 5.6,-5.6z" />
+    <path
+        android:pathData="M39.6,39.95h28.8a8.4,8.4 0 0 1 8.4,8.4v11.3a8.4,8.4 0 0 1 -8.4,8.4h-28.8a8.4,8.4 0 0 1 -8.4,-8.4v-11.3a8.4,8.4 0 0 1 8.4,-8.4z"
+        android:strokeColor="#BEF5F5F7"
+        android:strokeWidth="1" />
+    <path android:fillColor="#C4C4C7" android:pathData="M38.3875,60.075h31.225a0.7875,0.7875 0 0 1 0.7875,0.7875v0a0.7875,0.7875 0 0 1 -0.7875,0.7875h-31.225a0.7875,0.7875 0 0 1 -0.7875,-0.7875v-0a0.7875,0.7875 0 0 1 0.7875,-0.7875z" />
+    <path android:fillColor="#1C1C1E" android:pathData="M38.3875,60.075h10.889a0.7875,0.7875 0 0 1 0.7875,0.7875v0a0.7875,0.7875 0 0 1 -0.7875,0.7875h-10.889a0.7875,0.7875 0 0 1 -0.7875,-0.7875v-0a0.7875,0.7875 0 0 1 0.7875,-0.7875z" />
+</vector>

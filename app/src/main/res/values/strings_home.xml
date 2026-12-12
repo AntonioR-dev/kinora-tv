@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Home and side menu (T6): home_ prefix to avoid clashing with the other strings_*.xml files. -->
+    <string name="home_row_continue">Continue watching</string>
+    <string name="home_row_movies">Movies</string>
+    <string name="home_row_shows">TV Shows</string>
+    <string name="home_row_favorites">Favorites</string>
+
+    <string name="home_menu_profile">Profile</string>
+    <string name="home_menu_profile_name">Profile 1</string>
+    <string name="home_menu_refresh">Refresh library</string>
+    <string name="home_menu_network">Network</string>
+    <string name="home_menu_settings">Settings</string>
+    <string name="home_menu_about">About</string>
+
+    <plurals name="home_seasons">
+        <item quantity="one">%d season</item>
+        <item quantity="other">%d seasons</item>
+    </plurals>
+
+
+    <!-- Compact status line in the top bar (12 sp, single line). -->
+    <string name="home_status_scanning">Updating library…</string>
+    <string name="home_status_matching">Metadata %1$d/%2$d</string>
+    <string name="home_status_offline">PC unreachable</string>
+    <string name="home_status_tmdb_no_key">TMDb: no key</string>
+    <string name="home_status_tmdb_invalid">TMDb: invalid key</string>
+    <string name="home_status_tmdb_unreachable">TMDb unreachable</string>
+</resources>

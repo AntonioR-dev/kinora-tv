@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="row_movies">Movies</string>
+    <string name="row_series">TV Shows</string>
+    <string name="library_no_folder">No saved folder. Add one from Menu &gt; Network.</string>
+    <string name="library_scanning">Updating library…</string>
+    <string name="library_empty">No movies or shows found in the folder.</string>
+    <string name="status_matching">Metadata: %1$d of %2$d</string>
+    <string name="status_offline">%1$s Showing the saved library.</string>
+    <string name="tmdb_no_key">TMDb metadata unavailable: no API key configured. Titles come from file names.</string>
+    <string name="tmdb_invalid_key">The TMDb key isn\'t valid. Titles come from file names.</string>
+    <string name="tmdb_unreachable">TMDb unreachable: missing metadata will be downloaded on the next launch.</string>
+    <string name="menu_refresh_library">Refresh library</string>
+    <string name="tmdb_attribution">This product uses the TMDB API but is not endorsed or certified by TMDB.</string>
+</resources>

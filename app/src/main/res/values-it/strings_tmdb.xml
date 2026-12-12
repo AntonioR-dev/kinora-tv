@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tmdb_settings_title">TMDb</string>
+    <string name="tmdb_settings_status">Stato</string>
+    <string name="tmdb_settings_status_none">Non configurata</string>
+    <string name="tmdb_settings_status_configured">Configurata</string>
+    <string name="tmdb_settings_status_checking">Verifica in corso…</string>
+    <string name="tmdb_settings_status_valid">Valida</string>
+    <string name="tmdb_settings_status_invalid">Non valida</string>
+    <string name="tmdb_settings_status_unreachable">TMDb non raggiungibile</string>
+    <string name="tmdb_settings_source">Chiave in uso</string>
+    <string name="tmdb_settings_source_user">La tua chiave</string>
+    <string name="tmdb_settings_source_build">Chiave di prova integrata (solo build di test)</string>
+    <string name="tmdb_settings_enter">Inserisci la chiave</string>
+    <string name="tmdb_settings_change">Cambia la chiave</string>
+    <string name="tmdb_settings_verify">Verifica la chiave</string>
+    <string name="tmdb_settings_remove">Rimuovi la chiave</string>
+    <string name="tmdb_settings_remove_message">Rimuovere la tua chiave TMDb? I titoli già abbinati conservano i dati, ma quelli nuovi non verranno abbinati finché non inserisci di nuovo una chiave.</string>
+    <string name="tmdb_settings_remove_yes">Rimuovi la chiave</string>
+    <string name="tmdb_settings_field_label">Chiave API di TMDb</string>
+    <string name="tmdb_settings_bad_format">Questa non sembra una chiave TMDb. Usa la chiave API (v3): 32 tra lettere e cifre.</string>
+    <string name="tmdb_settings_rejected">TMDb ha rifiutato questa chiave. Non è stata salvata.</string>
+    <string name="tmdb_settings_saved_unverified">Salvata, non verificata: TMDb non è raggiungibile.</string>
+    <string name="tmdb_settings_saved">Chiave salvata. Abbino la libreria…</string>
+    <string name="tmdb_settings_save_failed">Non è stato possibile salvare la chiave su questo dispositivo.</string>
+    <string name="tmdb_settings_remove_failed">Non è stato possibile rimuovere la chiave.</string>
+    <string name="tmdb_settings_help">Ottieni una chiave gratuita su themoviedb.org: Impostazioni, poi API (www.themoviedb.org/settings/api). Inserisci la chiave API (v3).</string>
+    <string name="tmdb_settings_show">Mostra</string>
+    <string name="tmdb_settings_hide">Nascondi</string>
+</resources>

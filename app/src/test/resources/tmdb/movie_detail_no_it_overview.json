@@ -1,0 +1,20 @@
+{
+  "id": 4242,
+  "title": "Un film raro",
+  "original_title": "A Rare Film",
+  "overview": "",
+  "release_date": "2001-01-01",
+  "runtime": 0,
+  "vote_average": 0.0,
+  "poster_path": null,
+  "backdrop_path": null,
+  "genres": [],
+  "credits": {"cast": [], "crew": []},
+  "translations": {
+    "translations": [
+      {"iso_639_1": "fr", "iso_3166_1": "FR", "data": {"overview": "Un film rare."}},
+      {"iso_639_1": "en", "iso_3166_1": "US", "data": {"overview": ""}},
+      {"iso_639_1": "en", "iso_3166_1": "GB", "data": {"overview": "A rare film overview."}}
+    ]
+  }
+}

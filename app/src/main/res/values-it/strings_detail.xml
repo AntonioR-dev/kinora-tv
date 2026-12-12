@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Movie and show detail screens (T8): detail_ prefix to avoid clashing with the other strings_*.xml files. -->
+    <string name="detail_play">Riproduci</string>
+    <string name="detail_resume">Riprendi</string>
+    <string name="detail_remaining">ancora %s</string>
+    <string name="detail_restart">Ricomincia</string>
+    <string name="detail_play_from_start">Riproduci dall\'inizio</string>
+    <string name="detail_favorites">Preferiti</string>
+    <string name="detail_favorite_add">Aggiungi ai preferiti</string>
+    <string name="detail_favorite_remove">Togli dai preferiti</string>
+    <string name="detail_mark_watched">Segna come visto</string>
+    <string name="detail_mark_unwatched">Segna come non visto</string>
+    <string name="detail_mark_show_watched">Segna serie come vista</string>
+    <string name="detail_mark_show_unwatched">Segna serie come non vista</string>
+    <string name="detail_versions">Versioni</string>
+    <plurals name="detail_version_count">
+        <item quantity="one">%d versione</item>
+        <item quantity="other">%d versioni</item>
+    </plurals>
+    <plurals name="detail_season_count">
+        <item quantity="one">%d stagione</item>
+        <item quantity="other">%d stagioni</item>
+    </plurals>
+    <string name="detail_cast">Cast</string>
+    <string name="detail_season">Stagione %d</string>
+    <string name="detail_specials">Speciali</string>
+    <string name="detail_watched">Visto</string>
+    <string name="detail_more">Altre opzioni</string>
+    <string name="detail_file_info">Informazioni sul file</string>
+    <string name="detail_clear_progress">Rimuovi avanzamento</string>
+    <string name="detail_fix_match">Correggi abbinamento</string>
+    <string name="detail_coming_soon">in arrivo</string>
+    <string name="detail_choose_version">Scegli la versione</string>
+    <string name="detail_audio_langs">Audio</string>
+    <string name="detail_sub_langs">Sottotitoli</string>
+    <string name="detail_unavailable">Contenuto non più disponibile</string>
+    <string name="detail_unavailable_hint">Premi Indietro per tornare</string>
+</resources>

@@ -1,0 +1,183 @@
+<p align="center">
+  <img src="docs/icon/banner.png" alt="Kinora" width="640">
+</p>
+
+<h1 align="center">Kinora</h1>
+
+<p align="center">
+  A modern, Apple&nbsp;TV&#8209;style media player for <b>Fire&nbsp;TV</b> and <b>Android&nbsp;TV</b><br>
+  that plays the movies and TV shows stored on your own computer or NAS (SMB&nbsp;share).
+</p>
+
+<p align="center">
+  <img alt="version" src="https://img.shields.io/badge/version-0.1.0--alpha-orange">
+  <img alt="platform" src="https://img.shields.io/badge/platform-Fire%20OS%207%20%2F%20Android%20TV-blue">
+  <img alt="license" src="https://img.shields.io/badge/license-GPL--3.0-green">
+</p>
+
+> **Status: alpha (`v0.1.0-alpha`).** Kinora already plays and organises a real library every day,
+> but it is an early release: several screens are unfinished and some rough edges remain.
+> See [Current limitations](#current-limitations) and the [Roadmap](#roadmap).
+
+<p align="center">
+  <img src="docs/screenshots/home.jpg" alt="Home" width="48%">
+  <img src="docs/screenshots/movies-tiles.jpg" alt="Movies, tiles view" width="48%">
+</p>
+<p align="center">
+  <img src="docs/screenshots/show-detail.jpg" alt="TV show page" width="48%">
+  <img src="docs/screenshots/player-episodes.jpg" alt="Player, Episodes tab" width="48%">
+</p>
+<p align="center">
+  <img src="docs/screenshots/player-info.jpg" alt="Player, Info tab" width="48%">
+</p>
+
+<sub>Screenshots were taken on a Fire TV Stick 4K Max with the interface in Italian. Posters, backdrops and
+logos come from [TMDB](https://www.themoviedb.org/) and belong to their respective owners.</sub>
+
+## Features
+
+**Your library, beautifully presented**
+- Plays video files from an **SMB2/SMB3 share** (Windows PC, NAS, Samba). Nothing is uploaded anywhere:
+  your files are streamed directly from your own machine.
+- **Automatic PC discovery** on the local network (port 445 scan) or manual entry of an address or name.
+  Credentials are stored encrypted with the Android Keystore.
+- **Automatic library scan**: movies and TV shows are recognised from folder and file names
+  (title, year, `SxxEyy`), including multi-episode files, specials and movie collections.
+- **Metadata and artwork from TMDB**: posters, backdrops, title logos, overviews, genres, content
+  ratings, episode stills. You bring your own free TMDB API key (see [Getting started](#getting-started)).
+- **Home screen** with a large hero (title logo and backdrop) and rows for *Continue watching*,
+  *Movies*, *TV Shows* and *Favorites*.
+- **Movies and TV Shows** in three views: list, poster grid and 16:9 *tiles*; A–Z index, collections,
+  season tabs and episode cards.
+- **Watched state, resume points and favorites**, with "mark as watched/unwatched" for single
+  episodes or whole seasons.
+- Library data is cached on the device, so the app opens instantly even when the PC is asleep.
+
+**A player built for the living room**
+- Media3 / ExoPlayer with **4K HEVC and HDR10**, tested on a Fire TV Stick 4K Max.
+- **Dolby Digital / Digital Plus pass-through** and a software FFmpeg decoder for **DTS** and other
+  formats the hardware cannot decode.
+- Apple&nbsp;TV&#8209;style controls: thin progress bar, accumulated seeking, playback speed,
+  audio and subtitle menus (including **PGS** subtitles), video zoom (Fit / Fill / Zoom).
+- **Info and Episodes tabs** inside the player: plot, technical details of the stream, and a season/episode
+  browser to jump to any episode without leaving the player.
+- **Next episode**: a countdown card appears near the end and the next episode starts automatically
+  (Back cancels it); finished episodes are marked as watched.
+- Audio and subtitle language choices are **remembered per series**.
+- Resilient SMB streaming: tuned read-ahead for high-bitrate files, recovery from dropped connections,
+  and the decoder is released when the app goes to the background.
+
+## Current limitations
+
+This is an alpha. Known gaps, all planned:
+
+- **Settings** menu is unfinished: only *Network* and *TMDb* entries exist, with very few options.
+- **Network** screen is a first version: it works for one saved folder, but discovery, editing and error
+  messages need polish.
+- **Single share, single profile.** Multiple profiles and multiple sources are not supported yet.
+- **SMB only**: no NFS, WebDAV, UPnP/DLNA, Jellyfin or Plex sources.
+- **No external subtitle files** (`.srt`, `.ass`) yet; only subtitles embedded in the video file.
+- **Subtitle appearance** (size, background, delay) cannot be changed yet.
+- **No "skip recap" / "skip intro" buttons.**
+- **No automatic refresh-rate switching** (24 Hz / 50 Hz); 24p content plays on whatever mode the
+  stick outputs.
+- The progress bar is still shown on episodes you have fully watched.
+- **Languages:** the interface is available in English (default) and Italian; more languages are planned.
+  **Metadata fetched from TMDB (titles, overviews, genres, posters) is currently always requested in Italian**;
+  a metadata-language setting is on the roadmap.
+- Title recognition works best with common naming conventions (`Movie Name (2019)`,
+  `Show Name/Season 1/Show Name S01E02.mkv`); odd names may stay unmatched.
+- Tested only on a **Fire TV Stick 4K Max (Fire OS 7)** with a Windows PC as the SMB server. Other devices
+  and servers are expected to work but are untested. Dolby Vision output and HDR on the TV are not fully
+  verified.
+- Some rough edges: the Home hero can briefly show a title that is not focused, and poster-cropped
+  tiles can show the title twice when the poster already contains one.
+- No telemetry, no accounts, no ads. The only network traffic besides your SMB share is to TMDB
+  (metadata and images).
+
+## Getting started
+
+### 1. Prepare your PC and the stick
+Follow [docs/WINDOWS_AND_FIRE_TV_SETUP.md](docs/WINDOWS_AND_FIRE_TV_SETUP.md) (shared folder, dedicated user,
+enabling ADB debugging on the stick).
+
+### 2. Install
+Download the APK from the [Releases](../../releases) page (when available) or build it yourself (below), then:
+
+```bash
+adb connect <stick-ip>:5555
+adb install -r kinora-0.1.0-alpha.apk
+```
+
+### 3. Add your TMDB key
+Kinora does not ship with a TMDB key. Create a free account at <https://www.themoviedb.org>, request an
+API key (*Settings → API*), then in Kinora open **Menu → Settings → TMDb → Enter key** and paste the
+**API Key (v3)**. Without a key the library still works, but without posters and metadata.
+
+### 4. Connect to your share
+**Menu → Settings → Network**: pick the computer found on your network (or add it manually), enter the
+share name and credentials, and let the first scan finish.
+
+## Building from source
+
+Requirements: JDK 17, Android SDK (platform 37, build-tools 36). The SDK path goes in `local.properties`.
+
+```bash
+./gradlew testDebugUnitTest      # unit tests
+./gradlew assembleDebug          # debug APK
+./gradlew assembleRelease        # release APK (needs your own signing configuration)
+```
+
+Developers may add `tmdb.apiKey=<your key>` to `local.properties` to embed a development key in
+**debug and profile** builds. Release builds never contain a key, and `local.properties` is git-ignored.
+
+## Roadmap
+
+Next steps, in rough order:
+
+1. **Localization** into more languages (starting from the English strings).
+2. **Player:** *Skip recap* and *Skip intro* buttons.
+3. **Network screen:** polish and better diagnostics.
+4. **Settings:** many more options.
+5. **Subtitles:** more options (size, background, delay/advance).
+6. **Hide the progress bar** on episodes that are completely watched.
+
+Further ideas: external subtitle files, automatic refresh-rate matching, multiple profiles, more source
+types, trailers, "up next" tile on the Home screen.
+
+## Credits and third-party software
+
+Kinora stands on the shoulders of many open-source projects. Thank you!
+
+- **[NOVA Video Player](https://github.com/nova-video-player)** (and its ancestor Archos Video Player) —
+  the network host discovery (`HostScanner`) and the file-name parsing rules that identify movies and TV
+  shows are derived from its Apache-2.0 code (`aos-FileCoreLibrary`, `aos-MediaLib`); its test cases are
+  used in our unit tests. See [NOTICE](NOTICE) for the exact files and commits.
+- **[AndroidX Media3 / ExoPlayer](https://github.com/androidx/media)** — playback engine (Apache-2.0).
+- **[Jellyfin](https://github.com/jellyfin/jellyfin-androidx-media)** `media3-ffmpeg-decoder` — FFmpeg audio
+  decoder extension for DTS and other formats (**GPL-3.0**, which is why Kinora is GPL-3.0 too).
+- **[smbj](https://github.com/hierynomus/smbj)** — SMB2/3 client library (Apache-2.0).
+- **[Coil](https://coil-kt.github.io/coil/)** — image loading (Apache-2.0).
+- **[OkHttp](https://square.github.io/okhttp/)**, **kotlinx.serialization**, **kotlinx.coroutines**,
+  **Jetpack Compose** and **Compose for TV (`androidx.tv:tv-material`)** (Apache-2.0).
+- **[Inter](https://rsms.me/inter/)** typeface by Rasmus Andersson (SIL Open Font License 1.1).
+- Icons are original, drawn in the spirit of Google's
+  [Material Symbols](https://github.com/google/material-design-icons) (Apache-2.0).
+- **[TMDB](https://www.themoviedb.org/)** — all metadata and artwork.
+
+*This product uses the TMDB API but is not endorsed or certified by TMDB.*
+
+The visual design is inspired by Apple TV's tvOS interface. Kinora is an independent project and is **not
+affiliated with or endorsed by Apple, Amazon, Netflix or any other company** mentioned here.
+
+## License
+
+Kinora is released under the **GNU General Public License v3.0** — see [LICENSE](LICENSE). Third-party notices are
+in [NOTICE](NOTICE); the full texts of the Apache-2.0 and OFL licenses are in [docs/licenses](docs/licenses).
+
+## Project documents
+
+- [PLAN.md](PLAN.md) — development plan and log (testing notes, measurements, decisions).
+- [docs/UI_DESIGN.md](docs/UI_DESIGN.md) — visual design and component specifications.
+- [docs/LIBRARY_PLAN.md](docs/LIBRARY_PLAN.md), [docs/METADATA_PLAN.md](docs/METADATA_PLAN.md),
+  [docs/BUFFERING_PLAN.md](docs/BUFFERING_PLAN.md) — design notes for the library, metadata and buffering work.

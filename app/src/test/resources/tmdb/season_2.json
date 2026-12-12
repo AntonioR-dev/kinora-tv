@@ -1,0 +1,7 @@
+{
+  "season_number": 2,
+  "name": "Stagione 2",
+  "episodes": [
+    {"season_number": 2, "episode_number": 1, "name": "Ordine", "overview": "Secondo inizio.", "still_path": "/e21.jpg", "air_date": "2024-11-15"}
+  ]
+}

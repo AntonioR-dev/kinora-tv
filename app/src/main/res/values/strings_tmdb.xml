@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tmdb_settings_title">TMDb</string>
+    <string name="tmdb_settings_status">Status</string>
+    <string name="tmdb_settings_status_none">Not configured</string>
+    <string name="tmdb_settings_status_configured">Configured</string>
+    <string name="tmdb_settings_status_checking">Checking…</string>
+    <string name="tmdb_settings_status_valid">Valid</string>
+    <string name="tmdb_settings_status_invalid">Invalid</string>
+    <string name="tmdb_settings_status_unreachable">TMDb unreachable</string>
+    <string name="tmdb_settings_source">Key in use</string>
+    <string name="tmdb_settings_source_user">Your key</string>
+    <string name="tmdb_settings_source_build">Built-in test key (test builds only)</string>
+    <string name="tmdb_settings_enter">Enter key</string>
+    <string name="tmdb_settings_change">Change key</string>
+    <string name="tmdb_settings_verify">Verify key</string>
+    <string name="tmdb_settings_remove">Remove key</string>
+    <string name="tmdb_settings_remove_message">Remove your TMDb key? Titles already matched keep their data, but new ones will not be matched until you enter a key again.</string>
+    <string name="tmdb_settings_remove_yes">Remove the key</string>
+    <string name="tmdb_settings_field_label">TMDb API key</string>
+    <string name="tmdb_settings_bad_format">This does not look like a TMDb key. Use the API Key (v3): 32 letters and digits.</string>
+    <string name="tmdb_settings_rejected">TMDb rejected this key. It was not saved.</string>
+    <string name="tmdb_settings_saved_unverified">Saved, not verified: TMDb is unreachable.</string>
+    <string name="tmdb_settings_saved">Key saved. Matching your library…</string>
+    <string name="tmdb_settings_save_failed">The key could not be saved on this device.</string>
+    <string name="tmdb_settings_remove_failed">The key could not be removed.</string>
+    <string name="tmdb_settings_help">Get a free key at themoviedb.org: Settings, then API (www.themoviedb.org/settings/api). Enter the API Key (v3).</string>
+    <string name="tmdb_settings_show">Show</string>
+    <string name="tmdb_settings_hide">Hide</string>
+</resources>

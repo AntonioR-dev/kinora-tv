@@ -1,0 +1,294 @@
+package it.homecinema.tv.library.tmdb
+
+import it.homecinema.tv.library.model.EpisodeItem
+import it.homecinema.tv.library.model.EpisodeMeta
+import it.homecinema.tv.library.model.FileRef
+import it.homecinema.tv.library.model.Library
+import it.homecinema.tv.library.model.LibraryKeys
+import it.homecinema.tv.library.model.MatchState
+import it.homecinema.tv.library.model.MatchStatus
+import it.homecinema.tv.library.model.MetaSchema
+import it.homecinema.tv.library.model.MovieItem
+import it.homecinema.tv.library.model.MovieMeta
+import it.homecinema.tv.library.model.SeasonMeta
+import it.homecinema.tv.library.model.ShowItem
+import it.homecinema.tv.library.model.ShowMeta
+import it.homecinema.tv.library.model.TmdbAvailability
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** The "details only" path for already saved metadata (docs/METADATA_PLAN.md §2). */
+class MetadataRefreshTest {
+    private val now = 1_000_000_000_000L
+    private val day = 24L * 60 * 60 * 1000
+
+    private class FakeApi : TmdbApi {
+        var movieSearch: (String, Int?) -> List<TmdbCandidate> = { _, _ -> emptyList() }
+        var movieError: (() -> Exception)? = null
+        var showError: (() -> Exception)? = null
+        val searches = mutableListOf<String>()
+        val movieCalls = mutableListOf<Int>()
+        val showCalls = mutableListOf<Pair<Int, Set<Int>>>()
+
+        val calls get() = searches.size + movieCalls.size + showCalls.size
+
+        override suspend fun searchMovies(query: String, year: Int?): List<TmdbCandidate> {
+            searches += "movie:$query"
+            return movieSearch(query, year)
+        }
+
+        override suspend fun searchShows(query: String, year: Int?): List<TmdbCandidate> {
+            searches += "tv:$query"
+            return emptyList()
+        }
+
+        override suspend fun movie(id: Int, nowMs: Long): MovieMeta {
+            movieCalls += id
+            movieError?.let { throw it() }
+            return movieMeta(id, "New $id", nowMs, MetaSchema.CURRENT).copy(textlessBackdropPath = "/t$id.jpg")
+        }
+
+        override suspend fun show(id: Int, seasons: Set<Int>, nowMs: Long): ShowDetails {
+            showCalls += id to seasons
+            showError?.let { throw it() }
+            val eps = seasons.flatMap { s -> (1..2).map { e -> EpisodeMeta(s, e, "New S${s}E$e", null, null, null) } }
+            return ShowDetails(
+                showMeta(id, "New $id", nowMs, MetaSchema.CURRENT, seasons).copy(textlessBackdropPath = "/t$id.jpg"),
+                eps,
+            )
+        }
+    }
+
+    private companion object {
+        fun movieMeta(id: Int, title: String, fetched: Long, schema: Int = 1) =
+            MovieMeta(id, title, null, null, null, null, emptyList(), null, null, emptyList(), null, fetched,
+                metaSchema = schema)
+
+        fun showMeta(id: Int, title: String, fetched: Long, schema: Int = 1, seasons: Set<Int> = setOf(1)) =
+            ShowMeta(id, title, null, null, 2023, emptyList(), null, null, emptyList(),
+                seasons.map { SeasonMeta(it, null, null, null, 2) }, fetched, metaSchema = schema)
+    }
+
+    private val matched = MatchState(MatchStatus.MATCHED, 1, 5)
+
+    private fun oldMovie(title: String, id: Int, schema: Int = 1, match: MatchState = matched) =
+        MovieItem(LibraryKeys.movie(title, null), title, null, emptyList(), listOf(FileRef("/$title.mkv", 1, 1)), 100,
+            meta = movieMeta(id, "Old $id", 5, schema), match = match)
+
+    /** Episodes 1..2 for every season; those in [withMeta] already have metadata. */
+    private fun oldShow(title: String, id: Int, seasons: List<Int>, withMeta: Set<Int>, schema: Int, fetched: Long) =
+        ShowItem(LibraryKeys.show(title), title, null, emptyList(),
+            seasons.flatMap { s ->
+                (1..2).map { e ->
+                    val meta = if (s in withMeta) EpisodeMeta(s, e, "Old S${s}E$e", null, null, null) else null
+                    EpisodeItem(FileRef("/$title/s$s/e$e.mkv", 1, 1), s, e, null, meta)
+                }
+            }, 100, meta = showMeta(id, "Old $id", fetched, schema), match = matched)
+
+    private fun lib(movies: List<MovieItem> = emptyList(), shows: List<ShowItem> = emptyList()) =
+        Library(sourceId = "src", movies = movies, shows = shows)
+
+    private fun enricher(api: TmdbApi?, parallelism: Int = 3) = MetadataEnricher(api, { now }, parallelism)
+
+    @Test fun oldSchemaSingleDetailsCallAndNoSearches() = runTest {
+        val api = FakeApi()
+        val item = oldMovie("Contact", 10)
+        val r = enricher(api).enrich(lib(movies = listOf(item)))
+        assertEquals(listOf(10), api.movieCalls)
+        assertTrue(api.searches.isEmpty())
+        val m = r.library.movies.single()
+        assertEquals(MetaSchema.CURRENT, m.meta?.metaSchema)
+        assertEquals("New 10", m.meta?.title)
+        assertEquals(item.match, m.match)
+        assertEquals(TmdbAvailability.AVAILABLE, r.availability)
+    }
+
+    @Test fun lowConfidenceWithOldSchemaKeepsTheCandidates() = runTest {
+        val api = FakeApi()
+        val low = MatchState(MatchStatus.LOW_CONFIDENCE, 1, 5, listOf(10, 11, 12))
+        val r = enricher(api).enrich(lib(movies = listOf(oldMovie("Contact", 10, match = low))))
+        assertEquals(listOf(10), api.movieCalls)
+        assertTrue(api.searches.isEmpty())
+        assertEquals(low, r.library.movies.single().match)
+        assertEquals(MetaSchema.CURRENT, r.library.movies.single().meta?.metaSchema)
+    }
+
+    // 4K graphics: schema 3 adds the textless backdrop. Titles saved in F4/F5 (schema 2)
+    // make a single details call, never a search.
+    @Test fun schema2MovieSingleDetailsCallWithTextlessBackdrop() = runTest {
+        assertEquals(4, MetaSchema.CURRENT)
+        val api = FakeApi()
+        val r = enricher(api).enrich(lib(movies = listOf(oldMovie("Contact", 10, schema = 2))))
+        assertEquals(listOf(10), api.movieCalls)
+        assertTrue(api.searches.isEmpty())
+        assertTrue(api.showCalls.isEmpty())
+        val meta = r.library.movies.single().meta!!
+        assertEquals(MetaSchema.CURRENT, meta.metaSchema)
+        assertEquals("/t10.jpg", meta.textlessBackdropPath)
+    }
+
+    @Test fun schema2ShowSingleDetailsCallWithTextlessBackdrop() = runTest {
+        val api = FakeApi()
+        // all episodes with metadata and recent details: only the schema counts
+        val show = oldShow("Silo", 5, listOf(1, 2), withMeta = setOf(1, 2), schema = 2, fetched = now - day)
+        val r = enricher(api).enrich(lib(shows = listOf(show)))
+        assertEquals(listOf(5 to setOf(1, 2)), api.showCalls)
+        assertTrue(api.searches.isEmpty())
+        assertTrue(api.movieCalls.isEmpty())
+        val meta = r.library.shows.single().meta!!
+        assertEquals(MetaSchema.CURRENT, meta.metaSchema)
+        assertEquals("/t5.jpg", meta.textlessBackdropPath)
+    }
+
+    // Schema 4: nearly square logos. Titles saved with schema 3 make a single details call again.
+    @Test fun schema3MovieSingleDetailsCall() = runTest {
+        val api = FakeApi()
+        val r = enricher(api).enrich(lib(movies = listOf(oldMovie("Contact", 10, schema = 3))))
+        assertEquals(listOf(10), api.movieCalls)
+        assertTrue(api.searches.isEmpty())
+        assertTrue(api.showCalls.isEmpty())
+        assertEquals(MetaSchema.CURRENT, r.library.movies.single().meta?.metaSchema)
+    }
+
+    @Test fun schema3ShowSingleDetailsCall() = runTest {
+        val api = FakeApi()
+        val show = oldShow("Silo", 5, listOf(1, 2), withMeta = setOf(1, 2), schema = 3, fetched = now - day)
+        val r = enricher(api).enrich(lib(shows = listOf(show)))
+        assertEquals(listOf(5 to setOf(1, 2)), api.showCalls)
+        assertTrue(api.searches.isEmpty())
+        assertTrue(api.movieCalls.isEmpty())
+        assertEquals(MetaSchema.CURRENT, r.library.shows.single().meta?.metaSchema)
+    }
+
+    @Test fun currentSchemaNoCalls() = runTest {
+        val api = FakeApi()
+        val movie = oldMovie("Contact", 10, schema = MetaSchema.CURRENT)
+        val show = oldShow("Silo", 5, listOf(1, 2), withMeta = setOf(1, 2), schema = MetaSchema.CURRENT, fetched = now - 30 * day)
+        val input = lib(movies = listOf(movie), shows = listOf(show))
+        val r = enricher(api).enrich(input)
+        assertEquals(0, api.calls)
+        assertEquals(input.movies, r.library.movies)
+        assertEquals(input.shows, r.library.shows)
+    }
+
+    @Test fun errorKeepsOldMetadataAndUnchangedState() = runTest {
+        val api = FakeApi().apply {
+            movieError = { TmdbException.Server(500) }
+            showError = { TmdbException.NotFound() }
+        }
+        val movie = oldMovie("Contact", 10)
+        val show = oldShow("Silo", 5, listOf(1), withMeta = setOf(1), schema = 1, fetched = 5)
+        val r = enricher(api, parallelism = 1).enrich(lib(movies = listOf(movie), shows = listOf(show)))
+        assertEquals(listOf(10), api.movieCalls)
+        assertEquals(1, api.showCalls.size)
+        assertEquals(movie, r.library.movies.single())
+        assertEquals(show, r.library.shows.single())
+        assertTrue(r.library.movies.none { it.match.status == MatchStatus.ERROR })
+    }
+
+    @Test fun missingNetworkStopsEarlyAndKeepsEverything() = runTest {
+        val api = FakeApi().apply { movieError = { TmdbException.Network("UnknownHostException") } }
+        val items = (1..10).map { oldMovie("Movie $it", it) }
+        val r = enricher(api, parallelism = 1).enrich(lib(movies = items))
+        assertEquals(TmdbAvailability.UNREACHABLE, r.availability)
+        assertTrue(api.movieCalls.size < 10)
+        assertEquals(items, r.library.movies)
+    }
+
+    @Test fun showWithNewSeasonWithoutMetaAndOldDetailsIsRequested() = runTest {
+        val api = FakeApi()
+        val show = oldShow("Silo", 5, listOf(1, 2), withMeta = setOf(1), schema = MetaSchema.CURRENT, fetched = now - 8 * day)
+        val r = enricher(api).enrich(lib(shows = listOf(show)))
+        assertEquals(listOf(5 to setOf(1, 2)), api.showCalls)
+        assertTrue(api.searches.isEmpty())
+        val s = r.library.shows.single()
+        assertEquals(show.match, s.match)
+        assertEquals(now, s.meta?.fetchedMs)
+        assertTrue(s.episodes.all { it.meta != null && it.meta!!.season == it.season && it.meta!!.episode == it.episode })
+        assertTrue(s.episodes.filter { it.season == 2 }.all { it.meta!!.title!!.startsWith("New") })
+    }
+
+    @Test fun episodeNotFoundOnTmdbKeepsTheOldMeta() = runTest {
+        // TMDb returns only episodes 1..2: the local episode 3 stays without meta, the old ones are not lost
+        val api = FakeApi()
+        val base = oldShow("Silo", 5, listOf(1), withMeta = setOf(1), schema = 1, fetched = 5)
+        val extra = EpisodeItem(FileRef("/Silo/s1/e3.mkv", 1, 1), 1, 3, null, EpisodeMeta(1, 3, "Old S1E3", null, null, null))
+        val r = enricher(api).enrich(lib(shows = listOf(base.copy(episodes = base.episodes + extra))))
+        val eps = r.library.shows.single().episodes
+        assertEquals("Old S1E3", eps.single { it.episode == 3 }.meta?.title)
+        assertEquals("New S1E1", eps.single { it.episode == 1 }.meta?.title)
+    }
+
+    @Test fun showWithRecentDetailsIsNotRequested() = runTest {
+        val api = FakeApi()
+        val show = oldShow("Silo", 5, listOf(1, 2), withMeta = setOf(1), schema = MetaSchema.CURRENT, fetched = now - 6 * day)
+        val r = enricher(api).enrich(lib(shows = listOf(show)))
+        assertEquals(0, api.calls)
+        assertEquals(show, r.library.shows.single())
+    }
+
+    @Test fun episodesWithoutNumberDoNotMakeTheShowRequested() = runTest {
+        val api = FakeApi()
+        val base = oldShow("Silo", 5, listOf(1), withMeta = setOf(1), schema = MetaSchema.CURRENT, fetched = now - 30 * day)
+        val special = EpisodeItem(FileRef("/Silo/extra.mkv", 1, 1), 1, null, null, null)
+        enricher(api).enrich(lib(shows = listOf(base.copy(episodes = base.episodes + special))))
+        assertEquals(0, api.calls)
+    }
+
+    @Test fun showWithOldSchemaRequestsTheLocalSeasons() = runTest {
+        val api = FakeApi()
+        val show = oldShow("Silo", 5, listOf(1, 3), withMeta = setOf(1, 3), schema = 1, fetched = now)
+        val r = enricher(api).enrich(lib(shows = listOf(show)))
+        assertEquals(listOf(5 to setOf(1, 3)), api.showCalls)
+        assertEquals(MetaSchema.CURRENT, r.library.shows.single().meta?.metaSchema)
+    }
+
+    @Test fun withoutKeyNoCallsAndMetadataIntact() = runTest {
+        val movie = oldMovie("Contact", 10)
+        val show = oldShow("Silo", 5, listOf(1, 2), withMeta = setOf(1), schema = 1, fetched = 5)
+        val r = enricher(null).enrich(lib(movies = listOf(movie), shows = listOf(show)))
+        assertEquals(TmdbAvailability.NO_KEY, r.availability)
+        assertEquals(movie, r.library.movies.single())
+        assertEquals(show, r.library.shows.single())
+    }
+
+    @Test fun oldMetadataIsNotReusedFromTheKnownOnes() = runTest {
+        // a new item matched to the same id must not receive the metadata with the old schema
+        val api = FakeApi().apply { movieSearch = { _, _ -> listOf(TmdbCandidate(10, "Contact", "Contact", 1997, 1.0)) } }
+        val fresh = MovieItem(LibraryKeys.movie("Contact", 1997), "Contact", 1997, emptyList(),
+            listOf(FileRef("/b.mkv", 1, 1)), 100)
+        val r = enricher(api, parallelism = 1).enrich(lib(movies = listOf(fresh, oldMovie("Contacto", 10))))
+        assertEquals(listOf(10), api.movieCalls)
+        val m = r.library.movies.single() // same id: merged
+        assertEquals(MetaSchema.CURRENT, m.meta?.metaSchema)
+        assertEquals("New 10", m.meta?.title)
+    }
+
+    @Test fun unauthorizedStopsEverything() = runTest {
+        val api = FakeApi().apply { movieError = { TmdbException.Unauthorized() } }
+        val items = (1..4).map { oldMovie("Movie $it", it) }
+        val show = oldShow("Silo", 5, listOf(1), withMeta = setOf(1), schema = 1, fetched = 5)
+        val r = enricher(api, parallelism = 1).enrich(lib(movies = items, shows = listOf(show)))
+        assertEquals(TmdbAvailability.INVALID_KEY, r.availability)
+        assertEquals(1, api.movieCalls.size)
+        assertTrue(api.showCalls.isEmpty())
+        assertEquals(items, r.library.movies)
+        assertEquals(show, r.library.shows.single())
+    }
+
+    @Test fun progressAndOnUpdateAlsoCountTheRefreshes() = runTest {
+        val api = FakeApi()
+        val progress = mutableListOf<Pair<Int, Int>>()
+        var updates = 0
+        val r = enricher(api).enrich(
+            lib(movies = (1..6).map { oldMovie("Movie $it", it) }),
+            onProgress = { d, t -> progress += d to t },
+            onUpdate = { updates++ },
+        )
+        assertEquals(6 to 6, progress.last())
+        assertEquals(1, updates)
+        assertTrue(r.library.movies.all { it.meta?.metaSchema == MetaSchema.CURRENT })
+    }
+}

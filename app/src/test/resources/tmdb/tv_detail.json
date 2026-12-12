@@ -1,0 +1,41 @@
+{
+  "id": 125988,
+  "name": "Silo",
+  "original_name": "Silo",
+  "overview": "",
+  "first_air_date": "2023-05-04",
+  "poster_path": "/silo_poster.jpg",
+  "backdrop_path": "/silo_back.jpg",
+  "genres": [{"id": 10765, "name": "Sci-Fi & Fantasy"}, {"id": 18, "name": "Drammatico"}],
+  "seasons": [
+    {"id": 1, "season_number": 0, "name": "Speciali", "overview": "", "poster_path": null, "episode_count": 2},
+    {"id": 2, "season_number": 1, "name": "Stagione 1", "overview": "La prima.", "poster_path": "/s1.jpg", "episode_count": 10},
+    {"id": 3, "season_number": 2, "name": "Stagione 2", "overview": "", "poster_path": "/s2.jpg", "episode_count": 10},
+    {"id": 4, "season_number": 3, "name": "Stagione 3", "overview": "", "poster_path": null, "episode_count": null}
+  ],
+  "credits": {
+    "cast": [
+      {"name": "Rebecca Ferguson", "character": "Juliette Nichols", "profile_path": "/rf.jpg", "order": 0},
+      {"name": "Common", "character": "Sims", "profile_path": null, "order": 1}
+    ]
+  },
+  "translations": {
+    "translations": [
+      {"iso_639_1": "en", "iso_3166_1": "US", "data": {"overview": "In a ruined world, people live in a silo.", "name": "Silo"}}
+    ]
+  },
+  "season/1": {
+    "season_number": 1,
+    "name": "Stagione 1",
+    "episodes": [
+      {"season_number": 1, "episode_number": 1, "name": "Libertà", "overview": "Pilota.", "still_path": "/e1.jpg", "air_date": "2023-05-05", "crew": [{"name": "x"}], "guest_stars": []},
+      {"season_number": 1, "episode_number": 2, "name": "Il pozzo", "overview": "", "still_path": null, "air_date": ""}
+    ]
+  },
+  "season/3": {
+    "season_number": 3,
+    "episodes": [
+      {"episode_number": 1, "name": "Ritorno", "overview": "Inizio.", "still_path": "/e31.jpg", "air_date": "2026-01-01"}
+    ]
+  }
+}

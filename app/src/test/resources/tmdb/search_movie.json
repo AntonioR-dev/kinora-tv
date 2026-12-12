@@ -1,0 +1,26 @@
+{
+  "page": 1,
+  "results": [
+    {
+      "adult": false,
+      "id": 686,
+      "title": "Contact",
+      "original_title": "Contact",
+      "original_language": "en",
+      "release_date": "1997-07-11",
+      "popularity": 40.5,
+      "vote_average": 7.4,
+      "overview": "Ellie Arroway..."
+    },
+    {
+      "adult": false,
+      "id": 9999,
+      "title": "Il Contatto",
+      "original_title": "Contact Zero",
+      "release_date": "",
+      "popularity": 1.25
+    }
+  ],
+  "total_pages": 1,
+  "total_results": 2
+}

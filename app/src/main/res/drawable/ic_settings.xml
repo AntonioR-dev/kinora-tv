@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Drawn for Kinora in the style of Material Symbols Rounded (see NOTICE). Compose applies the tint. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1"
+        android:strokeLineJoin="round"
+        android:pathData="M10.03,4.66L10.47,2.32L13.53,2.32L13.97,4.66A7.6,7.6 0 0,1 15.8,5.42L17.76,4.07L19.93,6.24L18.58,8.2A7.6,7.6 0 0,1 19.34,10.03L21.68,10.47L21.68,13.53L19.34,13.97A7.6,7.6 0 0,1 18.58,15.8L19.93,17.76L17.76,19.93L15.8,18.58A7.6,7.6 0 0,1 13.97,19.34L13.53,21.68L10.47,21.68L10.03,19.34A7.6,7.6 0 0,1 8.2,18.58L6.24,19.93L4.07,17.76L5.42,15.8A7.6,7.6 0 0,1 4.66,13.97L2.32,13.53L2.32,10.47L4.66,10.03A7.6,7.6 0 0,1 5.42,8.2L4.07,6.24L6.24,4.07L8.2,5.42A7.6,7.6 0 0,1 10.03,4.66ZM8.6,12a3.4,3.4 0 1,0 6.8,0a3.4,3.4 0 1,0 -6.8,0Z" />
+</vector>

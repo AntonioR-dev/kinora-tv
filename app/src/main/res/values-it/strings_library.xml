@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="row_movies">Film</string>
+    <string name="row_series">Serie TV</string>
+    <string name="library_no_folder">Nessuna cartella salvata. Aggiungila da Menu &gt; Rete.</string>
+    <string name="library_scanning">Aggiornamento della libreria…</string>
+    <string name="library_empty">Nessun film o serie trovato nella cartella.</string>
+    <string name="status_matching">Metadati: %1$d di %2$d</string>
+    <string name="status_offline">%1$s Mostro la libreria salvata.</string>
+    <string name="tmdb_no_key">Metadati TMDb non disponibili: nessuna chiave API configurata. I titoli vengono dai nomi dei file.</string>
+    <string name="tmdb_invalid_key">La chiave TMDb non è valida. I titoli vengono dai nomi dei file.</string>
+    <string name="tmdb_unreachable">TMDb non raggiungibile: i metadati mancanti verranno scaricati al prossimo avvio.</string>
+    <string name="menu_refresh_library">Aggiorna libreria</string>
+    <string name="tmdb_attribution">Questo prodotto usa l’API di TMDB ma non è approvato né certificato da TMDB.</string>
+</resources>

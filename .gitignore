@@ -1,0 +1,19 @@
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+*.apk
+*.aab
+*.jks
+*.keystore
+.DS_Store
+
+.claude/handoff/
+
+# Kotlin compiler session data
+.kotlin/
+
+# Local-only reference screenshots (third-party artwork, not redistributable)
+docs/reference/
+.claude/

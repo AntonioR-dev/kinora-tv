@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Player controls (docs/UI_DESIGN.md §C, Wave 1 D). -->
+<resources>
+    <string name="player_menu_speed">Speed</string>
+    <string name="player_menu_subtitles">Subtitles</string>
+    <string name="player_menu_audio">Audio</string>
+    <string name="player_menu_zoom">Zoom</string>
+    <string name="player_sub_off">None</string>
+    <string name="player_track_forced">%1$s (forced)</string>
+    <string name="player_track_unknown">Track %1$d</string>
+    <string name="player_lang_unknown">Unknown language</string>
+    <string name="player_zoom_fit">Fit</string>
+    <string name="player_zoom_fill">Fill</string>
+    <string name="player_zoom_stretch">Stretch</string>
+    <string name="player_speed_unavailable">Speed isn\'t available with this audio</string>
+    <string name="player_error_title">Can\'t play this video</string>
+    <string name="player_error_code">Code: %1$s</string>
+    <string name="player_error_hint">Press Back to return</string>
+    <string name="player_tab_info">Info</string>
+    <string name="player_tab_episodes">Episodes</string>
+    <string name="player_info_video">Video</string>
+    <string name="player_now_playing">Now playing</string>
+    <string name="player_next_title">Next episode</string>
+    <string name="player_next_countdown">In %1$d s</string>
+    <string name="player_next_play">Play</string>
+</resources>

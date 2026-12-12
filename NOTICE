@@ -1,0 +1,61 @@
+Kinora
+Credits and third-party notices
+
+Kinora is a media player for Fire TV / Android TV that plays video files from a
+Windows (SMB) share. This file lists the third-party code, components, fonts and
+services it uses or draws on, with their licenses. License texts are in docs/licenses/.
+
+
+1. Code derived from NOVA Video Player (Apache License 2.0)
+-----------------------------------------------------------
+This project includes code derived from NOVA Video Player
+(https://github.com/nova-video-player), itself derived from Archos Video Player.
+The license text is in docs/licenses/Apache-2.0.txt. All files below were modified.
+
+- app/src/main/java/it/homecinema/tv/data/smb/HostScanner.kt
+  Derived from aos-FileCoreLibrary (commit 78ca3812e0f291e4436e4f2c92722d07b4db99f9),
+  samba/TcpDiscovery.java.
+  Copyright 2017 Archos SA. Apache License 2.0. Modified.
+
+- app/src/main/java/it/homecinema/tv/library/parse/*
+  Logic derived from aos-MediaLib (NOVA): ParseUtils, ShowUtils, TvShow*Matcher,
+  Movie*Matcher, commit a07bc4f75cd9763c725c45949ebd052828e5667a.
+  Copyright 2017 Archos SA, 2020-2026 Courville Software. Apache License 2.0.
+  Modified: rewritten in Kotlin, Italian release tags added, no Android dependencies.
+
+- app/src/test/resources/library/{movie_test_cases,scraper_test_cases}.csv
+  Copies of aos-MediaLib test/resources/*.csv (same commit), same license.
+  Used for tests only.
+
+
+2. FFmpeg audio decoder (GPL-3.0)
+---------------------------------
+Dependency: org.jellyfin.media3:media3-ffmpeg-decoder 1.9.0+1
+(https://github.com/jellyfin/jellyfin-androidx-media).
+License: GPL-3.0, as declared in its POM file. It contains FFmpeg and the
+decoder_ffmpeg module of AndroidX Media3 (Apache License 2.0).
+This must be re-evaluated before any distribution of the app: the GPL imposes
+obligations regarding source code.
+
+
+3. Fonts
+--------
+- Inter: SIL Open Font License 1.1 (docs/licenses/Inter-OFL.txt).
+
+
+4. Icons
+--------
+The icons in app/src/main/res/drawable/ic_*.xml were drawn for this project (simple
+geometric shapes), inspired by the style of Google's Material Symbols Rounded
+(https://github.com/google/material-design-icons, Apache License 2.0). They contain
+no paths copied from that project.
+
+
+5. TMDB
+-------
+Movie and TV metadata and images are provided through the TMDB API.
+This product uses the TMDB API but is not endorsed or certified by TMDB.
+
+API key: the distributed (release) build contains no TMDB key. Users enter their own
+key in Settings. Debug and profile test builds use a development key read from
+local.properties, which is never committed to the repository.

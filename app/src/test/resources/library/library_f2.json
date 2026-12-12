@@ -1,0 +1,96 @@
+{
+  "version": 1,
+  "sourceId": "f2f2f2f2f2f2f2f2",
+  "lastScanMs": 1764500000000,
+  "movies": [
+    {
+      "key": "m:tmdb:105",
+      "localTitle": "Ritorno al futuro",
+      "year": 1985,
+      "altTitles": ["Back to the Future"],
+      "files": [
+        { "path": "Film\\Ritorno al futuro (1985)\\Ritorno.al.futuro.1985.1080p.ITA.ENG.mkv", "size": 8123456789, "modifiedMs": 1700000000000 }
+      ],
+      "addedMs": 1764400000000,
+      "meta": {
+        "tmdbId": 105,
+        "title": "Ritorno al futuro",
+        "originalTitle": "Back to the Future",
+        "overview": "Marty McFly viene catapultato nel 1955.",
+        "releaseDate": "1985-07-03",
+        "runtimeMin": 116,
+        "genres": ["Avventura", "Commedia", "Fantascienza"],
+        "posterPath": "/poster105.jpg",
+        "backdropPath": "/backdrop105.jpg",
+        "cast": [
+          { "name": "Michael J. Fox", "character": "Marty McFly", "profilePath": "/mjf.jpg" },
+          { "name": "Christopher Lloyd", "character": "Doc Brown" }
+        ],
+        "voteAverage": 8.3,
+        "fetchedMs": 1764400100000
+      },
+      "match": { "status": "MATCHED", "attempts": 1, "lastAttemptMs": 1764400100000, "candidateIds": [105] }
+    },
+    {
+      "key": "m:film sconosciuto:",
+      "localTitle": "Film sconosciuto",
+      "year": null,
+      "files": [
+        { "path": "Film\\sconosciuto.mp4", "size": 1000, "modifiedMs": 1 }
+      ],
+      "addedMs": 1764400000001,
+      "match": { "status": "NOT_FOUND", "attempts": 2, "lastAttemptMs": 1764400200000, "candidateIds": [] }
+    }
+  ],
+  "shows": [
+    {
+      "key": "s:tmdb:1399",
+      "localTitle": "Il Trono di Spade",
+      "year": 2011,
+      "altTitles": [],
+      "episodes": [
+        {
+          "file": { "path": "Serie\\Il Trono di Spade\\S01\\GoT.S01E01.mkv", "size": 2000000000, "modifiedMs": 1600000000000 },
+          "season": 1,
+          "episode": 1,
+          "episodeEnd": null,
+          "meta": {
+            "season": 1,
+            "episode": 1,
+            "title": "L'inverno sta arrivando",
+            "overview": "Lord Stark riceve una visita.",
+            "stillPath": "/still101.jpg",
+            "airDate": "2011-04-17"
+          }
+        },
+        {
+          "file": { "path": "Serie\\Il Trono di Spade\\Speciali\\Dietro le quinte.mkv", "size": 500000000, "modifiedMs": 1600000000001 },
+          "season": 0,
+          "episode": null,
+          "episodeEnd": null
+        }
+      ],
+      "addedMs": 1764400000002,
+      "meta": {
+        "tmdbId": 1399,
+        "title": "Il Trono di Spade",
+        "originalTitle": "Game of Thrones",
+        "overview": "Sette famiglie nobili combattono per il controllo di Westeros.",
+        "firstAirYear": 2011,
+        "genres": ["Sci-Fi & Fantasy", "Dramma"],
+        "posterPath": "/poster1399.jpg",
+        "backdropPath": "/backdrop1399.jpg",
+        "cast": [ { "name": "Emilia Clarke", "character": "Daenerys Targaryen", "profilePath": "/ec.jpg" } ],
+        "seasons": [
+          { "number": 0, "name": "Speciali", "overview": null, "posterPath": null, "episodeCount": 18 },
+          { "number": 1, "name": "Stagione 1", "overview": "Prima stagione.", "posterPath": "/s1.jpg", "episodeCount": 10 }
+        ],
+        "fetchedMs": 1764400300000
+      },
+      "match": { "status": "MATCHED", "attempts": 1, "lastAttemptMs": 1764400300000, "candidateIds": [1399] }
+    }
+  ],
+  "searchCache": {
+    "movie|ritorno al futuro|1985": { "ids": [105], "atMs": 1764400050000 }
+  }
+}

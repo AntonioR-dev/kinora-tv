@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Movie and show detail screens (T8): detail_ prefix to avoid clashing with the other strings_*.xml files. -->
+    <string name="detail_play">Play</string>
+    <string name="detail_resume">Resume</string>
+    <string name="detail_remaining">%s left</string>
+    <string name="detail_restart">Restart</string>
+    <string name="detail_play_from_start">Play from beginning</string>
+    <string name="detail_favorites">Favorites</string>
+    <string name="detail_favorite_add">Add to Favorites</string>
+    <string name="detail_favorite_remove">Remove from Favorites</string>
+    <string name="detail_mark_watched">Mark as watched</string>
+    <string name="detail_mark_unwatched">Mark as unwatched</string>
+    <string name="detail_mark_show_watched">Mark show as watched</string>
+    <string name="detail_mark_show_unwatched">Mark show as unwatched</string>
+    <string name="detail_versions">Versions</string>
+    <plurals name="detail_version_count">
+        <item quantity="one">%d version</item>
+        <item quantity="other">%d versions</item>
+    </plurals>
+    <plurals name="detail_season_count">
+        <item quantity="one">%d season</item>
+        <item quantity="other">%d seasons</item>
+    </plurals>
+    <string name="detail_cast">Cast</string>
+    <string name="detail_season">Season %d</string>
+    <string name="detail_specials">Specials</string>
+    <string name="detail_watched">Watched</string>
+    <string name="detail_more">More options</string>
+    <string name="detail_file_info">File info</string>
+    <string name="detail_clear_progress">Clear progress</string>
+    <string name="detail_fix_match">Fix match</string>
+    <string name="detail_coming_soon">coming soon</string>
+    <string name="detail_choose_version">Choose a version</string>
+    <string name="detail_audio_langs">Audio</string>
+    <string name="detail_sub_langs">Subtitles</string>
+    <string name="detail_unavailable">Content no longer available</string>
+    <string name="detail_unavailable_hint">Press Back to return</string>
+</resources>
