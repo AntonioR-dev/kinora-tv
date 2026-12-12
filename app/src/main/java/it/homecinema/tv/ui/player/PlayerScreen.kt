@@ -22,6 +22,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -48,11 +49,27 @@ import androidx.media3.exoplayer.source.LoadEventInfo
 import androidx.media3.exoplayer.source.MediaLoadData
 import androidx.media3.ui.PlayerView
 import it.homecinema.tv.R
+import it.homecinema.tv.data.smb.SmbChapterReader
 import it.homecinema.tv.data.smb.SmbDataSource
 import it.homecinema.tv.data.smb.SmbServer
+import it.homecinema.tv.segments.ChapterRanges
+import it.homecinema.tv.segments.SegmentQuery
+import it.homecinema.tv.segments.SegmentsGraph
+import it.homecinema.tv.segments.SkipRange
+import it.homecinema.tv.segments.SkipRanges
 import it.homecinema.tv.ui.catalog.EpisodeUi
+import it.homecinema.tv.ui.settings.PlayerPrefs
 import it.homecinema.tv.user.model.TrackChoice
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
 
 private const val TAG = "FilmPerf"
@@ -72,6 +89,9 @@ private const val SUBTITLE_LIFT = 0.18f
 
 /** How often the position is reported during playback. */
 private const val PROGRESS_INTERVAL_MS = 15_000L
+
+/** Limit for each source of skip ranges (chapters over SMB, online lookup). */
+private const val SEGMENT_TIMEOUT_MS = 5_000L
 
 /**
  * [startPositionMs]: starting position (0 = from the beginning). [onProgress] (position, duration in ms):
@@ -97,6 +117,7 @@ fun PlayerScreen(
     info: PlaybackInfo? = null,
     episodes: PlayerEpisodes? = null,
     onPlayEpisode: ((EpisodeUi) -> Unit)? = null,
+    segmentQuery: SegmentQuery? = null,
 ) {
     val context = LocalContext.current
     val activity = LocalActivity.current as ComponentActivity
@@ -177,6 +198,56 @@ fun PlayerScreen(
         if (finished && current != null) Log.i(TAG, "progress finished ${PlayerEpisodes.logCode(current)}")
         Log.i(TAG, "$how ${current?.let { PlayerEpisodes.logCode(it) }}->${PlayerEpisodes.logCode(next)}")
         play(next)
+    }
+
+    // Skip intro / recap: once the duration is known, ranges come from the file's chapters (read over SMB) and
+    // from the online database. Each source publishes on its own as soon as it answers, so a fast online answer
+    // never waits for a slow SMB read. The (non-interruptible) chapter read has no timeout: a late result is
+    // still merged in while this effect is active; the online lookup is limited to SEGMENT_TIMEOUT_MS.
+    LaunchedEffect(player) {
+        snapshotFlow { readyOnce }.first { it }
+        val duration = player.duration
+        if (duration <= 0 || duration == C.TIME_UNSET) return@LaunchedEffect
+        val online = PlayerPrefs.onlineSegments(context)
+        var chapterRanges = emptyList<SkipRange>()
+        var onlineRanges = emptyList<SkipRange>()
+        suspend fun publish() {
+            // Ranges must never leak to another episode: only publish while this player's effect is alive.
+            if (!currentCoroutineContext().isActive) return
+            val ranges = SkipRanges.merge(chapterRanges, onlineRanges, duration)
+            ui.skipRanges = ranges
+            Log.i(TAG, "skip ranges count=${ranges.size}")
+        }
+        coroutineScope {
+            launch {
+                val found = withContext(Dispatchers.IO) {
+                    try {
+                        ChapterRanges.from(SmbChapterReader.readChapters(server, path), duration)
+                    } catch (e: Exception) {
+                        if (e is CancellationException) throw e
+                        emptyList<SkipRange>()
+                    }
+                }
+                chapterRanges = found
+                publish()
+            }
+            if (segmentQuery != null && online) {
+                launch {
+                    val found = withContext(Dispatchers.IO) {
+                        withTimeoutOrNull(SEGMENT_TIMEOUT_MS) {
+                            try {
+                                SegmentsGraph.client(context).lookup(segmentQuery)
+                            } catch (e: Exception) {
+                                if (e is CancellationException) throw e
+                                emptyList<SkipRange>()
+                            }
+                        }.orEmpty()
+                    }
+                    onlineRanges = found
+                    publish()
+                }
+            }
+        }
     }
 
     LaunchedEffect(player) {
@@ -331,6 +402,7 @@ fun PlayerScreen(
     }
     // Only with a next episode: the ticker is not needed for movies and the last episode.
     NextUpTicker(player, ui, enabled = episodes?.next != null)
+    SkipTicker(player, ui)
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         AndroidView(

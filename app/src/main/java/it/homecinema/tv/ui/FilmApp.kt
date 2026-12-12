@@ -27,6 +27,7 @@ import it.homecinema.tv.library.tmdb.KeySource
 import it.homecinema.tv.library.tmdb.MetadataLanguage
 import it.homecinema.tv.library.sourceIdOf
 import it.homecinema.tv.ui.browser.BrowserScreen
+import it.homecinema.tv.ui.settings.ExternalDatabasesScreen
 import it.homecinema.tv.ui.settings.LanguagePrefs
 import it.homecinema.tv.ui.settings.LanguageScreen
 import it.homecinema.tv.ui.settings.MetadataLanguageScreen
@@ -44,6 +45,7 @@ import it.homecinema.tv.ui.detail.ShowDetailScreen
 import it.homecinema.tv.ui.home.HomeScreen
 import it.homecinema.tv.ui.home.MenuAction
 import it.homecinema.tv.ui.library.CollectionGridScreen
+import it.homecinema.tv.segments.SegmentQuery
 import it.homecinema.tv.ui.player.PlaybackInfo
 import it.homecinema.tv.ui.player.PlayerEpisodes
 import it.homecinema.tv.ui.player.PlayerScreen
@@ -52,6 +54,7 @@ import it.homecinema.tv.ui.settings.NetworkFormScreen
 import it.homecinema.tv.ui.settings.NetworkPrefill
 import it.homecinema.tv.ui.settings.NetworkScreen
 import it.homecinema.tv.ui.settings.SettingsScreen
+import it.homecinema.tv.ui.settings.TheIntroDbScreen
 import it.homecinema.tv.ui.settings.TmdbKeyScreen
 import it.homecinema.tv.user.UserGraph
 import it.homecinema.tv.user.UserStateIndex
@@ -69,6 +72,8 @@ private sealed interface Screen {
     data object Home : Screen
     data object Settings : Screen
     data object Network : Screen
+    data object ExternalDatabases : Screen
+    data object TheIntroDb : Screen
     data object Tmdb : Screen
     data object Language : Screen
     data object MetadataLanguage : Screen
@@ -98,6 +103,8 @@ private fun screenKeyOf(screen: Screen): String = when (screen) {
     Screen.Home -> "home"
     Screen.Settings -> "settings"
     Screen.Network -> "network"
+    Screen.ExternalDatabases -> "externalDatabases"
+    Screen.TheIntroDb -> "theIntroDb"
     Screen.Tmdb -> "tmdb"
     Screen.Language -> "language"
     Screen.MetadataLanguage -> "metadataLanguage"
@@ -251,10 +258,15 @@ fun FilmApp(prefill: NetworkPrefill) {
             }
             Screen.Settings -> SettingsScreen(
                 onNetwork = { open(Screen.Network) },
-                onTmdb = { open(Screen.Tmdb) },
+                onExternal = { open(Screen.ExternalDatabases) },
                 onLanguage = { open(Screen.Language) },
+            )
+            Screen.ExternalDatabases -> ExternalDatabasesScreen(
+                onTmdb = { open(Screen.Tmdb) },
+                onTheIntroDb = { open(Screen.TheIntroDb) },
                 tmdb = tmdb,
             )
+            Screen.TheIntroDb -> TheIntroDbScreen()
             Screen.Language -> LanguageScreen(
                 onChosen = { value ->
                     if (value == LanguagePrefs.get(context)) {
@@ -386,6 +398,7 @@ fun FilmApp(prefill: NetworkPrefill) {
                     onTracksChosen = ref?.let { r -> { choice -> userRepo.setTracks(r.itemKey, choice) } },
                     info = screen.info,
                     episodes = episodes,
+                    segmentQuery = ref?.let { r -> SegmentQuery.of(r) },
                     onPlayEpisode = show?.let { s ->
                         { ep ->
                             replaceTop(

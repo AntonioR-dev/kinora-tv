@@ -836,3 +836,15 @@ User decisions after trying it on the stick: "put everything together and crop t
 - Log (tag `FilmPerf`): `panel open tab=…` / `panel close`, `nextup armed left=Ns next=S1E4`, `nextup dismissed`, `next episode auto|button S1E3->S1E4`, `episode switch tab S1E3->S2E1`, `progress finished S1E3`, `player release pos=…` (must precede the new `play start`).
 - Show detail screen: `selectedSeason` is also remembered for `startEpisodeKey`, so after switching to another season the screen reopens on the right season.
 - To try on the stick: log order when changing episode, black screen/HDMI reconnection when going from HDR to HDR, `dropped=` with the panel open in 4K.
+
+## 3. Skip intro / Skip recap pill
+- White pill ("Skip intro" / "Skip recap") at bottom-right, same position as the Next-up card, with the controls hidden only. Virtual focus like Next-up: OK seeks to the end of the range, Back dismisses it for that range only (consumed, the video does not close), arrows show the controls as usual.
+- Visible for the first 10 s of the range (until 1 s before its end if sooner; `SkipRules`). Leaving the range and coming back (seek back, resume inside it) re-arms it; a dismissal also lasts only until the position leaves the range. No auto-skip.
+- Precedence: pending seek > Next episode card > skip pill. Never shown with an error, with the controls/panel open or while scrubbing.
+- Ranges: MKV chapters read over SMB plus TheIntroDB (episodes only, switchable in Settings > External databases > TheIntroDB), merged by `SkipRanges.merge`; each source is loaded after the first READY and publishes on its own as soon as it answers (the ranges are re-merged after each one, so a fast online answer never waits for the SMB read); only the online lookup has a 5 s limit, a late chapter read is still merged while the player is open. Log (tag `FilmPerf`): `skip ranges count=N`, `skip shown intro|recap`, `skip intro|recap ->end`, `skip dismissed`.
+
+## Settings screens
+- Top level: *Network*, *External databases*, *Language*. Back from each returns to the previous screen of the stack.
+- *External databases* (same row style as Settings): *TMDb* (value = key status; opens the TMDb key screen, whose Back returns here) and *TheIntroDB* (value On/Off).
+- *TheIntroDB*: one toggle row "Skip intro and recap" (On/Off, focused first; turning it off clears the cached answers), then the privacy note and a short description of the service, both in small text at 60% opacity, 16 dp horizontal padding.
+- After a language change the activity is recreated and the app reopens on the top-level Settings.

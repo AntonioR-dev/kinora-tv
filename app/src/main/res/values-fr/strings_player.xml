@@ -24,4 +24,6 @@
     <string name="player_next_play">Lire</string>
     <string name="player_channels_mono">Mono</string>
     <string name="player_channels_stereo">Stéréo</string>
+    <string name="player_skip_intro">Passer le générique</string>
+    <string name="player_skip_recap">Passer le résumé</string>
 </resources>

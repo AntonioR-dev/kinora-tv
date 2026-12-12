@@ -25,4 +25,6 @@
     <string name="player_next_play">Riproduci</string>
     <string name="player_channels_mono">Mono</string>
     <string name="player_channels_stereo">Stereo</string>
+    <string name="player_skip_intro">Salta sigla</string>
+    <string name="player_skip_recap">Salta riassunto</string>
 </resources>

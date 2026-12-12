@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_external_title">Database esterni</string>
+    <string name="settings_skip_intro_toggle">Salta sigla e riassunto</string>
+    <string name="settings_on">Attivo</string>
+    <string name="settings_off">Disattivo</string>
+    <string name="settings_skip_online_privacy">Se attivo, Kinora invia a TheIntroDB solo l\'id TMDB della serie e i numeri di stagione ed episodio.</string>
+    <string name="settings_theintrodb_about">TheIntroDB è un database della community con gli orari di sigle e riepiloghi. Serve al pulsante Salta sigla / Salta riassunto.</string>
+</resources>

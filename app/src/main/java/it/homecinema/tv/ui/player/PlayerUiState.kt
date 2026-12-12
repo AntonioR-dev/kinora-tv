@@ -25,6 +25,7 @@ import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
+import it.homecinema.tv.segments.SkipRange
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -87,6 +88,18 @@ class PlayerUiState(private val player: Player, private val scope: CoroutineScop
     /** "Next episode" card visible: only with the controls hidden and no pending seek. */
     val nextUpShown: Boolean
         get() = nextUpArmed && !nextUpDismissed && focus == PlayerFocus.Hidden && scrubTargetMs == null && !hasError
+
+    /** Skippable ranges of the episode (intro, recap), filled in by PlayerScreen once they are known. */
+    internal var skipRanges: List<SkipRange> by mutableStateOf(emptyList())
+
+    /** Range whose pill is due (see [SkipTracker]); updated by [updateSkip]. */
+    internal var skipActive: SkipRange? by mutableStateOf(null)
+
+    private val skipTracker = SkipTracker()
+
+    /** Skip pill visible: same conditions as the "Next episode" card, which takes precedence. */
+    val skipShown: Boolean
+        get() = skipActive != null && !nextUpArmed && focus == PlayerFocus.Hidden && scrubTargetMs == null && !hasError
 
     // Player state read by the UI: updated from the listener (see rememberPlayerUiState).
     internal var tracks: Tracks by mutableStateOf(player.currentTracks)
@@ -197,6 +210,14 @@ class PlayerUiState(private val player: Player, private val scope: CoroutineScop
         }
     }
 
+    /** Position from PlayerScreen's skip ticker. */
+    internal fun updateSkip(positionMs: Long) {
+        val active = skipTracker.update(positionMs, skipRanges)
+        if (active == skipActive) return
+        skipActive = active
+        if (active != null) Log.i(TAG, "skip shown ${active.kind.name.lowercase()}")
+    }
+
     internal fun updateError(error: Boolean) {
         if (hasError == error) return
         hasError = error
@@ -275,6 +296,7 @@ class PlayerUiState(private val player: Player, private val scope: CoroutineScop
             currentSeason = episodes?.seasonIndex ?: 0,
             currentEpisode = episodes?.episodeIndex ?: -1,
             nextUp = nextUpShown,
+            skip = skipShown,
         )
         val result = PlayerInput.reduce(focus, key, ctx)
         val wasInPanel = focus.inPanel
@@ -298,6 +320,17 @@ class PlayerUiState(private val player: Player, private val scope: CoroutineScop
                 PlayerEffect.DismissNextUp -> {
                     nextUpDismissed = true
                     Log.i(TAG, "nextup dismissed")
+                }
+                PlayerEffect.SkipSegment -> skipActive?.let {
+                    Log.i(TAG, "skip ${it.kind.name.lowercase()} ->end")
+                    skipTracker.dismiss(it)
+                    skipActive = null
+                    onSeekCommit(it.endMs)
+                }
+                PlayerEffect.DismissSkip -> skipActive?.let {
+                    skipTracker.dismiss(it)
+                    skipActive = null
+                    Log.i(TAG, "skip dismissed")
                 }
             }
         }

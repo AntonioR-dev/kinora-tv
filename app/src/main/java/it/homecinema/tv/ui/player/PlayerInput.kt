@@ -44,6 +44,12 @@ sealed interface PlayerEffect {
 
     /** Back on the "Next episode" card: no automatic switch. */
     data object DismissNextUp : PlayerEffect
+
+    /** OK on the "Skip intro / Skip recap" pill: seek to the end of the range. */
+    data object SkipSegment : PlayerEffect
+
+    /** Back on the skip pill: hidden for that range only. */
+    data object DismissSkip : PlayerEffect
 }
 
 /**
@@ -52,7 +58,7 @@ sealed interface PlayerEffect {
  * used, where Up from the bar returns to. [hasError]: playback error, controls off.
  * Panel: [tabs] available tabs (empty = no panel), [seasonSizes] episodes of each season,
  * [currentSeason]/[currentEpisode] episode being played (-1 = not found); [nextUp]: the
- * "Next episode" card is visible.
+ * "Next episode" card is visible; [skip]: the skip pill is visible (the card wins over it).
  */
 data class InputContext(
     val scrubbing: Boolean,
@@ -65,6 +71,7 @@ data class InputContext(
     val currentSeason: Int = 0,
     val currentEpisode: Int = -1,
     val nextUp: Boolean = false,
+    val skip: Boolean = false,
 )
 
 /** [consumed] false: the key goes on (Back with the controls hidden closes the video). */
@@ -95,6 +102,8 @@ object PlayerInput {
         // With the "Next episode" card visible, OK moves straight to the next episode (otherwise it would resume this one).
         PlayerKey.CENTER -> if (ctx.nextUp) {
             Reduction(PlayerFocus.Hidden, listOf(PlayerEffect.PlayNext), consumed = true)
+        } else if (ctx.skip) {
+            Reduction(PlayerFocus.Hidden, listOf(PlayerEffect.SkipSegment), consumed = true)
         } else {
             shown(PlayerFocus.Bar, PlayerEffect.TogglePlay)
         }
@@ -106,6 +115,7 @@ object PlayerInput {
         PlayerKey.BACK -> when {
             ctx.scrubbing -> Reduction(PlayerFocus.Hidden, listOf(PlayerEffect.CancelScrub), consumed = true)
             ctx.nextUp -> Reduction(PlayerFocus.Hidden, listOf(PlayerEffect.DismissNextUp), consumed = true)
+            ctx.skip -> Reduction(PlayerFocus.Hidden, listOf(PlayerEffect.DismissSkip), consumed = true)
             else -> Reduction(PlayerFocus.Hidden, emptyList(), consumed = false)
         }
         PlayerKey.FAST_FORWARD, PlayerKey.REWIND -> error("handled above")

@@ -8,6 +8,8 @@ import it.homecinema.tv.ui.player.PlayerEffect.CancelScrub
 import it.homecinema.tv.ui.player.PlayerEffect.CommitScrub
 import it.homecinema.tv.ui.player.PlayerEffect.RestartHideTimer
 import it.homecinema.tv.ui.player.PlayerEffect.DismissNextUp
+import it.homecinema.tv.ui.player.PlayerEffect.DismissSkip
+import it.homecinema.tv.ui.player.PlayerEffect.SkipSegment
 import it.homecinema.tv.ui.player.PlayerEffect.PlayEpisode
 import it.homecinema.tv.ui.player.PlayerEffect.PlayNext
 import it.homecinema.tv.ui.player.PlayerEffect.Scrub
@@ -300,6 +302,39 @@ class PlayerInputTest {
         assertEquals(consumed(Bar, Scrub(-1)), r(Hidden, LEFT, nextUp))
         assertEquals(consumed(Bar), r(Hidden, DOWN, nextUp))
     }
+
+    // "Skip intro / Skip recap" pill
+
+    private val skip = ctx.copy(skip = true)
+
+    @Test fun skipCenterSkipsTheSegment() =
+        assertEquals(Reduction(Hidden, listOf(SkipSegment), consumed = true), r(Hidden, CENTER, skip))
+
+    @Test fun skipBackDismissesItWithoutClosingVideo() =
+        assertEquals(Reduction(Hidden, listOf(DismissSkip), consumed = true), r(Hidden, BACK, skip))
+
+    @Test fun nextEpisodeTakesPrecedenceOverSkip() {
+        val both = skip.copy(nextUp = true)
+        assertEquals(Reduction(Hidden, listOf(PlayNext), consumed = true), r(Hidden, CENTER, both))
+        assertEquals(Reduction(Hidden, listOf(DismissNextUp), consumed = true), r(Hidden, BACK, both))
+    }
+
+    @Test fun pendingSeekBackTakesPrecedenceOverSkip() =
+        assertEquals(Reduction(Hidden, listOf(CancelScrub), consumed = true), r(Hidden, BACK, skip.copy(scrubbing = true)))
+
+    @Test fun skipArrowsShowTheBar() {
+        assertEquals(consumed(Bar, Scrub(-1)), r(Hidden, LEFT, skip))
+        assertEquals(consumed(Bar), r(Hidden, DOWN, skip))
+    }
+
+    @Test fun skipIgnoredWithControlsVisible() {
+        assertEquals(consumed(Bar, TogglePlay), r(Bar, CENTER, skip))
+        assertEquals(Reduction(Hidden, emptyList(), consumed = true), r(Bar, BACK, skip))
+        assertEquals(Reduction(Hidden, emptyList(), consumed = true), r(Button(ZOOM), BACK, skip))
+    }
+
+    @Test fun backWithoutSkipIsNotConsumed() =
+        assertEquals(Reduction(Hidden, emptyList(), consumed = false), r(Hidden, BACK))
 
     // Auto-hiding the controls
 

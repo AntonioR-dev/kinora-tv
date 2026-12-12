@@ -63,6 +63,9 @@ logos come from [TMDB](https://www.themoviedb.org/) and belong to their respecti
   browser to jump to any episode without leaving the player.
 - **Next episode**: a countdown card appears near the end and the next episode starts automatically
   (Back cancels it); finished episodes are marked as watched.
+- **Skip intro / Skip recap**: a pill appears at the bottom right when an intro or recap starts, taken from named
+  chapters in MKV files and from the community database [TheIntroDB](https://theintrodb.org) (which can be
+  switched off in Settings > External databases > TheIntroDB). OK skips it, Back dismisses it.
 - Audio and subtitle language choices are **remembered per series**.
 - Resilient SMB streaming: tuned read-ahead for high-bitrate files, recovery from dropped connections,
   and the decoder is released when the app goes to the background.
@@ -71,14 +74,14 @@ logos come from [TMDB](https://www.themoviedb.org/) and belong to their respecti
 
 This is an alpha. Known gaps, all planned:
 
-- **Settings** menu is unfinished: only *Network*, *TMDb* and *Language / Lingua* entries exist, with very few options.
+- **Settings** menu is unfinished: it has *Network*, *External databases* (*TMDb*: API key and metadata language;
+  *TheIntroDB*: skip intro / recap on or off) and *Language / Lingua*, with very few options.
 - **Network** screen is a first version: it works for one saved folder, but discovery, editing and error
   messages need polish.
 - **Single share, single profile.** Multiple profiles and multiple sources are not supported yet.
 - **SMB only**: no NFS, WebDAV, UPnP/DLNA, Jellyfin or Plex sources.
 - **No external subtitle files** (`.srt`, `.ass`) yet; only subtitles embedded in the video file.
 - **Subtitle appearance** (size, background, delay) cannot be changed yet.
-- **No "skip recap" / "skip intro" buttons.**
 - **No automatic refresh-rate switching** (24 Hz / 50 Hz); 24p content plays on whatever mode the
   stick outputs.
 - The progress bar is still shown on episodes you have fully watched.
@@ -87,7 +90,7 @@ This is an alpha. Known gaps, all planned:
   You can pick *System* or any of these languages in Settings > *Language / Lingua* (this changes the interface and, if the metadata
   language is *Same as the interface*, also the metadata, which are then downloaded again).
   The language of the metadata fetched from TMDB (titles, overviews, genres, logos, age ratings) is a separate
-  setting: *Settings > TMDb > Metadata language*. The default is *Same as the interface* (the interface language
+  setting: *Settings > External databases > TMDb > Metadata language*. The default is *Same as the interface* (the interface language
   really shown, not the device language: a device in German with the English interface gets English metadata); you can also pick
   Italiano, English, Español, Deutsch or Français. Changing it downloads all the metadata again (progress
   is shown as "Metadata x/y"). If a title is not found, or only with low confidence, in the chosen language,
@@ -101,7 +104,11 @@ This is an alpha. Known gaps, all planned:
 - Some rough edges: poster-cropped tiles can still show the title twice when TMDB has no poster without
   text for that title, and always on collection tiles (TMDB has no textless poster for collections).
 - No telemetry, no accounts, no ads. The only network traffic besides your SMB share is to TMDB
-  (metadata and images).
+  (metadata and images) and, unless you turn it off in Settings, to TheIntroDB for skip intro / recap
+  (the request carries the show's TMDB id plus the season and episode number: no duration, no account and no
+  TMDB key; as with any HTTPS request, the standard app User-Agent with the app name and version and your
+  device's IP address are visible to the service). Turning the setting off also deletes the local cache of
+  these answers.
 
 ## Getting started
 
@@ -119,7 +126,7 @@ adb install -r kinora-0.2.0-alpha.apk
 
 ### 3. Add your TMDB key
 Kinora does not ship with a TMDB key. Create a free account at <https://www.themoviedb.org>, request an
-API key (*Settings → API*), then in Kinora open **Menu → Settings → TMDb → Enter key** and paste the
+API key (*Settings → API*), then in Kinora open **Menu → Settings → External databases → TMDb → Enter key** and paste the
 **API Key (v3)**. Without a key the library still works, but without posters and metadata.
 
 ### 4. Connect to your share
@@ -145,10 +152,9 @@ Next steps, in rough order:
 
 1. **Fix:** on the Home, moving focus up from the TV Shows row lands on a movie further along the Movies row instead of the tile directly above.
 2. **Localization:** native-speaker review of the Spanish, German and French drafts, and further languages on request.
-3. **Player:** *Skip recap* and *Skip intro* buttons.
-4. **Network screen:** polish and better diagnostics.
-5. **Settings:** many more options.
-6. **Subtitles:** more options (size, background, delay/advance).
+3. **Network screen:** polish and better diagnostics.
+4. **Settings:** many more options.
+5. **Subtitles:** more options (size, background, delay/advance).
 
 Further ideas: external subtitle files, automatic refresh-rate matching, multiple profiles, more source
 types, trailers, "up next" tile on the Home screen.
@@ -172,6 +178,7 @@ Kinora stands on the shoulders of many open-source projects. Thank you!
 - Icons are original, drawn in the spirit of Google's
   [Material Symbols](https://github.com/google/material-design-icons) (Apache-2.0).
 - **[TMDB](https://www.themoviedb.org/)** — all metadata and artwork.
+- **[TheIntroDB](https://theintrodb.org)** — community-contributed intro and recap timestamps.
 
 *This product uses the TMDB API but is not endorsed or certified by TMDB.*
 
