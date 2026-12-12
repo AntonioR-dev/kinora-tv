@@ -61,6 +61,7 @@ import it.homecinema.tv.ui.catalog.rememberFormatStrings
 import it.homecinema.tv.ui.catalog.EpisodeUi
 import it.homecinema.tv.ui.components.FOCUSED_CARD_SCALE
 import it.homecinema.tv.ui.components.ProgressBar
+import it.homecinema.tv.ui.components.tileBarFraction
 import it.homecinema.tv.ui.detail.DetailLogic
 import it.homecinema.tv.ui.detail.seasonLabel
 import it.homecinema.tv.ui.theme.Dark
@@ -386,7 +387,7 @@ private fun EpisodeCard(ep: EpisodeUi, fallbackImageUrl: String?, fmt: FormatStr
                     )
                 }
             }
-            (if (ep.watched) 1f else ep.fraction)?.let {
+            tileBarFraction(ep.watched, ep.fraction)?.let {
                 ProgressBar(it, Modifier.align(Alignment.BottomCenter).padding(horizontal = 10.dp, vertical = 8.dp))
             }
             when {

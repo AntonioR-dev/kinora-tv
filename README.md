@@ -149,7 +149,6 @@ Next steps, in rough order:
 4. **Network screen:** polish and better diagnostics.
 5. **Settings:** many more options.
 6. **Subtitles:** more options (size, background, delay/advance).
-7. **Hide the progress bar** on episodes that are completely watched.
 
 Further ideas: external subtitle files, automatic refresh-rate matching, multiple profiles, more source
 types, trailers, "up next" tile on the Home screen.

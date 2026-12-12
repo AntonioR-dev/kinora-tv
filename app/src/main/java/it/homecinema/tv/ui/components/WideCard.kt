@@ -50,8 +50,8 @@ private val WIDE_HEIGHT = 117.dp
 /**
  * 16:9 tile (208x117 dp, image decoded at 416x234 px) for Continue watching and episodes.
  * A size given by the caller's [modifier] takes precedence.
- * - [fraction] (0..1): 4 dp progress bar at the bottom ([Track] / [Light]); full when [watched].
- * - [watched]: round 22 dp check mark at the top right.
+ * - [fraction] (0..1): 4 dp progress bar at the bottom ([Track] / [Light]); hidden when [watched].
+ * - [watched]: round 22 dp check mark at the top right (it replaces the bar).
  * - [fallbackText] (e.g. "E5" or the title) in the center if the image is missing or fails to load;
  *   with [dimImage] the image (e.g. the show's backdrop in place of the still) is darkened and the text stays on top.
  * - [onLongClick]: long press (episode panel). [onFocused]: when focus is received.
@@ -139,7 +139,7 @@ fun WideCard(
                     )
                 }
             }
-            val shown = if (watched) 1f else fraction
+            val shown = tileBarFraction(watched, fraction)
             if (shown != null) {
                 ProgressBar(
                     fraction = shown,
@@ -151,6 +151,9 @@ fun WideCard(
         }
     }
 }
+
+/** Fraction shown by a tile's bar: none for a watched item (the check mark says it), else the progress. */
+internal fun tileBarFraction(watched: Boolean, fraction: Float?): Float? = if (watched) null else fraction
 
 /** 4 dp progress bar: [Track] rail, watched part in [Light]. */
 @Composable
