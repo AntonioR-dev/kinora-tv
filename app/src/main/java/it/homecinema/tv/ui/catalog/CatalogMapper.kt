@@ -57,6 +57,12 @@ object CatalogMapper {
         )
     }
 
+    /** Keys of the [shows] the user has favorited (also matched through the tmdbId fallback for renamed keys). */
+    fun favoriteShowKeys(shows: List<CatalogItem>, user: UserState): Set<String> {
+        val lookup = StateLookup(user)
+        return shows.filter { it.type == MediaType.SHOW && lookup.favorite(it) != null }.mapTo(HashSet()) { it.key }
+    }
+
     fun movieDetail(lib: Library?, key: String, user: UserState): MovieDetailModel? {
         val movie = lib?.movies?.firstOrNull { it.key == key } ?: return null
         val item = movieItem(movie)

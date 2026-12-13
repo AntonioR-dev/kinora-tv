@@ -51,7 +51,7 @@ private const val POSTER_CROSSFADE_MS = 150
  * (106x159 dp → 212x318 px, 112x168 dp → 224x336 px at 320 dpi, §4); without an image, while
  * loading or on error, the title stays centered.
  * [badgeCount]: collection badge at the bottom right (stack icon + number). [onFocused]: called
- * when the card receives focus. [modifier] goes on the node that takes focus.
+ * when the card receives focus. [favorite]: bookmark chip at the top right. [modifier] goes on the node that takes focus.
  */
 @Composable
 fun PosterCard(
@@ -63,6 +63,7 @@ fun PosterCard(
     height: Dp = 210.dp,
     badgeCount: Int? = null,
     onFocused: (() -> Unit)? = null,
+    favorite: Boolean = false,
 ) {
     val shape = RoundedCornerShape(8.dp)
     val context = LocalPlatformContext.current
@@ -113,6 +114,13 @@ fun PosterCard(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
                         .padding(6.dp),
+                )
+            }
+            if (favorite) {
+                CornerIconChip(
+                    icon = R.drawable.ic_bookmark_fill,
+                    iconSize = 14.dp,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),
                 )
             }
         }

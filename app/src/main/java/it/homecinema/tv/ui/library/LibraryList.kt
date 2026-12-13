@@ -67,6 +67,8 @@ import coil3.request.SuccessResult
 import coil3.toBitmap
 import it.homecinema.tv.ui.catalog.GridEntry
 import it.homecinema.tv.ui.catalog.IndexEntry
+import it.homecinema.tv.R
+import it.homecinema.tv.ui.components.CornerIconChip
 import it.homecinema.tv.ui.components.SoftBackdrop
 import it.homecinema.tv.ui.theme.Light
 import it.homecinema.tv.ui.theme.Raised
@@ -105,6 +107,7 @@ fun LibraryList(
     upFocus: FocusRequester? = null,
     restore: FocusRequester = remember { FocusRequester() },
     initialIndex: Int = 0,
+    isFavorite: (GridEntry) -> Boolean = { false },
 ) {
     val scope = rememberCoroutineScope()
     var selected by rememberSaveable { mutableIntStateOf(initialIndex.coerceIn(0, (entries.size - 1).coerceAtLeast(0))) }
@@ -116,6 +119,7 @@ fun LibraryList(
             Box(Modifier.width(48.dp + POSTER_WIDTH).fillMaxHeight(), contentAlignment = Alignment.TopEnd) {
                 LargePoster(
                     selected = selectedEntry,
+                    isFavorite = isFavorite,
                     modifier = Modifier
                         .padding(top = 16.dp)
                         .size(POSTER_WIDTH, POSTER_HEIGHT),
@@ -249,7 +253,7 @@ private class ShownPoster(val entry: GridEntry, val url: String?, val bitmap: Im
  * of steady focus, only once the image is ready, with a 200 ms crossfade. Without a poster: the title.
  */
 @Composable
-private fun LargePoster(selected: () -> GridEntry?, modifier: Modifier = Modifier) {
+private fun LargePoster(selected: () -> GridEntry?, isFavorite: (GridEntry) -> Boolean, modifier: Modifier = Modifier) {
     val context = LocalPlatformContext.current
     val density = LocalDensity.current
     val wPx = with(density) { POSTER_WIDTH.roundToPx() }
@@ -278,22 +282,34 @@ private fun LargePoster(selected: () -> GridEntry?, modifier: Modifier = Modifie
     val shape = RoundedCornerShape(16.dp)
     Box(modifier.clip(shape).background(Raised, shape)) {
         Crossfade(targetState = shown, animationSpec = tween(POSTER_FADE_MS), label = "poster") { s ->
-            when {
-                s == null -> Unit
-                s.bitmap != null -> Image(
-                    bitmap = s.bitmap,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    filterQuality = FilterQuality.Medium,
-                    modifier = Modifier.fillMaxSize(),
-                )
-                else -> Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
-                    Text(
-                        entryTitle(s.entry),
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = Light,
-                        textAlign = TextAlign.Center,
-                    )
+            if (s != null) {
+                Box(Modifier.fillMaxSize()) {
+                    if (s.bitmap != null) {
+                        Image(
+                            bitmap = s.bitmap,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            filterQuality = FilterQuality.Medium,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    } else {
+                        Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
+                            Text(
+                                entryTitle(s.entry),
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = Light,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                    }
+                    // Keyed on the shown entry (not on `selected`), so it fades together with the poster.
+                    if (isFavorite(s.entry)) {
+                        CornerIconChip(
+                            icon = R.drawable.ic_bookmark_fill,
+                            iconSize = 14.dp,
+                            modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),
+                        )
+                    }
                 }
             }
         }

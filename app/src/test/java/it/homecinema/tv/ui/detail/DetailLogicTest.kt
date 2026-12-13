@@ -1,5 +1,6 @@
 package it.homecinema.tv.ui.detail
 
+import it.homecinema.tv.R
 import it.homecinema.tv.library.model.FileRef
 import it.homecinema.tv.ui.catalog.EN_FORMATS
 import it.homecinema.tv.ui.catalog.CatalogItem
@@ -119,5 +120,10 @@ class DetailLogicTest {
         assertEquals("Nebraska", DetailLogic.episodeSubtitle(ep(1, 3, "Nebraska"), "Watched"))
         assertEquals("Watched", DetailLogic.episodeSubtitle(ep(1, 3, null, watched = true), "Watched"))
         assertNull(DetailLogic.episodeSubtitle(ep(1, 3), "Watched"))
+    }
+
+    @Test fun showWatchedIcon() {
+        assertEquals(R.drawable.ic_check, DetailLogic.showWatchedIcon(false))
+        assertEquals(R.drawable.ic_check_circle_fill, DetailLogic.showWatchedIcon(true))
     }
 }

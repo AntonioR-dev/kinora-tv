@@ -6,13 +6,14 @@
     <string name="detail_remaining">ancora %s</string>
     <string name="detail_restart">Ricomincia</string>
     <string name="detail_play_from_start">Riproduci dall\'inizio</string>
-    <string name="detail_favorites">Preferiti</string>
     <string name="detail_favorite_add">Aggiungi ai preferiti</string>
-    <string name="detail_favorite_remove">Togli dai preferiti</string>
+    <string name="detail_favorite_remove">Rimuovi dai preferiti</string>
     <string name="detail_mark_watched">Segna come visto</string>
     <string name="detail_mark_unwatched">Segna come non visto</string>
     <string name="detail_mark_show_watched">Segna serie come vista</string>
     <string name="detail_mark_show_unwatched">Segna serie come non vista</string>
+    <string name="detail_show_watched_label">Segna come vista</string>
+    <string name="detail_show_unwatched_label">Segna come non vista</string>
     <string name="detail_versions">Versioni</string>
     <plurals name="detail_version_count">
         <item quantity="one">%d versione</item>

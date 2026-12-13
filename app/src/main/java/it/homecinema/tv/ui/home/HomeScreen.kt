@@ -52,6 +52,7 @@ import it.homecinema.tv.ui.catalog.GridEntry
 import it.homecinema.tv.ui.catalog.HomeModel
 import it.homecinema.tv.ui.catalog.MediaType
 import it.homecinema.tv.ui.components.BackdropLayer
+import it.homecinema.tv.ui.components.FocusLabelHost
 import it.homecinema.tv.ui.components.ScrimStyle
 import it.homecinema.tv.ui.components.Section
 import it.homecinema.tv.ui.components.TopBar
@@ -92,6 +93,7 @@ fun HomeScreen(
     onOpenCollection: (Int) -> Unit,
     onResume: (ContinueItem) -> Unit,
     onMenuAction: (MenuAction) -> Unit,
+    favoriteShowKeys: Set<String> = emptySet(),
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -304,7 +306,7 @@ fun HomeScreen(
         else -> R.string.library_empty
     }
 
-    Box(
+    FocusLabelHost(
         Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
@@ -395,6 +397,7 @@ fun HomeScreen(
                         onFocusedKey = { showFocusKey = it },
                         view = showView,
                         onViewChange = { v -> scope.launch { prefs.set(MediaType.SHOW, v) } },
+                        favoriteKeys = favoriteShowKeys,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }

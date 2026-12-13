@@ -105,7 +105,8 @@ fun PillButton(
 
 /**
  * Round icon-only button (favorite, watched, "…", menu): from [Glass] to [Light] when focused,
- * icon from [Light] to [Dark], scale 1.05. The icon is half the diameter.
+ * icon from [Light] to [Dark], scale 1.05. The icon is half the diameter. While focused it shows its
+ * [contentDescription] as a label at [labelPlacement] (null: none), see [focusLabel].
  */
 @Composable
 fun RoundIconButton(
@@ -114,10 +115,14 @@ fun RoundIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     size: Dp = 48.dp,
+    labelPlacement: LabelPlacement? = LabelPlacement.Below,
 ) {
     IconButton(
         onClick = onClick,
-        modifier = modifier.size(size),
+        modifier = modifier
+            .size(size)
+            // Before the button's own focusable (inside IconButton): it sees its focus.
+            .then(if (labelPlacement != null) Modifier.focusLabel(contentDescription, labelPlacement) else Modifier),
         scale = IconButtonDefaults.scale(focusedScale = FOCUSED_BUTTON_SCALE),
         glow = IconButtonDefaults.glow(),
         shape = IconButtonDefaults.shape(shape = CircleShape),

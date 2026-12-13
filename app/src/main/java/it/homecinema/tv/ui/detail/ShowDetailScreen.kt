@@ -44,9 +44,9 @@ import it.homecinema.tv.ui.catalog.rememberFormatStrings
 import it.homecinema.tv.ui.catalog.EpisodeUi
 import it.homecinema.tv.ui.catalog.ShowDetailModel
 import it.homecinema.tv.ui.components.BackdropLayer
+import it.homecinema.tv.ui.components.FocusLabelHost
 import it.homecinema.tv.ui.components.InitialFocus
 import it.homecinema.tv.ui.components.MetaLine
-import it.homecinema.tv.ui.components.PillButton
 import it.homecinema.tv.ui.components.RoundIconButton
 import it.homecinema.tv.ui.components.ScrimStyle
 import it.homecinema.tv.ui.components.TitleLogo
@@ -57,16 +57,22 @@ import it.homecinema.tv.user.model.MediaRef
 /** Duration of the crossfade between the show overview and the episode overview. */
 private const val OVERVIEW_FADE_MS = 150
 
+/**
+ * Page B slide for the show: the cast is the only content of page B (the 48 dp button row and its 28 dp
+ * spacer moved to the top right), so the slide is [PAGE_SHIFT] minus those 76 dp: the cast stays where it was.
+ */
+private val SHOW_PAGE_SHIFT = PAGE_SHIFT - 76.dp
+
 /** Height of a 3-line overview (`bodyLarge`, line height 22). */
 private val OVERVIEW_3_LINES = 66.dp
 
 /**
  * Show detail screen (docs/METADATA_PLAN.md §1.5). Page A: logo 380x110, data row, overview (with focus on
  * an episode: "S1 E3 · Title" + the episode overview), season tabs, episode row. Page B (down from
- * the episodes): Favorites, Mark show as watched/unwatched, cast.
+ * the episodes): the cast. Top right: bookmark (favorite), check (show watched/unwatched) and "...".
  * Focus: enters on the starting episode (`startEpisodeKey` in `startSeason`); up from the episodes =
  * season tab; down from the tabs = starting episode if it is in that season, otherwise the
- * first one; down from the episodes = page B; up from the tabs = "...". OK on an episode = [onPlayEpisode];
+ * first one; down from the episodes = page B; up from the tabs = the bookmark. OK on an episode = [onPlayEpisode];
  * MENU or long press = episode panel. Back: closes the panels, otherwise FilmApp handles it.
  */
 @Composable
@@ -98,8 +104,9 @@ fun ShowDetailScreen(
     val tabFocus = remember { FocusRequester() }
     val targetFocus = remember { FocusRequester() }
     val episodesFocus = remember { FocusRequester() }
-    val pageBFocus = remember { FocusRequester() }
+    val favFocus = remember { FocusRequester() }
     val castFocus = remember { FocusRequester() }
+    val checkFocus = remember { FocusRequester() }
 
     var focusedEpisode by remember { mutableStateOf<EpisodeUi?>(null) }
     var tabsFocused by remember { mutableStateOf(false) }
@@ -125,7 +132,15 @@ fun ShowDetailScreen(
         }
     }
 
-    InitialFocus(if (hasEpisodes) targetFocus else pageBFocus)
+    InitialFocus(if (hasEpisodes) targetFocus else favFocus, reset = !hasEpisodes)
+
+    // Down from the top-right buttons: the season tabs, else the cast, else nowhere.
+    val topDown = when {
+        season != null -> tabFocus
+        hasCast -> castFocus
+        else -> FocusRequester.Cancel
+    }
+    val belowEpisodes = if (hasCast) castFocus else FocusRequester.Cancel
 
     fun closeMore() {
         moreOpen = false
@@ -137,7 +152,7 @@ fun ShowDetailScreen(
         runCatching { episodesFocus.requestFocus() }
     }
 
-    Box(Modifier.fillMaxSize().background(Dark)) {
+    FocusLabelHost(Modifier.fillMaxSize().background(Dark)) {
         BackdropLayer(url = item.backdropUrl, scrim = ScrimStyle.Detail)
         if (item.backdropUrl == null) NoBackdropGradient()
 
@@ -146,7 +161,7 @@ fun ShowDetailScreen(
                 .fillMaxWidth()
                 .wrapContentHeight(align = Alignment.Top, unbounded = true)
                 .padding(top = 158.dp)
-                .graphicsLayer { translationY = -PAGE_SHIFT.toPx() * page },
+                .graphicsLayer { translationY = -SHOW_PAGE_SHIFT.toPx() * page },
         ) {
             // --- Page A ---
             Column(Modifier.graphicsLayer { alpha = 1f - page }) {
@@ -203,8 +218,8 @@ fun ShowDetailScreen(
                         selected = season.number,
                         onSelect = { selectedSeason = it },
                         selectedFocus = tabFocus,
-                        upFocus = moreFocus,
-                        downFocus = if (hasEpisodes) targetFocus else pageBFocus,
+                        upFocus = favFocus,
+                        downFocus = if (hasEpisodes) targetFocus else belowEpisodes,
                         onFocusInside = { tabsFocused = it },
                     )
                     Spacer(Modifier.height(6.dp))
@@ -216,7 +231,7 @@ fun ShowDetailScreen(
                         targetFocus = targetFocus,
                         rowFocus = episodesFocus,
                         upFocus = tabFocus,
-                        downFocus = pageBFocus,
+                        downFocus = belowEpisodes,
                         onFocusEpisode = { focusedEpisode = it },
                         onClick = { ep -> onPlayEpisode(ep, DetailLogic.episodeStartMs(ep)) },
                         onMenu = { ep ->
@@ -227,42 +242,14 @@ fun ShowDetailScreen(
                 }
             }
 
-            // --- Page B --- (below the screen edge until it gets focus)
+            // --- Page B: the cast --- (below the screen edge until it gets focus)
             Spacer(Modifier.height(24.dp))
             Column(Modifier.onFocusChanged { pageBFocused = it.hasFocus }) {
-                Row(
-                    Modifier.padding(start = SAFE_H),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    val upFromB = if (season != null) episodesFocus else moreFocus
-                    val nav = Modifier.focusProperties {
-                        up = upFromB
-                        down = if (hasCast) castFocus else FocusRequester.Cancel
-                    }
-                    PillButton(
-                        text = stringResource(R.string.detail_favorites),
-                        icon = if (model.isFavorite) R.drawable.ic_bookmark_fill else R.drawable.ic_bookmark,
-                        onClick = onToggleFavorite,
-                        primary = false,
-                        modifier = Modifier.focusRequester(pageBFocus).then(nav),
-                    )
-                    PillButton(
-                        text = stringResource(
-                            if (model.allWatched) R.string.detail_mark_show_unwatched else R.string.detail_mark_show_watched,
-                        ),
-                        icon = if (model.allWatched) R.drawable.ic_check_circle_fill else R.drawable.ic_check_circle,
-                        onClick = { onSetWatched(allRefs, !model.allWatched) },
-                        primary = false,
-                        modifier = nav,
-                    )
-                }
                 if (hasCast) {
-                    Spacer(Modifier.height(28.dp))
                     CastSection(
                         cast = model.cast,
                         rowFocus = castFocus,
-                        upFocus = pageBFocus,
+                        upFocus = if (hasEpisodes) episodesFocus else if (season != null) tabFocus else favFocus,
                         onFocusInside = {},
                     )
                 }
@@ -276,17 +263,57 @@ fun ShowDetailScreen(
             maxHeight = 110.dp,
             modifier = Modifier.padding(start = SAFE_H, top = 32.dp),
         )
-        RoundIconButton(
-            icon = R.drawable.ic_more_horiz,
-            contentDescription = stringResource(R.string.detail_more),
-            onClick = { moreOpen = true },
-            size = 44.dp,
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(top = 27.dp, end = SAFE_H)
-                .focusRequester(moreFocus)
-                .focusProperties { down = if (season != null) tabFocus else pageBFocus },
-        )
+        Row(
+            Modifier.align(Alignment.TopEnd).padding(top = 27.dp, end = SAFE_H),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            RoundIconButton(
+                icon = if (model.isFavorite) R.drawable.ic_bookmark_fill else R.drawable.ic_bookmark,
+                contentDescription = stringResource(
+                    if (model.isFavorite) R.string.detail_favorite_remove else R.string.detail_favorite_add,
+                ),
+                onClick = onToggleFavorite,
+                size = 44.dp,
+                modifier = Modifier
+                    .focusRequester(favFocus)
+                    .focusProperties {
+                        up = FocusRequester.Cancel
+                        down = topDown
+                        left = FocusRequester.Cancel
+                        right = checkFocus
+                    },
+            )
+            RoundIconButton(
+                icon = DetailLogic.showWatchedIcon(model.allWatched),
+                contentDescription = stringResource(
+                    if (model.allWatched) R.string.detail_show_unwatched_label else R.string.detail_show_watched_label,
+                ),
+                onClick = { onSetWatched(allRefs, !model.allWatched) },
+                size = 44.dp,
+                modifier = Modifier
+                    .focusRequester(checkFocus)
+                    .focusProperties {
+                        up = FocusRequester.Cancel
+                        down = topDown
+                        left = favFocus
+                        right = moreFocus
+                    },
+            )
+            RoundIconButton(
+                icon = R.drawable.ic_more_horiz,
+                contentDescription = stringResource(R.string.detail_more),
+                onClick = { moreOpen = true },
+                size = 44.dp,
+                modifier = Modifier
+                    .focusRequester(moreFocus)
+                    .focusProperties {
+                        up = FocusRequester.Cancel
+                        down = topDown
+                        left = checkFocus
+                        right = FocusRequester.Cancel
+                    },
+            )
+        }
 
         ShowMorePanel(
             visible = moreOpen,

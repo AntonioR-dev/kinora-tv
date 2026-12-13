@@ -198,10 +198,12 @@ fun FilmApp(prefill: NetworkPrefill) {
             Screen.Home -> {
                 val model = remember(lib, user, fmt) { CatalogMapper.home(lib, user, System.currentTimeMillis(), fmt) }
                 val shows = remember(lib) { CatalogMapper.shows(lib) }
+                val favShows = remember(shows, user) { CatalogMapper.favoriteShowKeys(shows, user) }
                 HomeScreen(
                     model = model,
                     movies = movies,
                     shows = shows,
+                    favoriteShowKeys = favShows,
                     status = scanStatus,
                     tmdb = tmdb,
                     hasFolder = server != null,

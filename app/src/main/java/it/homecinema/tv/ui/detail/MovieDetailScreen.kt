@@ -35,6 +35,7 @@ import it.homecinema.tv.ui.catalog.rememberFormatStrings
 import it.homecinema.tv.ui.catalog.Formats
 import it.homecinema.tv.ui.catalog.MovieDetailModel
 import it.homecinema.tv.ui.components.BackdropLayer
+import it.homecinema.tv.ui.components.FocusLabelHost
 import it.homecinema.tv.ui.components.InitialFocus
 import it.homecinema.tv.ui.components.MetaLine
 import it.homecinema.tv.ui.components.RoundIconButton
@@ -95,7 +96,7 @@ fun MovieDetailScreen(
         runCatching { back.requestFocus() }
     }
 
-    Box(Modifier.fillMaxSize().background(Dark)) {
+    FocusLabelHost(Modifier.fillMaxSize().background(Dark)) {
         BackdropLayer(url = item.backdropUrl, scrim = ScrimStyle.Detail)
         if (item.backdropUrl == null) NoBackdropGradient()
 

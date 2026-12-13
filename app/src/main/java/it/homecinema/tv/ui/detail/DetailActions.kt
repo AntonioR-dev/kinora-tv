@@ -104,6 +104,10 @@ object DetailLogic {
     /** All local episodes (for "Mark show as watched/unwatched"). */
     fun allEpisodeRefs(seasons: List<SeasonUi>): List<MediaRef> = seasons.flatMap { s -> s.episodes.map { it.ref } }
 
+    /** Icon of the show-detail "mark as watched" round button: plain check, filled when every episode is watched. */
+    fun showWatchedIcon(allWatched: Boolean): Int =
+        if (allWatched) R.drawable.ic_check_circle_fill else R.drawable.ic_check
+
     /** "S1 E3 · Title" (or just "S1 E3"). */
     fun episodeHeadline(ep: EpisodeUi, fmt: FormatStrings): String {
         val code = Formats.shortCode(ep.season, ep.episode, fmt)

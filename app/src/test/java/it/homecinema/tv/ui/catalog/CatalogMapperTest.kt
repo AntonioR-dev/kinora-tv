@@ -219,6 +219,32 @@ class CatalogMapperTest {
         assertTrue(CatalogMapper.movieDetail(l, "m:tmdb:7", user)!!.isFavorite)
     }
 
+    @Test fun favoriteShowKeysContainsFavoriteShowByKey() {
+        val l = lib(shows = listOf(show("s:d", "Delta", listOf(ep(1, 1))), show("s:e", "Echo", listOf(ep(1, 1)))))
+        val user = UserState(favorites = mapOf("s:d" to Favorite(UserMediaType.SHOW, atMs = 1)))
+        assertEquals(setOf("s:d"), CatalogMapper.favoriteShowKeys(CatalogMapper.shows(l), user))
+    }
+
+    @Test fun favoriteShowKeysMatchesThroughTmdbId() {
+        val l = lib(shows = listOf(show("s:tmdb:9", "x", listOf(ep(1, 1)), meta = showMeta(9, "Nine"))))
+        val user = UserState(favorites = mapOf("s:old:" to Favorite(UserMediaType.SHOW, tmdbId = 9, atMs = 1)))
+        assertEquals(setOf("s:tmdb:9"), CatalogMapper.favoriteShowKeys(CatalogMapper.shows(l), user))
+    }
+
+    @Test fun favoriteShowKeysExcludesMovies() {
+        val l = lib(
+            movies = listOf(movie("m:a", "Alpha")),
+            shows = listOf(show("s:d", "Delta", listOf(ep(1, 1)))),
+        )
+        val user = UserState(favorites = mapOf("m:a" to Favorite(UserMediaType.MOVIE, atMs = 1)))
+        assertTrue(CatalogMapper.favoriteShowKeys(CatalogMapper.movies(l) + CatalogMapper.shows(l), user).isEmpty())
+    }
+
+    @Test fun favoriteShowKeysIsEmptyForEmptyUser() {
+        val l = lib(shows = listOf(show("s:d", "Delta", listOf(ep(1, 1)))))
+        assertTrue(CatalogMapper.favoriteShowKeys(CatalogMapper.shows(l), UserState()).isEmpty())
+    }
+
     @Test fun continueWatchingHasOneTilePerShow() {
         val showKey = "s:tmdb:9"
         val l = lib(

@@ -3,4 +3,5 @@
     <string name="cmp_view_list_active">Vue liste active. Appuyez sur OK pour passer à la grille</string>
     <string name="cmp_view_grid_active">Vue grille active. Appuyez sur OK pour passer à la mosaïque</string>
     <string name="cmp_view_wide_active">Vue mosaïque active. Appuyez sur OK pour passer à la liste</string>
+    <string name="cmp_view_label">Changer de vue</string>
 </resources>

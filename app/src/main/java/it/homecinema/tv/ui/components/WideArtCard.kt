@@ -35,6 +35,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
+import it.homecinema.tv.R
 import it.homecinema.tv.ui.catalog.WideArt
 import it.homecinema.tv.ui.theme.Light
 import it.homecinema.tv.ui.theme.Raised
@@ -82,7 +83,7 @@ private val POSTER_SCRIM = Brush.verticalGradient(
  *   left; if the logo fails to load, [title] appears as text;
  * - [WideArt.Poster]: poster cropped at the top ([POSTER_CROP_ALIGNMENT]), scrim and [title] at the bottom left;
  * - [WideArt.Text]: only [title] on a `Raised` background.
- * [badgeCount] (collections) draws the badge at the bottom right. No title below the tile.
+ * [badgeCount] (collections) draws the badge at the bottom right; [favorite] a bookmark chip at the top right. No title below the tile.
  * When focused: scale 1.08 and a 2 dp light border. [modifier] goes on the node that takes focus
  * (for `focusRequester`/`focusProperties`).
  */
@@ -94,6 +95,7 @@ fun WideArtCard(
     modifier: Modifier = Modifier,
     onFocused: (() -> Unit)? = null,
     badgeCount: Int? = null,
+    favorite: Boolean = false,
 ) {
     val shape = RoundedCornerShape(10.dp)
     val context = LocalPlatformContext.current
@@ -132,6 +134,13 @@ fun WideArtCard(
             }
             if (badgeCount != null) {
                 CountBadge(badgeCount, Modifier.align(Alignment.BottomEnd).padding(6.dp))
+            }
+            if (favorite) {
+                CornerIconChip(
+                    icon = R.drawable.ic_bookmark_fill,
+                    iconSize = 14.dp,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),
+                )
             }
         }
     }

@@ -51,6 +51,7 @@ fun WideGrid(
     isToggleFocused: () -> Boolean = { false },
     restore: FocusRequester? = null,
     restoreIndex: Int = -1,
+    isFavorite: (GridEntry) -> Boolean = { false },
 ) {
     val firstCell = remember { FocusRequester() }
     val lastFirstRowCell = remember { FocusRequester() }
@@ -99,6 +100,7 @@ fun WideGrid(
                         onClick = { onOpen(entry) },
                         onFocused = { onFocused(entry) },
                         badgeCount = (entry as? GridEntry.Collection)?.members?.size,
+                        favorite = isFavorite(entry),
                         modifier = focus,
                     )
                 }

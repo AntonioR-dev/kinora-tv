@@ -848,3 +848,16 @@ User decisions after trying it on the stick: "put everything together and crop t
 - *External databases* (same row style as Settings): *TMDb* (value = key status; opens the TMDb key screen, whose Back returns here) and *TheIntroDB* (value On/Off).
 - *TheIntroDB*: one toggle row "Skip intro and recap" (On/Off, focused first; turning it off clears the cached answers), then the privacy note and a short description of the service, both in small text at 60% opacity, 16 dp horizontal padding.
 - After a language change the activity is recreated and the app reopens on the top-level Settings.
+
+## Show detail screen: top-right buttons and pages
+- **Page A**: logo, data row, overview, season tabs and episode row. **Page B** (down from the episodes, a slide of `PAGE_SHIFT - 76 dp` = 224 dp) is **the cast only**.
+- **Top-right button group**: three `RoundIconButton`s of 44 dp, 12 dp apart, at top 27 dp / end `SAFE_H`. Left to right: *bookmark* (`ic_bookmark`, `ic_bookmark_fill` when favorite; label "Add to / Remove from Favorites"), *check* (`ic_check`, `ic_check_circle_fill` when every episode is watched, chosen by `DetailLogic.showWatchedIcon`; label "Mark as watched / unwatched", `detail_show_watched_label` / `detail_show_unwatched_label`) and *"..."* (opens the show options panel, which keeps its own "Mark show as watched" item). Each shows its label on focus (`FocusLabelHost`).
+- **Focus graph**: bookmark, check and "..." — Left/Right move along the group, ends and Up are `Cancel`. `topDown` (Down from all three) = the selected season tab if there is a season, else the cast, else `Cancel`. Season tabs: Up = bookmark. Episodes: Up = season tab, Down = cast (or `Cancel` with no cast). Cast: Up = episode row (bookmark if the show has no season). With no episodes the screen opens on the bookmark (`InitialFocus(..., reset = true)`).
+- The page-B "Favorites" and "Mark show as watched" pills (and the `detail_favorites` string) are gone. The movie screen keeps its layout, but it now hosts a `FocusLabelHost` and its round icon buttons (favorite, watched, restart, versions, "...") show focus labels below them.
+
+## Focus labels
+- `FocusLabelHost` (screen root) provides `LocalFocusLabels` and draws a single label layer as its last child, so no parent clips it (no Popup/Dialog). `Modifier.focusLabel(text, placement, focused)` registers a button.
+- Placement: `Below` (default: detail screens, top bar menu and view toggle) or `Above` (player controls). The chip is centred on the button and kept inside a 48 dp safe margin; text longer than the safe band is ellipsized on one line.
+- Timing: the label appears only after 450 ms of steady focus on the same button (`LABEL_DELAY_MS`), fades in over 150 ms and out over 100 ms. Moving focus between adjacent buttons fades the old label out and shows the new one only after the delay.
+- Look: `PopupGlass` chip with a `GlassStroke` border, 8 dp corners, 13 sp text.
+- Buttons with labels: round icon buttons on the movie and show detail screens (via `RoundIconButton.labelPlacement`), the top bar menu button, the view toggle and the player controls.

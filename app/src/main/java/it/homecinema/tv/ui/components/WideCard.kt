@@ -2,6 +2,7 @@
 
 package it.homecinema.tv.ui.components
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -27,6 +28,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Border
 import androidx.tv.material3.Card
@@ -123,21 +125,11 @@ fun WideCard(
                 )
             }
             if (watched) {
-                Box(
-                    Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(6.dp)
-                        .size(22.dp)
-                        .background(Scrim.copy(alpha = 0.6f), CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        painterResource(R.drawable.ic_check_circle_fill),
-                        contentDescription = null,
-                        tint = Light,
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
+                CornerIconChip(
+                    icon = R.drawable.ic_check_circle_fill,
+                    iconSize = 22.dp,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),
+                )
             }
             val shown = tileBarFraction(watched, fraction)
             if (shown != null) {
@@ -149,6 +141,27 @@ fun WideCard(
                 )
             }
         }
+    }
+}
+
+/**
+ * 22 dp round chip ([Scrim] at 60%) with [icon] tinted [Light] at the center, [iconSize] wide.
+ * The caller positions it, e.g. `.align(Alignment.TopEnd).padding(6.dp)`.
+ */
+@Composable
+internal fun CornerIconChip(@DrawableRes icon: Int, iconSize: Dp, modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .size(22.dp)
+            .background(Scrim.copy(alpha = 0.6f), CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            painterResource(icon),
+            contentDescription = null,
+            tint = Light,
+            modifier = Modifier.size(iconSize),
+        )
     }
 }
 

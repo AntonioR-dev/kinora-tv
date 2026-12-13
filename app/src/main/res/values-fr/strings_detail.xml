@@ -5,13 +5,14 @@
     <string name="detail_remaining">Il reste %s</string>
     <string name="detail_restart">Recommencer</string>
     <string name="detail_play_from_start">Lire depuis le début</string>
-    <string name="detail_favorites">Favoris</string>
     <string name="detail_favorite_add">Ajouter aux favoris</string>
     <string name="detail_favorite_remove">Retirer des favoris</string>
     <string name="detail_mark_watched">Marquer comme vu</string>
     <string name="detail_mark_unwatched">Marquer comme non vu</string>
     <string name="detail_mark_show_watched">Marquer la série comme vue</string>
     <string name="detail_mark_show_unwatched">Marquer la série comme non vue</string>
+    <string name="detail_show_watched_label">Marquer comme vue</string>
+    <string name="detail_show_unwatched_label">Marquer comme non vue</string>
     <string name="detail_versions">Versions</string>
     <plurals name="detail_version_count">
         <item quantity="one">%d version</item>

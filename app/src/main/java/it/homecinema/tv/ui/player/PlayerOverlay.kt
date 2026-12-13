@@ -73,6 +73,9 @@ import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import it.homecinema.tv.R
 import it.homecinema.tv.ui.components.ComponentImages
+import it.homecinema.tv.ui.components.FocusLabelHost
+import it.homecinema.tv.ui.components.LabelPlacement
+import it.homecinema.tv.ui.components.focusLabel
 import it.homecinema.tv.ui.theme.Dark
 import it.homecinema.tv.ui.theme.GlassStroke
 import it.homecinema.tv.ui.theme.Light
@@ -143,47 +146,53 @@ fun PlayerOverlay(
             .focusRequester(focusRequester)
             .focusable(),
     ) {
-        // Derived state: the overlay recomposes when the controls appear or disappear, not on every key.
-        val visible by remember(ui) { derivedStateOf { ui.visible } }
-        val panelOpen by remember(ui) { derivedStateOf { ui.panelOpen } }
-        val panelShift by animateDpAsState(if (panelOpen) PANEL_SHIFT else 0.dp, tween(FADE_MS), label = "panelShift")
-        val panelScrim by animateFloatAsState(if (panelOpen) 1f else 0f, tween(FADE_MS), label = "panelScrim")
-        AnimatedVisibility(visible = visible, enter = fadeIn(tween(FADE_MS)), exit = fadeOut(tween(FADE_MS))) {
-            val slide = with(LocalDensity.current) { 16.dp.roundToPx() }
-            Box(Modifier.fillMaxSize().drawBehind { drawScrims(panelScrim) }) {
-                info.logoUrl?.let { TopLogo(it, Modifier.align(Alignment.TopStart)) }
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .animateEnterExit(
-                            enter = slideInVertically(tween(FADE_MS)) { slide },
-                            exit = slideOutVertically(tween(FADE_MS)) { slide },
+        FocusLabelHost {
+            // Derived state: the overlay recomposes when the controls appear or disappear, not on every key.
+            val visible by remember(ui) { derivedStateOf { ui.visible } }
+            val panelOpen by remember(ui) { derivedStateOf { ui.panelOpen } }
+            val panelShift by animateDpAsState(if (panelOpen) PANEL_SHIFT else 0.dp, tween(FADE_MS), label = "panelShift")
+            val panelScrim by animateFloatAsState(if (panelOpen) 1f else 0f, tween(FADE_MS), label = "panelScrim")
+            AnimatedVisibility(visible = visible, enter = fadeIn(tween(FADE_MS)), exit = fadeOut(tween(FADE_MS))) {
+                val slide = with(LocalDensity.current) { 16.dp.roundToPx() }
+                Box(Modifier.fillMaxSize().drawBehind { drawScrims(panelScrim) }) {
+                    info.logoUrl?.let { TopLogo(it, Modifier.align(Alignment.TopStart)) }
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .animateEnterExit(
+                                enter = slideInVertically(tween(FADE_MS)) { slide },
+                                exit = slideOutVertically(tween(FADE_MS)) { slide },
+                            )
+                            .graphicsLayer { translationY = -panelShift.toPx() },
+                    ) {
+                        TitleBlock(
+                            info,
+                            fromBrowser,
+                            Modifier.align(Alignment.BottomStart).padding(start = SIDE_MARGIN, bottom = TITLE_BOTTOM).widthIn(max = 540.dp),
                         )
-                        .graphicsLayer { translationY = -panelShift.toPx() },
-                ) {
-                    TitleBlock(
-                        info,
-                        fromBrowser,
-                        Modifier.align(Alignment.BottomStart).padding(start = SIDE_MARGIN, bottom = TITLE_BOTTOM).widthIn(max = 540.dp),
-                    )
-                    ButtonRow(ui, Modifier.align(Alignment.BottomEnd).padding(end = SIDE_MARGIN, bottom = BUTTONS_BOTTOM))
-                    PlayerProgressBar(
-                        player,
-                        ui,
-                        Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = SIDE_MARGIN, end = SIDE_MARGIN, bottom = PROGRESS_BOTTOM),
-                    )
-                    PlayerTabRow(ui, Modifier.align(Alignment.BottomStart).padding(start = SIDE_MARGIN, bottom = TABS_BOTTOM))
+                        ButtonRow(
+                            ui,
+                            labelsOn = visible && !panelOpen,
+                            modifier = Modifier.align(Alignment.BottomEnd).padding(end = SIDE_MARGIN, bottom = BUTTONS_BOTTOM),
+                        )
+                        PlayerProgressBar(
+                            player,
+                            ui,
+                            Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = SIDE_MARGIN, end = SIDE_MARGIN, bottom = PROGRESS_BOTTOM),
+                        )
+                        PlayerTabRow(ui, Modifier.align(Alignment.BottomStart).padding(start = SIDE_MARGIN, bottom = TABS_BOTTOM))
+                    }
+                    PlayerPanel(ui, info, Modifier.align(Alignment.BottomStart))
+                    PlayerMenuLayer(ui, Modifier.align(Alignment.BottomEnd))
                 }
-                PlayerPanel(ui, info, Modifier.align(Alignment.BottomStart))
-                PlayerMenuLayer(ui, Modifier.align(Alignment.BottomEnd))
             }
+            NextUpCard(ui, player, Modifier.align(Alignment.BottomEnd).padding(end = SIDE_MARGIN, bottom = 48.dp))
+            // Never together with "Next episode": skipShown is off while the card is armed.
+            SkipCard(ui, Modifier.align(Alignment.BottomEnd).padding(end = SIDE_MARGIN, bottom = 48.dp))
+            BufferingRing(ui, show = error == null, modifier = Modifier.align(Alignment.Center))
+            Notices(ui, audioUnsupported, Modifier.align(Alignment.TopCenter).padding(top = 32.dp))
+            error?.let { ErrorCard(it, Modifier.align(Alignment.Center)) }
         }
-        NextUpCard(ui, player, Modifier.align(Alignment.BottomEnd).padding(end = SIDE_MARGIN, bottom = 48.dp))
-        // Never together with "Next episode": skipShown is off while the card is armed.
-        SkipCard(ui, Modifier.align(Alignment.BottomEnd).padding(end = SIDE_MARGIN, bottom = 48.dp))
-        BufferingRing(ui, show = error == null, modifier = Modifier.align(Alignment.Center))
-        Notices(ui, audioUnsupported, Modifier.align(Alignment.TopCenter).padding(top = 32.dp))
-        error?.let { ErrorCard(it, Modifier.align(Alignment.Center)) }
     }
 }
 
@@ -264,7 +273,7 @@ private fun TitleBlock(info: PlaybackInfo, fromBrowser: Boolean, modifier: Modif
 }
 
 @Composable
-private fun ButtonRow(ui: PlayerUiState, modifier: Modifier) {
+private fun ButtonRow(ui: PlayerUiState, labelsOn: Boolean, modifier: Modifier) {
     val focus = ui.focus
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(BUTTON_GAP)) {
         PlayerButton.entries.forEach { b ->
@@ -272,6 +281,7 @@ private fun ButtonRow(ui: PlayerUiState, modifier: Modifier) {
                 b,
                 focused = focus == PlayerFocus.Button(b),
                 owner = (focus as? PlayerFocus.Menu)?.b == b,
+                labelsOn = labelsOn,
             )
         }
     }
@@ -279,7 +289,7 @@ private fun ButtonRow(ui: PlayerUiState, modifier: Modifier) {
 
 /** 40 dp circle: transparent; with focus, light and enlarged; with its menu open, light at 22%. */
 @Composable
-private fun ControlButton(b: PlayerButton, focused: Boolean, owner: Boolean) {
+private fun ControlButton(b: PlayerButton, focused: Boolean, owner: Boolean, labelsOn: Boolean) {
     val scale by animateFloatAsState(if (focused) 1.1f else 1f, tween(150), label = "buttonScale")
     val fill by animateColorAsState(
         when {
@@ -305,6 +315,7 @@ private fun ControlButton(b: PlayerButton, focused: Boolean, owner: Boolean) {
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .size(BUTTON_SIZE)
+            .focusLabel(stringResource(label), LabelPlacement.Above, focused = focused && labelsOn)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale

@@ -80,7 +80,10 @@ fun CatalogPane(
     view: CatalogView,
     onViewChange: (CatalogView) -> Unit,
     modifier: Modifier = Modifier,
+    favoriteKeys: Set<String> = emptySet(),
 ) {
+    // Only single items can be favorites; collections never are.
+    val isFavorite: (GridEntry) -> Boolean = { e -> e is GridEntry.Single && e.key in favoriteKeys }
     val keyIndex = remember(entries) { indexByKey(entries) }
     val alphaIndex = remember(entries) { AlphaIndex.build(entries) }
     val wideLayout = remember(entries) { WideLayouts.of(entries) }
@@ -173,6 +176,7 @@ fun CatalogPane(
                 onFocused = onEntryFocused,
                 upFocus = upFocus,
                 restore = restore,
+                isFavorite = isFavorite,
                 initialIndex = restoreIndex.takeIf { it >= 0 && restorePending }
                     ?: Snapshot.withoutReadObservation { focusedKey.value?.let { keyIndex[it] } }
                     ?: 0,
@@ -189,6 +193,7 @@ fun CatalogPane(
                     isToggleFocused = { toggleFocused.value },
                     restore = restore,
                     restoreIndex = restoreIndex,
+                    isFavorite = isFavorite,
                     modifier = Modifier.fillMaxWidth().weight(1f),
                 )
             }
@@ -204,6 +209,7 @@ fun CatalogPane(
                     isToggleFocused = { toggleFocused.value },
                     restore = restore,
                     restoreIndex = restoreIndex,
+                    isFavorite = isFavorite,
                     modifier = Modifier.fillMaxWidth().weight(1f),
                 )
             }

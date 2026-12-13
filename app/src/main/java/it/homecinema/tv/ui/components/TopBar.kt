@@ -193,7 +193,7 @@ fun TopBar(
 private fun MenuButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     IconButton(
         onClick = onClick,
-        modifier = modifier.size(44.dp),
+        modifier = modifier.size(44.dp).focusLabel(stringResource(R.string.menu)),
         scale = IconButtonDefaults.scale(focusedScale = FOCUSED_BUTTON_SCALE),
         glow = IconButtonDefaults.glow(),
         shape = IconButtonDefaults.shape(shape = CircleShape),

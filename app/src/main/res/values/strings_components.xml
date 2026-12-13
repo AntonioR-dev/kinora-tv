@@ -4,4 +4,5 @@
     <string name="cmp_view_list_active">List view on. Press OK to switch to grid</string>
     <string name="cmp_view_grid_active">Grid view on. Press OK to switch to tiles</string>
     <string name="cmp_view_wide_active">Tiles view on. Press OK to switch to list</string>
+    <string name="cmp_view_label">Change view</string>
 </resources>

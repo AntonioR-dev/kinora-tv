@@ -58,6 +58,7 @@ fun LibraryGrid(
     isToggleFocused: () -> Boolean = { false },
     restore: FocusRequester? = null,
     restoreIndex: Int = -1,
+    isFavorite: (GridEntry) -> Boolean = { false },
 ) {
     val firstCard = remember { FocusRequester() }
     val lastColumnCard = remember { FocusRequester() }
@@ -96,6 +97,7 @@ fun LibraryGrid(
                         width = CARD_WIDTH,
                         height = CARD_HEIGHT,
                         badgeCount = (entry as? GridEntry.Collection)?.members?.size,
+                        favorite = isFavorite(entry),
                         onClick = { onOpen(entry) },
                         onFocused = { onFocused(entry) },
                         modifier = cardFocusModifier(

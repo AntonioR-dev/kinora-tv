@@ -59,7 +59,9 @@ fun ViewToggle(
     )
     Surface(
         onClick = { onViewChange(view.next()) },
-        modifier = modifier.semantics { contentDescription = description },
+        modifier = modifier
+            .focusLabel(stringResource(R.string.cmp_view_label))
+            .semantics { contentDescription = description },
         shape = ClickableSurfaceDefaults.shape(shape = CircleShape),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = Glass,
