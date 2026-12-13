@@ -10,12 +10,12 @@
 </p>
 
 <p align="center">
-  <img alt="version" src="https://img.shields.io/badge/version-0.5.0--alpha-orange">
+  <img alt="version" src="https://img.shields.io/badge/version-0.6.0--beta-yellow">
   <img alt="platform" src="https://img.shields.io/badge/platform-Fire%20OS%207%20%2F%20Android%20TV-blue">
   <img alt="license" src="https://img.shields.io/badge/license-GPL--3.0-green">
 </p>
 
-> **Status: alpha (`v0.5.0-alpha`).** Kinora already plays and organises a real library every day,
+> **Status: beta (`v0.6.0-beta`).** Kinora already plays and organises a real library every day,
 > but it is an early release: several screens are unfinished and some rough edges remain.
 > See [Current limitations](#current-limitations) and the [Roadmap](#roadmap).
 
@@ -75,7 +75,7 @@ logos come from [TMDB](https://www.themoviedb.org/) and belong to their respecti
 
 ## Current limitations
 
-This is an alpha. Known gaps, all planned:
+This is a beta. Known gaps, all planned:
 
 - **Settings** menu is unfinished: it has *Network*, *External databases* (*TMDb*: API key and metadata language;
   *TheIntroDB*: skip intro / recap on or off), *Language / Lingua* and *Launch animation*, with very few options.
@@ -125,7 +125,7 @@ Download the APK from the [Releases](../../releases) page (when available) or bu
 
 ```bash
 adb connect <stick-ip>:5555
-adb install -r kinora-0.5.0-alpha.apk
+adb install -r kinora-0.6.0-beta.apk
 ```
 
 ### 3. Add your TMDB key

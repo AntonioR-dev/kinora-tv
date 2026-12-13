@@ -1,6 +1,8 @@
 package it.homecinema.tv.ui.launch
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,7 +19,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -61,9 +62,13 @@ private const val CLIP_FACTOR = 1.9f
 fun LaunchOverlay(onHomeReady: () -> Unit, onFinished: () -> Unit) {
     var elapsed by remember { mutableLongStateOf(0L) }
     var forcedAt by remember { mutableLongStateOf(-1L) }
+    var wallNow by remember { mutableLongStateOf(0L) }
+    var forcedWallAt by remember { mutableLongStateOf(0L) }
     val finished by rememberUpdatedState(onFinished)
     val homeReady by rememberUpdatedState(onHomeReady)
 
+    // Back is already consumed by LaunchIntroGate; this covers predictive back on newer Android.
+    BackHandler(enabled = true) {}
     DisposableEffect(Unit) { onDispose { LaunchIntroGate.finish() } }
     LaunchedEffect(Unit) {
         var last = -1L
@@ -73,14 +78,18 @@ fun LaunchOverlay(onHomeReady: () -> Unit, onFinished: () -> Unit) {
             androidx.compose.runtime.withFrameMillis { t ->
                 if (last >= 0) {
                     val raw = t - last
-                    wall += raw
+                    wall = advanceWall(wall, raw)
+                    wallNow = wall
                     elapsed = advance(elapsed, raw)
                 }
                 last = t
             }
-            forcedExitAt(wall, elapsed, forcedAt.takeIf { it >= 0 })?.let { forcedAt = it }
-            val done = isDone(elapsed, forcedAt.takeIf { it >= 0 }, wall)
-            if (!homeSignalled && (forcedAt >= 0 || isHomeReady(elapsed, done))) {
+            forcedExitAt(wall, elapsed, forcedAt.takeIf { it >= 0 })?.let {
+                forcedAt = it
+                forcedWallAt = wall
+            }
+            val done = isDone(elapsed, forcedAt.takeIf { it >= 0 }, wall, forcedWallAt)
+            if (!homeSignalled && isHomeReady(elapsed, forcedAt.takeIf { it >= 0 }, done)) {
                 homeSignalled = true
                 homeReady()
             }
@@ -89,21 +98,25 @@ fun LaunchOverlay(onHomeReady: () -> Unit, onFinished: () -> Unit) {
         finished()
     }
 
-    fun frame() = frameAt(elapsed, forcedAt.takeIf { it >= 0 })
+    fun frame() = frameAt(elapsed, forcedAt.takeIf { it >= 0 }, wallNow, forcedWallAt)
 
     val markWidth = LaunchTileWidth * CLIP_FACTOR
     val markHeight = LaunchTileWidth * 0.8f
     Box(
         Modifier
             .fillMaxSize()
-            .drawBehind { drawRect(Color.Black, alpha = frame().overlayAlpha) }
+            // Its own layer: the per-frame alpha does not invalidate the root layer shared with FilmApp.
+            .graphicsLayer {
+                alpha = frame().overlayAlpha
+                compositingStrategy = CompositingStrategy.ModulateAlpha
+            }
+            .background(Color.Black)
             .clearAndSetSemantics { },
         contentAlignment = Alignment.Center,
     ) {
         Row(
             Modifier.graphicsLayer {
                 val f = frame()
-                alpha = f.overlayAlpha
                 scaleX = f.lockupScale
                 scaleY = f.lockupScale
                 // The lone tile starts centred on screen; the whole lockup ends centred.

@@ -46,6 +46,14 @@ class LaunchIntroGateTest {
         assertFalse(LaunchIntroGate.onKey(up, back))
     }
 
+    @Test fun volumeKeysAlwaysPass() {
+        LaunchIntroGate.active = true
+        for (k in intArrayOf(24, 25, 164)) {
+            assertFalse(LaunchIntroGate.onKey(down, k))
+            assertFalse(LaunchIntroGate.onKey(up, k))
+        }
+    }
+
     @Test fun upWithoutDownPasses() {
         LaunchIntroGate.active = true
         assertFalse(LaunchIntroGate.onKey(up, back))

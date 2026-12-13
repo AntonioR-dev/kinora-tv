@@ -22,12 +22,18 @@ const val NEIGHBOUR_END = 950L
 const val WORD_START = 2550L
 const val WORD_END = 3050L
 const val HOLD_START = 3050L
+
+/** Home is composed from here: the wordmark slide is over and the screen is static. */
+const val HOME_READY = HOLD_START
 const val EXIT_START = 3700L
 const val TOTAL = 4100L
 
 /** Wall-clock time after which the overlay is removed whatever the animation clock says. */
 const val HARD_CAP = 5000L
 const val FORCED_EXIT_MS = 300L
+
+/** Raw frame deltas count at most this much toward wall time (returning from the background must not hit the cap at once). */
+const val MAX_WALL_STEP = 1000L
 
 /** A frame longer than this advances the clock by this much only (stall guard). */
 const val MAX_FRAME_STEP = 50L
@@ -92,12 +98,20 @@ private fun scrollAt(ms: Long): Float {
 fun effectiveForcedExit(forcedExitAt: Long?, ms: Long): Long? =
     forcedExitAt?.takeIf { it in 0 until EXIT_START && it <= ms }
 
-fun frameAt(ms: Long, forcedExitAt: Long?): LaunchFrame {
+/** Overlay alpha of the forced fade, timed on wall time so a long frame cannot cut it short. */
+fun forcedFadeAlpha(wallMs: Long, forcedWallAt: Long): Float =
+    1f - ((wallMs - forcedWallAt).toFloat() / FORCED_EXIT_MS).coerceIn(0f, 1f)
+
+/**
+ * [forcedExitAt] is the clock value at which a forced fade started; [forcedWallAt] / [wallMs] are the wall times
+ * used to time that fade (by default the clock itself).
+ */
+fun frameAt(ms: Long, forcedExitAt: Long?, wallMs: Long = ms, forcedWallAt: Long = forcedExitAt ?: 0L): LaunchFrame {
     val forced = effectiveForcedExit(forcedExitAt, ms)
     val overlay: Float
     val lockupScale: Float
     if (forced != null) {
-        overlay = 1f - ((ms - forced).toFloat() / FORCED_EXIT_MS).coerceIn(0f, 1f)
+        overlay = forcedFadeAlpha(wallMs, forcedWallAt)
         lockupScale = 1f
     } else {
         val exit = progress(ms, EXIT_START, TOTAL, FastOutSlowInEasing)
@@ -124,10 +138,10 @@ fun frameAt(ms: Long, forcedExitAt: Long?): LaunchFrame {
  * True when the overlay must be removed: the normal end, the end of a forced fade, or the hard cap.
  * [wallMs] is the real time since the first frame (the clock [ms] can lag behind it after stalls).
  */
-fun isDone(ms: Long, forcedExitAt: Long?, wallMs: Long = ms): Boolean {
+fun isDone(ms: Long, forcedExitAt: Long?, wallMs: Long = ms, forcedWallAt: Long = forcedExitAt ?: 0L): Boolean {
     if (wallMs >= HARD_CAP) return true
     val forced = effectiveForcedExit(forcedExitAt, ms)
-    return if (forced != null) ms - forced >= FORCED_EXIT_MS else ms >= TOTAL
+    return if (forced != null) wallMs - forcedWallAt >= FORCED_EXIT_MS else ms >= TOTAL
 }
 
 /** Near the hard cap, while the clock is still before the exit, returns the clock value to start a forced fade. */
@@ -135,10 +149,21 @@ fun forcedExitAt(wallMs: Long, elapsedMs: Long, current: Long?): Long? =
     if (current == null && wallMs >= HARD_CAP - FORCED_EXIT_MS && elapsedMs < EXIT_START) elapsedMs else null
 
 /**
- * Home is composed only once the scroll is over ([WORD_START]) or the animation is done (including a forced
+ * Home is composed only once the screen is static ([HOME_READY], the start of the hold) or the animation is done (including a forced
  * exit): the stick cannot animate and load Home at the same time.
  */
-fun isHomeReady(elapsedMs: Long, done: Boolean): Boolean = done || elapsedMs >= WORD_START
+fun isHomeReady(elapsedMs: Long, forcedExitAt: Long?, done: Boolean): Boolean =
+    done || forcedExitAt != null || elapsedMs >= HOME_READY
 
-/** Advances the animation clock by one frame, clamping the step so a stall does not skip the animation. */
-fun advance(elapsed: Long, rawDelta: Long): Long = elapsed + minOf(rawDelta.coerceAtLeast(0L), MAX_FRAME_STEP)
+/** Wall time advances by the raw frame delta, clamped to [MAX_WALL_STEP]. */
+fun advanceWall(wall: Long, rawDelta: Long): Long = wall + rawDelta.coerceIn(0L, MAX_WALL_STEP)
+
+/**
+ * Advances the animation clock by one frame. Before [HOLD_START] (the animation-critical part) the step is clamped
+ * to [MAX_FRAME_STEP] so a stall does not skip it; from [HOLD_START] on the real delta counts (up to
+ * [MAX_WALL_STEP]), so a stall in the static hold (Home composing) does not stretch the total.
+ */
+fun advance(elapsed: Long, rawDelta: Long): Long {
+    val limit = if (elapsed < HOLD_START) MAX_FRAME_STEP else MAX_WALL_STEP
+    return elapsed + rawDelta.coerceIn(0L, limit)
+}

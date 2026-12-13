@@ -123,10 +123,39 @@ class LaunchIntroTest {
 
     @Test
     fun homeReadyAfterScrollOrDone() {
-        assertTrue(WORD_START >= SCROLL_END)
-        assertFalse(isHomeReady(WORD_START - 1, false))
-        assertTrue(isHomeReady(WORD_START, false))
-        assertTrue(isHomeReady(0, true))
+        assertTrue(HOME_READY >= WORD_END)
+        assertFalse(isHomeReady(HOME_READY - 1, null, false))
+        assertTrue(isHomeReady(HOME_READY, null, false))
+        assertTrue(isHomeReady(0, null, true))
+        assertTrue(isHomeReady(1000, 900, false))
+    }
+
+    @Test
+    fun forcedFadeIsTimedOnWallTime() {
+        // The clock stalls (ms stays at 1000) but wall time runs: the fade still completes.
+        assertEquals(0.5f, frameAt(1000, 1000, 4850, 4700).overlayAlpha, 1e-4f)
+        assertFalse(isDone(1000, 1000, 4850, 4700))
+        assertFalse(isDone(1000, 1000, 4899, 4600))
+        assertTrue(isDone(1000, 1000, 4900, 4600))
+        assertEquals(0f, forcedFadeAlpha(5100, 4700), 0f)
+    }
+
+    @Test
+    fun frameIgnoresForcedExitAtOrAfterExitStart() {
+        assertEquals(frameAt(EXIT_START + 50, null), frameAt(EXIT_START + 50, EXIT_START))
+        assertEquals(frameAt(EXIT_START + 50, null), frameAt(EXIT_START + 50, EXIT_START + 10))
+    }
+
+    @Test
+    fun normalExitCutAtHardCap() {
+        assertFalse(isDone(3800, null, 4700))
+        assertTrue(isDone(3800, null, HARD_CAP))
+    }
+
+    @Test
+    fun wallStepClamped() {
+        assertEquals(1000L, advanceWall(0, 10_000))
+        assertEquals(16L, advanceWall(0, 16))
     }
 
     @Test
@@ -139,5 +168,8 @@ class LaunchIntroTest {
     fun advanceClampsStall() {
         assertEquals(50L, advance(0, 900))
         assertEquals(116L, advance(100, 16))
+        assertEquals(HOLD_START - 1 + 50, advance(HOLD_START - 1, 900))
+        assertEquals(HOLD_START + 400, advance(HOLD_START, 400))
+        assertEquals(HOLD_START + MAX_WALL_STEP, advance(HOLD_START, 10_000))
     }
 }
