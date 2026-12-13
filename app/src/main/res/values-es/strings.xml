@@ -7,13 +7,10 @@
     <string name="settings">Ajustes</string>
     <string name="network">Red</string>
     <string name="field_host">PC (IP o nombre)</string>
-    <string name="field_share">Recurso compartido</string>
-    <string name="field_folder">Carpeta</string>
     <string name="field_username">Usuario</string>
     <string name="field_password">Contraseña</string>
     <string name="field_domain">Dominio (opcional)</string>
     <string name="password_saved">Guardada</string>
-    <string name="connect">Conectar y guardar como predeterminada</string>
     <string name="connecting">Conectando…</string>
     <string name="loading">Cargando…</string>
     <string name="retry">Reintentar</string>
@@ -22,7 +19,7 @@
     <string name="speed_test">Prueba de velocidad</string>
     <string name="speed_running">Midiendo, tarda alrededor de un minuto…</string>
     <string name="speed_done">Prueba completada</string>
-    <string name="error_missing">Rellena el PC, el recurso compartido, el usuario y la contraseña.</string>
+    <string name="error_missing">Escribe usuario y contraseña, o activa el acceso de invitado.</string>
     <string name="error_guest">El PC solo concedió acceso de invitado. Revisa usuario y contraseña.</string>
     <string name="error_host">No se encuentra el PC. Revisa el nombre o usa la dirección IP.</string>
     <string name="error_unreachable">El PC no responde. ¿Está encendido y en la misma red?</string>
@@ -31,6 +28,13 @@
     <string name="error_share">No se encuentra el recurso compartido. Revisa el nombre.</string>
     <string name="error_folder">No se encuentra la carpeta o el archivo en el recurso compartido.</string>
     <string name="error_generic">No se pudo conectar con el PC.</string>
+    <string name="error_guest_refused">Este PC no permite el acceso de invitado. Desactívalo e inicia sesión con un usuario.</string>
+    <string name="error_shares">Sesión iniciada, pero la lista de carpetas compartidas no está disponible.</string>
+    <string name="error_locked">Cuenta bloqueada. Espera o desbloquéala en el PC.</string>
+    <string name="error_blank_password">Windows no permite el acceso de red a cuentas sin contraseña.</string>
+    <string name="error_password_expired">La contraseña ha caducado. Cámbiala en el PC.</string>
+    <string name="error_denied_folder">No tienes permiso para abrir esta carpeta.</string>
+    <string name="error_slow">El PC tarda demasiado en responder.</string>
     <string name="error_audio">El formato de audio de este vídeo aún no es compatible.</string>
     <string name="discovery_running">Buscando…</string>
     <string name="discovery_empty">No se encontró ningún PC. Comprueba que está encendido y que el uso compartido de archivos está activado.</string>
@@ -40,7 +44,7 @@
     <string name="network_found">Equipos encontrados</string>
     <string name="network_manual">Añadir manualmente</string>
     <string name="manual_title">Nueva conexión</string>
-    <string name="manual_subtitle">Introduce los datos del PC, el recurso y el acceso</string>
+    <string name="manual_subtitle">Escribe el nombre o la dirección IP del PC</string>
     <string name="host_smb_open">Uso compartido SMB activado</string>
     <string name="open">Abrir</string>
     <string name="verify">Probar conexión</string>
@@ -54,5 +58,29 @@
     <string name="remove_message">¿Quitar la carpeta guardada? Se borrará la contraseña guardada y tendrás que introducirla de nuevo.</string>
     <string name="remove_yes">Quitar y borrar contraseña</string>
     <string name="cancel">Cancelar</string>
-    <string name="replace_note">Al guardar se sustituirá la carpeta que ya guardaste.</string>
+    <string name="login_guest">Entrar como invitado</string>
+    <string name="login_connect">Conectar</string>
+    <string name="explorer_use_folder">Usar como carpeta de la biblioteca</string>
+    <string name="explorer_current_folder">Carpeta actual de la biblioteca</string>
+    <string name="explorer_shares">Carpetas compartidas</string>
+    <plurals name="explorer_folders">
+        <item quantity="one">%1$d carpeta</item>
+        <item quantity="many">%1$d carpetas</item>
+        <item quantity="other">%1$d carpetas</item>
+    </plurals>
+    <plurals name="explorer_videos">
+        <item quantity="one">%1$d vídeo</item>
+        <item quantity="many">%1$d vídeos</item>
+        <item quantity="other">%1$d vídeos</item>
+    </plurals>
+    <string name="error_save">No se pudo guardar la carpeta. Inténtalo de nuevo.</string>
+    <string name="explorer_empty">No hay subcarpetas.</string>
+    <string name="explorer_capped">Se muestran las primeras %1$d carpetas</string>
+    <string name="explorer_enter_share">Escribir nombre del recurso</string>
+    <string name="replace_title">¿Reemplazar la carpeta de la biblioteca?</string>
+    <string name="replace_body">Las películas y series se volverán a escanear desde la nueva carpeta. Se conservan los vistos y el progreso.</string>
+    <string name="replace_yes">Reemplazar</string>
+    <string name="network_change_folder">Cambiar carpeta</string>
+    <string name="explorer_loading">Cargando…</string>
+    <string name="explorer_retry">Reintentar</string>
 </resources>

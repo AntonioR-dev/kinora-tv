@@ -63,16 +63,11 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * Debug builds only: prefills the network form (never the password).
-     * It applies only as long as there is no saved login.
+     * Debug builds only: prefills the PC address of "Add manually" (never the password).
      */
     private fun prefill(): NetworkPrefill {
         val debuggable = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         if (!debuggable) return NetworkPrefill()
-        return NetworkPrefill(
-            host = intent.getStringExtra("smb_host").orEmpty(),
-            share = intent.getStringExtra("smb_share").orEmpty(),
-            folder = intent.getStringExtra("smb_folder").orEmpty(),
-        )
+        return NetworkPrefill(host = intent.getStringExtra("smb_host").orEmpty())
     }
 }

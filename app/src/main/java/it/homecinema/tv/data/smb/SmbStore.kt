@@ -4,6 +4,7 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -26,10 +27,22 @@ class SmbStore(private val context: Context) {
     private val username = stringPreferencesKey("username")
     private val domain = stringPreferencesKey("domain")
     private val password = stringPreferencesKey("password")
+    private val guest = booleanPreferencesKey("guest")
 
     /** Null if nothing is saved or the password can no longer be decrypted. */
     suspend fun load(): SmbServer? = withContext(Dispatchers.IO) {
         val saved = context.smbDataStore.data.first()
+        if (saved[guest] == true) {
+            return@withContext SmbServer(
+                host = saved[host] ?: return@withContext null,
+                share = saved[share] ?: return@withContext null,
+                folder = saved[folder].orEmpty(),
+                username = "",
+                domain = "",
+                password = "",
+                guest = true,
+            )
+        }
         val secret = saved[password]?.let { runCatching { decrypt(it) }.getOrNull() }
             ?: return@withContext null
         SmbServer(
@@ -43,14 +56,22 @@ class SmbStore(private val context: Context) {
     }
 
     suspend fun save(server: SmbServer) = withContext(Dispatchers.IO) {
-        val secret = encrypt(server.password)
+        // A guest login keeps no user and no encrypted password at all.
+        val secret = if (server.guest) null else encrypt(server.password)
         context.smbDataStore.edit {
             it[host] = server.host
             it[share] = server.share
             it[folder] = server.folder
-            it[username] = server.username
-            it[domain] = server.domain
-            it[password] = secret
+            it[guest] = server.guest
+            if (secret == null) {
+                it.remove(username)
+                it.remove(domain)
+                it.remove(password)
+            } else {
+                it[username] = server.username
+                it[domain] = server.domain
+                it[password] = secret
+            }
         }
         Unit
     }

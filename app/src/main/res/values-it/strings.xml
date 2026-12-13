@@ -7,13 +7,10 @@
     <string name="settings">Impostazioni</string>
     <string name="network">Rete</string>
     <string name="field_host">PC (IP o nome)</string>
-    <string name="field_share">Condivisione</string>
-    <string name="field_folder">Cartella</string>
     <string name="field_username">Utente</string>
     <string name="field_password">Password</string>
     <string name="field_domain">Dominio (facoltativo)</string>
     <string name="password_saved">Salvata</string>
-    <string name="connect">Connetti e salva come predefinita</string>
     <string name="connecting">Connessione in corso…</string>
     <string name="loading">Caricamento…</string>
     <string name="retry">Riprova</string>
@@ -22,7 +19,7 @@
     <string name="speed_test">Prova velocità</string>
     <string name="speed_running">Misura in corso, circa un minuto…</string>
     <string name="speed_done">Prova completata</string>
-    <string name="error_missing">Compila PC, condivisione, utente e password.</string>
+    <string name="error_missing">Inserisci utente e password, oppure attiva l’accesso ospite.</string>
     <string name="error_guest">Il PC ha concesso solo l’accesso ospite. Controlla utente e password.</string>
     <string name="error_host">PC non trovato. Controlla il nome o usa l’indirizzo IP.</string>
     <string name="error_unreachable">Il PC non risponde. È acceso e sulla stessa rete?</string>
@@ -31,6 +28,13 @@
     <string name="error_share">Condivisione non trovata. Controlla il nome.</string>
     <string name="error_folder">Cartella o file non trovato nella condivisione.</string>
     <string name="error_generic">Errore di collegamento al PC.</string>
+    <string name="error_guest_refused">Questo PC non consente l’accesso ospite. Disattivalo e accedi con un utente.</string>
+    <string name="error_shares">Accesso riuscito, ma l’elenco delle cartelle condivise non è disponibile.</string>
+    <string name="error_locked">Account bloccato. Attendi o sbloccalo sul PC.</string>
+    <string name="error_blank_password">Windows non consente l’accesso di rete ad account senza password.</string>
+    <string name="error_password_expired">Password scaduta. Cambiala sul PC.</string>
+    <string name="error_denied_folder">Non hai il permesso di aprire questa cartella.</string>
+    <string name="error_slow">Il PC impiega troppo a rispondere.</string>
     <string name="error_audio">Il formato audio di questo video non è ancora supportato.</string>
     <string name="discovery_running">Ricerca in corso…</string>
     <string name="discovery_empty">Nessun PC trovato. Controlla che sia acceso e con la condivisione attiva.</string>
@@ -40,7 +44,7 @@
     <string name="network_found">Computer trovati</string>
     <string name="network_manual">Aggiungi manualmente</string>
     <string name="manual_title">Nuovo collegamento</string>
-    <string name="manual_subtitle">Scrivi PC, condivisione e accesso</string>
+    <string name="manual_subtitle">Scrivi il nome o l’indirizzo IP del PC</string>
     <string name="host_smb_open">Condivisione SMB attiva</string>
     <string name="open">Apri</string>
     <string name="verify">Verifica connessione</string>
@@ -54,5 +58,29 @@
     <string name="remove_message">Rimuovere la cartella salvata? La password salvata verrà cancellata e dovrai scriverla di nuovo.</string>
     <string name="remove_yes">Rimuovi e cancella la password</string>
     <string name="cancel">Annulla</string>
-    <string name="replace_note">Salvando, la cartella già salvata verrà sostituita.</string>
+    <string name="login_guest">Accedi come ospite</string>
+    <string name="login_connect">Connetti</string>
+    <string name="explorer_use_folder">Usa come cartella della libreria</string>
+    <string name="explorer_current_folder">Cartella attuale della libreria</string>
+    <string name="explorer_shares">Cartelle condivise</string>
+    <plurals name="explorer_folders">
+        <item quantity="one">%1$d cartella</item>
+        <item quantity="many">%1$d cartelle</item>
+        <item quantity="other">%1$d cartelle</item>
+    </plurals>
+    <plurals name="explorer_videos">
+        <item quantity="one">%1$d video</item>
+        <item quantity="many">%1$d video</item>
+        <item quantity="other">%1$d video</item>
+    </plurals>
+    <string name="error_save">Impossibile salvare la cartella. Riprova.</string>
+    <string name="explorer_empty">Nessuna sottocartella.</string>
+    <string name="explorer_capped">Mostrate le prime %1$d cartelle</string>
+    <string name="explorer_enter_share">Inserisci nome condivisione</string>
+    <string name="replace_title">Sostituire la cartella della libreria?</string>
+    <string name="replace_body">Film e serie verranno riletti dalla nuova cartella. Visti e avanzamento restano.</string>
+    <string name="replace_yes">Sostituisci</string>
+    <string name="network_change_folder">Cambia cartella</string>
+    <string name="explorer_loading">Caricamento…</string>
+    <string name="explorer_retry">Riprova</string>
 </resources>

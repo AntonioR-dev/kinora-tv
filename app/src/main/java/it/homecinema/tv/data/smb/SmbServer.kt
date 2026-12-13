@@ -8,10 +8,12 @@ class SmbServer(
     val username: String,
     val domain: String,
     val password: String,
+    /** Guest sign-in: no user, password or domain (all empty). */
+    val guest: Boolean = false,
 ) {
     override fun toString() = "SmbServer($host/$share)"
 
     fun sameAs(other: SmbServer) =
         host == other.host && share == other.share && username == other.username &&
-            domain == other.domain && password == other.password
+            domain == other.domain && password == other.password && guest == other.guest
 }

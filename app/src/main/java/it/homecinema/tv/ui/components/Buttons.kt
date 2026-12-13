@@ -6,6 +6,7 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -29,8 +30,14 @@ import androidx.tv.material3.Text
 import it.homecinema.tv.ui.theme.ActionHeight
 import it.homecinema.tv.ui.theme.ActionIconSize
 import it.homecinema.tv.ui.theme.ActionPaddingH
+import it.homecinema.tv.ui.theme.BarGlass
+import it.homecinema.tv.ui.theme.ChromeHeight
+import it.homecinema.tv.ui.theme.ChromeIconSize
+import it.homecinema.tv.ui.theme.ChromeTabPadding
 import it.homecinema.tv.ui.theme.Dark
 import it.homecinema.tv.ui.theme.Glass
+import it.homecinema.tv.ui.theme.GlassStroke
+import it.homecinema.tv.ui.theme.GlassStrokeWidth
 import it.homecinema.tv.ui.theme.Light
 
 /** Scale of buttons, tabs and items when focused (§1). */
@@ -103,6 +110,46 @@ fun PillButton(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+    }
+}
+
+/**
+ * Pill button of the chrome family: [ChromeHeight] (36 dp) tall like the tab bar and the view toggle.
+ * At rest [BarGlass] with a [GlassStroke] outline; focused: [Light] with [Dark] text, scale 1.05.
+ * 18 dp [icon] (optional), `labelLarge` text, [ChromeTabPadding] horizontal padding.
+ */
+@Composable
+fun ChromePillButton(
+    text: String,
+    @DrawableRes icon: Int?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Button(
+        onClick = onClick,
+        modifier = modifier.height(ChromeHeight),
+        scale = ButtonDefaults.scale(focusedScale = FOCUSED_BUTTON_SCALE),
+        glow = ButtonDefaults.glow(),
+        shape = ButtonDefaults.shape(shape = CircleShape),
+        colors = ButtonDefaults.colors(
+            containerColor = BarGlass,
+            contentColor = Light,
+            focusedContainerColor = Light,
+            focusedContentColor = Dark,
+            pressedContainerColor = Light,
+            pressedContentColor = Dark,
+        ),
+        border = ButtonDefaults.border(
+            border = Border(BorderStroke(GlassStrokeWidth, GlassStroke), shape = CircleShape),
+            focusedBorder = Border.None,
+        ),
+        contentPadding = PaddingValues(horizontal = ChromeTabPadding, vertical = 0.dp),
+    ) {
+        if (icon != null) {
+            Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(ChromeIconSize))
+            Spacer(Modifier.width(8.dp))
+        }
+        Text(text, style = MaterialTheme.typography.labelLarge, maxLines = 1)
     }
 }
 

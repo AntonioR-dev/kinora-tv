@@ -29,8 +29,11 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import it.homecinema.tv.R
 import it.homecinema.tv.data.smb.SmbManager
+import it.homecinema.tv.data.smb.SmbPaths
 import it.homecinema.tv.data.smb.SmbServer
 import it.homecinema.tv.data.smb.smbErrorMessage
+import it.homecinema.tv.data.smb.smbLogDescription
+import it.homecinema.tv.library.model.ScanStatus
 import it.homecinema.tv.ui.components.InitialFocus
 import it.homecinema.tv.ui.components.MenuRow
 import it.homecinema.tv.ui.components.ScreenScaffold
@@ -61,6 +64,8 @@ private fun displayName(server: SmbServer): String =
 @Composable
 fun NetworkScreen(
     saved: SmbServer?,
+    scanStatus: ScanStatus,
+    prefillHost: String,
     onOpen: (SmbServer) -> Unit,
     onAdd: (host: String) -> Unit,
     onRemove: () -> Unit,
@@ -71,6 +76,8 @@ fun NetworkScreen(
     val scope = rememberCoroutineScope()
     val firstFocus = remember { FocusRequester() }
     val detailFocus = remember { FocusRequester() }
+    val manualFocus = remember { FocusRequester() }
+    var enteringHost by remember { mutableStateOf(false) }
 
     BackHandler(enabled = detail != Detail.NONE) {
         detail = if (detail == Detail.CONFIRM_REMOVE) Detail.FOLDER else Detail.NONE
@@ -91,8 +98,8 @@ fun NetworkScreen(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.w("FilmPerf", "smb verify failed: ${e.javaClass.simpleName}: ${e.message}")
-                Verify.Failed(smbErrorMessage(e))
+                Log.w("FilmPerf", "smb verify failed: ${smbLogDescription(e)}")
+                Verify.Failed(smbErrorMessage(e, server.guest))
             }
         }
     }
@@ -105,10 +112,19 @@ fun NetworkScreen(
         is Verify.Failed -> stringResource(v.message)
     }
 
+    // Live scan status of the saved folder (same texts as the library status line).
+    @Composable
+    fun scanText(): String? = when (val s = scanStatus) {
+        ScanStatus.Idle, is ScanStatus.Done -> null
+        is ScanStatus.Scanning -> stringResource(R.string.library_scanning)
+        is ScanStatus.Matching -> stringResource(R.string.status_matching, s.done, s.total)
+        is ScanStatus.Offline -> stringResource(R.string.status_offline, stringResource(s.message))
+    }
+
     if (saved != null && detail != Detail.NONE) {
         ScreenScaffold(displayName(saved)) {
             Text(displayUrl(saved), color = MaterialTheme.colorScheme.onBackground)
-            verifyText()?.let {
+            (verifyText() ?: scanText())?.let {
                 Spacer(Modifier.height(8.dp))
                 Text(it, color = MaterialTheme.colorScheme.onBackground)
             }
@@ -124,6 +140,7 @@ fun NetworkScreen(
                 })
             } else {
                 MenuRow(stringResource(R.string.open), { onOpen(saved) }, Modifier.focusRequester(detailFocus))
+                MenuRow(stringResource(R.string.network_change_folder), { onAdd(saved.host) })
                 MenuRow(stringResource(R.string.verify), { runVerify(saved) })
                 MenuRow(stringResource(R.string.remove), { detail = Detail.CONFIRM_REMOVE })
             }
@@ -142,7 +159,7 @@ fun NetworkScreen(
                             WideTile(
                                 title = displayName(saved),
                                 subtitle = displayUrl(saved),
-                                status = verifyText(),
+                                status = verifyText() ?: scanText(),
                                 onClick = { detail = Detail.FOLDER },
                                 modifier = Modifier.focusRequester(firstFocus),
                             )
@@ -187,8 +204,10 @@ fun NetworkScreen(
                         WideTile(
                             title = stringResource(R.string.manual_title),
                             subtitle = stringResource(R.string.manual_subtitle),
-                            onClick = { onAdd("") },
-                            modifier = if (saved == null) Modifier.focusRequester(firstFocus) else Modifier,
+                            onClick = { enteringHost = true },
+                            modifier = Modifier
+                                .focusRequester(manualFocus)
+                                .then(if (saved == null) Modifier.focusRequester(firstFocus) else Modifier),
                         )
                     }
                 }
@@ -196,6 +215,23 @@ fun NetworkScreen(
         }
     }
     InitialFocus(firstFocus, key = saved == null)
+
+    if (enteringHost) {
+        TextEntryDialog(
+            label = stringResource(R.string.field_host),
+            initial = prefillHost,
+            secret = false,
+            onConfirm = {
+                val host = SmbPaths.host(it)
+                enteringHost = false
+                if (host.isNotEmpty()) onAdd(host) else runCatching { manualFocus.requestFocus() }
+            },
+            onDismiss = {
+                enteringHost = false
+                runCatching { manualFocus.requestFocus() }
+            },
+        )
+    }
 }
 
 @Composable

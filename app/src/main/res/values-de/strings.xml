@@ -7,13 +7,10 @@
     <string name="settings">Einstellungen</string>
     <string name="network">Netzwerk</string>
     <string name="field_host">PC (IP oder Name)</string>
-    <string name="field_share">Freigabe</string>
-    <string name="field_folder">Ordner</string>
     <string name="field_username">Benutzername</string>
     <string name="field_password">Passwort</string>
     <string name="field_domain">Domäne (optional)</string>
     <string name="password_saved">Gespeichert</string>
-    <string name="connect">Verbinden und als Standard speichern</string>
     <string name="connecting">Verbinden…</string>
     <string name="loading">Wird geladen…</string>
     <string name="retry">Erneut versuchen</string>
@@ -22,7 +19,7 @@
     <string name="speed_test">Geschwindigkeitstest</string>
     <string name="speed_running">Messung läuft, etwa eine Minute…</string>
     <string name="speed_done">Test abgeschlossen</string>
-    <string name="error_missing">PC, Freigabe, Benutzername und Passwort ausfüllen.</string>
+    <string name="error_missing">Benutzername und Passwort eingeben oder Gastzugang aktivieren.</string>
     <string name="error_guest">Der PC hat nur Gastzugriff gewährt. Benutzername und Passwort prüfen.</string>
     <string name="error_host">PC nicht gefunden. Namen prüfen oder die IP-Adresse verwenden.</string>
     <string name="error_unreachable">Der PC antwortet nicht. Ist er eingeschaltet und im selben Netzwerk?</string>
@@ -31,6 +28,13 @@
     <string name="error_share">Freigabe nicht gefunden. Namen prüfen.</string>
     <string name="error_folder">Ordner oder Datei in der Freigabe nicht gefunden.</string>
     <string name="error_generic">Verbindung zum PC fehlgeschlagen.</string>
+    <string name="error_guest_refused">Dieser PC erlaubt keinen Gastzugriff. Deaktiviere ihn und melde dich mit einem Benutzer an.</string>
+    <string name="error_shares">Angemeldet, aber die Liste der Freigaben ist nicht verfügbar.</string>
+    <string name="error_locked">Konto gesperrt. Warte oder entsperre es am PC.</string>
+    <string name="error_blank_password">Windows erlaubt keine Netzwerkanmeldung für Konten ohne Passwort.</string>
+    <string name="error_password_expired">Das Passwort ist abgelaufen. Ändere es am PC.</string>
+    <string name="error_denied_folder">Keine Berechtigung, diesen Ordner zu öffnen.</string>
+    <string name="error_slow">Der PC antwortet zu langsam.</string>
     <string name="error_audio">Das Audioformat dieses Videos wird noch nicht unterstützt.</string>
     <string name="discovery_running">Suche läuft…</string>
     <string name="discovery_empty">Kein PC gefunden. Ist er eingeschaltet und die Dateifreigabe aktiviert?</string>
@@ -40,7 +44,7 @@
     <string name="network_found">Gefundene Computer</string>
     <string name="network_manual">Manuell hinzufügen</string>
     <string name="manual_title">Neue Verbindung</string>
-    <string name="manual_subtitle">PC, Freigabe und Anmeldedaten eingeben</string>
+    <string name="manual_subtitle">Name oder IP-Adresse des PCs eingeben</string>
     <string name="host_smb_open">SMB-Freigabe aktiviert</string>
     <string name="open">Öffnen</string>
     <string name="verify">Verbindung testen</string>
@@ -53,5 +57,27 @@
     <string name="remove_message">Gespeicherten Ordner entfernen? Das gespeicherte Passwort wird gelöscht und muss erneut eingegeben werden.</string>
     <string name="remove_yes">Entfernen und Passwort löschen</string>
     <string name="cancel">Abbrechen</string>
-    <string name="replace_note">Beim Speichern wird der bereits gespeicherte Ordner ersetzt.</string>
+    <string name="login_guest">Als Gast anmelden</string>
+    <string name="login_connect">Verbinden</string>
+    <string name="explorer_use_folder">Als Mediathek-Ordner verwenden</string>
+    <string name="explorer_current_folder">Aktueller Mediathek-Ordner</string>
+    <string name="explorer_shares">Freigegebene Ordner</string>
+    <plurals name="explorer_folders">
+        <item quantity="one">%1$d Ordner</item>
+        <item quantity="other">%1$d Ordner</item>
+    </plurals>
+    <plurals name="explorer_videos">
+        <item quantity="one">%1$d Video</item>
+        <item quantity="other">%1$d Videos</item>
+    </plurals>
+    <string name="error_save">Der Ordner konnte nicht gespeichert werden. Versuche es erneut.</string>
+    <string name="explorer_empty">Keine Unterordner.</string>
+    <string name="explorer_capped">Die ersten %1$d Ordner werden angezeigt</string>
+    <string name="explorer_enter_share">Freigabenamen eingeben</string>
+    <string name="replace_title">Mediathek-Ordner ersetzen?</string>
+    <string name="replace_body">Filme und Serien werden aus dem neuen Ordner neu eingelesen. Gesehen-Status und Fortschritt bleiben erhalten.</string>
+    <string name="replace_yes">Ersetzen</string>
+    <string name="network_change_folder">Ordner ändern</string>
+    <string name="explorer_loading">Wird geladen…</string>
+    <string name="explorer_retry">Erneut versuchen</string>
 </resources>

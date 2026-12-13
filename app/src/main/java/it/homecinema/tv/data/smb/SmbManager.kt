@@ -14,6 +14,7 @@ import com.hierynomus.smbj.SMBClient
 import com.hierynomus.smbj.SmbConfig
 import com.hierynomus.smbj.auth.AuthenticationContext
 import com.hierynomus.smbj.connection.Connection
+import com.hierynomus.smbj.session.Session
 import com.hierynomus.smbj.share.DiskShare
 import com.hierynomus.smbj.share.File
 import java.io.IOException
@@ -100,7 +101,10 @@ object SmbManager {
     @Volatile
     private var lastOkMs = 0L
 
-    private val client by lazy {
+    private val client by lazy { newSmbClient(socketFactory) }
+
+    /** The client configuration shared by the player session and the explorer's own client. */
+    internal fun newSmbClient(socketFactory: SmbSocketFactory): SMBClient =
         SMBClient(
             SmbConfig.builder()
                 .withReadBufferSize(MAX_READ_SIZE)
@@ -110,7 +114,6 @@ object SmbManager {
                 .withTimeout(20, TimeUnit.SECONDS)
                 .build(),
         )
-    }
 
     private class Active(val server: SmbServer, val connection: Connection, val share: DiskShare, val socket: Socket?)
 
@@ -130,15 +133,16 @@ object SmbManager {
         val connectStart = SystemClock.elapsedRealtime()
         // With the PC off or asleep smbj would wait for minutes: here it fails within a few seconds.
         Socket().use { it.connect(InetSocketAddress(server.host, HostScanner.SMB_PORT), CONNECT_TIMEOUT_MS) }
-        val connection = client.connect(server.host)
-        // Taken here, inside the lock: only share() opens connections.
-        val socket = socketFactory.lastSocket()
+        val auth = if (server.guest) {
+            AuthenticationContext.guest()
+        } else {
+            AuthenticationContext(server.username, server.password.toCharArray(), server.domain)
+        }
+        val logon = logon(client, socketFactory, server.host, server.guest, auth)
+        val connection = logon.connection
+        val socket = logon.socket
         try {
-            val session = connection.authenticate(
-                AuthenticationContext(server.username, server.password.toCharArray(), server.domain),
-            )
-            // The app does not use guest access, even if the server grants it.
-            if (session.isGuest || session.isAnonymous) throw GuestSessionException()
+            val session = logon.session
             val share = session.connectShare(server.share) as? DiskShare
                 ?: throw IOException("The share is not a disk share")
             active = Active(server, connection, share, socket)
@@ -147,6 +151,49 @@ object SmbManager {
             return share
         } catch (e: Exception) {
             runCatching { connection.close(true) }
+            throw e
+        }
+    }
+
+    /** A signed-in session with the connection and socket it lives on. */
+    internal class Logon(val connection: Connection, val session: Session, val socket: Socket?)
+
+    /**
+     * The single sign-in used by the player/scan session and by the explorer, so a folder picked in the explorer
+     * also scans and plays: exactly ONE logon attempt; with [chosenGuest], if the server refuses the guest login
+     * ([GuestFallback]) the anonymous login is tried once, on a new connection. A guest/anonymous session the
+     * user did not ask for ([GuestPolicy]) throws [GuestSessionException]. Never logs.
+     */
+    internal fun logon(
+        client: SMBClient,
+        socketFactory: SmbSocketFactory,
+        host: String,
+        chosenGuest: Boolean,
+        auth: AuthenticationContext,
+    ): Logon =
+        attemptLogon(client, socketFactory, host, chosenGuest, auth, mayFallBack = chosenGuest)
+            ?: attemptLogon(client, socketFactory, host, chosenGuest, AuthenticationContext.anonymous(), mayFallBack = false)
+            ?: throw IOException("Sign-in failed")
+
+    /** Null only when the guest login is refused and the caller may try anonymous. */
+    private fun attemptLogon(
+        client: SMBClient,
+        socketFactory: SmbSocketFactory,
+        host: String,
+        chosenGuest: Boolean,
+        auth: AuthenticationContext,
+        mayFallBack: Boolean,
+    ): Logon? {
+        val conn = client.connect(host)
+        val sock = socketFactory.lastSocket()
+        try {
+            val s = conn.authenticate(auth)
+            if (GuestPolicy.reject(chosenGuest, s.isGuest, s.isAnonymous)) throw GuestSessionException()
+            return Logon(conn, s, sock)
+        } catch (e: Exception) {
+            runCatching { sock?.close() }
+            runCatching { conn.close(true) }
+            if (e is SMBApiException && GuestFallback.shouldTryAnonymous(mayFallBack, e.statusCode)) return null
             throw e
         }
     }

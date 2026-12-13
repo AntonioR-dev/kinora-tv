@@ -13,6 +13,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import it.homecinema.tv.data.smb.SmbBrowser
 import it.homecinema.tv.data.smb.SmbEntry
 import it.homecinema.tv.data.smb.SmbManager
 import it.homecinema.tv.data.smb.SmbServer
@@ -50,9 +51,13 @@ import it.homecinema.tv.ui.player.PlaybackInfo
 import it.homecinema.tv.ui.player.PlayerEpisodes
 import it.homecinema.tv.ui.player.PlayerScreen
 import it.homecinema.tv.ui.player.SpeedTestScreen
-import it.homecinema.tv.ui.settings.NetworkFormScreen
+import it.homecinema.tv.ui.settings.LoginFields
+import it.homecinema.tv.ui.settings.NetworkExplorerScreen
+import it.homecinema.tv.ui.settings.NetworkLoginScreen
 import it.homecinema.tv.ui.settings.NetworkPrefill
 import it.homecinema.tv.ui.settings.NetworkScreen
+import it.homecinema.tv.ui.settings.needsRescan
+import it.homecinema.tv.ui.settings.SmbLogin
 import it.homecinema.tv.ui.settings.SettingsScreen
 import it.homecinema.tv.ui.settings.TheIntroDbScreen
 import it.homecinema.tv.ui.settings.TmdbKeyScreen
@@ -64,6 +69,7 @@ import it.homecinema.tv.user.identityOf
 import it.homecinema.tv.user.model.MediaRef
 import it.homecinema.tv.user.model.UserMediaType
 import it.homecinema.tv.user.model.UserState
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -77,7 +83,8 @@ private sealed interface Screen {
     data object Tmdb : Screen
     data object Language : Screen
     data object MetadataLanguage : Screen
-    data class NetworkForm(val host: String) : Screen
+    data class NetworkLogin(val host: String) : Screen
+    data class NetworkExplorer(val host: String) : Screen
     data class Browser(val path: String) : Screen
     data class Video(val entry: SmbEntry) : Screen
     data class MovieDetail(val key: String) : Screen
@@ -108,7 +115,8 @@ private fun screenKeyOf(screen: Screen): String = when (screen) {
     Screen.Tmdb -> "tmdb"
     Screen.Language -> "language"
     Screen.MetadataLanguage -> "metadataLanguage"
-    is Screen.NetworkForm -> "networkForm:${screen.host}"
+    is Screen.NetworkLogin -> "networkLogin:${screen.host}"
+    is Screen.NetworkExplorer -> "networkExplorer:${screen.host}"
     is Screen.Browser -> "browser:${screen.path}"
     is Screen.Video -> "video:${screen.entry.path}"
     is Screen.MovieDetail -> "movie:${screen.key}"
@@ -129,6 +137,13 @@ fun FilmApp(prefill: NetworkPrefill) {
     val store = remember { SmbStore(context) }
     var server by remember { mutableStateOf<SmbServer?>(null) }
     var loaded by remember { mutableStateOf(false) }
+    // Sign-in values and the explorer's connection live here (not saveable: they hold the password): they
+    // outlive the sign-in screen while the explorer is on top and are dropped when the sign-in is left.
+    var loginFields by remember { mutableStateOf<LoginFields?>(null) }
+    var signedIn by remember { mutableStateOf<SmbLogin?>(null) }
+    var browser by remember { mutableStateOf<SmbBrowser?>(null) }
+    var saving by remember { mutableStateOf(false) }
+    var saveFailed by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val activity = LocalActivity.current
     // After a language change the activity is recreated: come back to Settings instead of Home.
@@ -168,10 +183,22 @@ fun FilmApp(prefill: NetworkPrefill) {
         stack.add(screen)
     }
 
+    /** Closes the explorer's connection off the main thread (closing may wait on the socket). */
+    fun closeBrowser() {
+        val b = browser ?: return
+        browser = null
+        scope.launch(Dispatchers.IO) { b.close() }
+    }
+
     /** Pops the top screen and its saved state (unless the same key is still lower in the stack). */
     fun pop() {
         if (stack.size <= 1) return
         val removed = stack.removeAt(stack.lastIndex)
+        if (removed is Screen.NetworkLogin) {
+            closeBrowser()
+            loginFields = null
+            signedIn = null
+        }
         val key = screenKeyOf(removed)
         if (stack.none { screenKeyOf(it) == key }) holder.removeState(key)
     }
@@ -182,6 +209,58 @@ fun FilmApp(prefill: NetworkPrefill) {
         stack.add(screen)
         val key = screenKeyOf(removed)
         if (stack.none { screenKeyOf(it) == key }) holder.removeState(key)
+    }
+
+    fun startLogin(host: String) {
+        loginFields = LoginFields.forHost(host, server)
+        signedIn = null
+        open(Screen.NetworkLogin(host))
+    }
+
+    /**
+     * The folder picked in the explorer becomes the library folder: saved, the shared session reset so the player and
+     * the scan use the new credentials, rescan if the source changed (or the last scan failed), and back to the overview.
+     */
+    fun useFolder(chosen: SmbServer) {
+        // A double OK must not pop more than the explorer and the sign-in.
+        if (saving || stack.lastOrNull() !is Screen.NetworkExplorer) return
+        saving = true
+        saveFailed = false
+        val previous = server
+        scope.launch {
+            try {
+                store.save(chosen)
+            } catch (e: CancellationException) {
+                saving = false
+                throw e
+            } catch (e: Exception) {
+                // Nothing was changed: stay in the explorer and say so.
+                saving = false
+                saveFailed = true
+                return@launch
+            }
+            server = chosen
+            closeBrowser()
+            // Off the main thread: reset() may wait for a connection in progress.
+            withContext(Dispatchers.IO) { SmbManager.reset() }
+            saving = false
+            if (needsRescan(
+                    previous,
+                    chosen,
+                    sourceChanged = previous != null && sourceIdOf(previous) != sourceIdOf(chosen),
+                    busyOrOffline = repo.status.value.let {
+                        it is ScanStatus.Scanning || it is ScanStatus.Matching || it is ScanStatus.Offline
+                    },
+                )
+            ) {
+                repo.refresh(chosen)
+            }
+            // Explorer and sign-in off the stack (if the user has not already left): the overview shows the tile.
+            if (stack.lastOrNull() is Screen.NetworkExplorer) {
+                pop()
+                pop()
+            }
+        }
     }
 
     fun play(file: FileRef, ref: MediaRef?, startMs: Long, info: PlaybackInfo?) {
@@ -330,8 +409,10 @@ fun FilmApp(prefill: NetworkPrefill) {
             Screen.Network -> if (loaded) {
                 NetworkScreen(
                     saved = server,
+                    scanStatus = scanStatus,
+                    prefillHost = prefill.host,
                     onOpen = { open(Screen.Browser(it.folder)) },
-                    onAdd = { open(Screen.NetworkForm(it)) },
+                    onAdd = ::startLogin,
                     onRemove = {
                         server = null
                         repo.clear()
@@ -343,25 +424,36 @@ fun FilmApp(prefill: NetworkPrefill) {
                     },
                 )
             }
-            is Screen.NetworkForm -> NetworkFormScreen(
-                store = store,
-                saved = server,
-                prefill = prefill,
-                initialHost = screen.host,
-                // Once the folder is saved, return to the overview, where its tile appears.
-                onConnected = { connected ->
-                    val previous = server
-                    server = connected
-                    // Different folder (the different sourceId resets the library in the merger) or reconnection after an
-                    // error: refresh. Same folder and everything fine: nothing to do.
-                    if (previous == null || sourceIdOf(previous) != sourceIdOf(connected) ||
-                        repo.status.value is ScanStatus.Offline
-                    ) {
-                        repo.refresh(connected)
-                    }
-                    pop()
-                },
-            )
+            is Screen.NetworkLogin -> loginFields?.let { fields ->
+                NetworkLoginScreen(
+                    fields = fields,
+                    saved = server,
+                    // One connection at a time: the previous one is closed before a new one is made.
+                    newBrowser = {
+                        closeBrowser()
+                        SmbBrowser().also { browser = it }
+                    },
+                    onSignedIn = {
+                        signedIn = it
+                        open(Screen.NetworkExplorer(fields.host))
+                    },
+                )
+            }
+            is Screen.NetworkExplorer -> {
+                val fields = loginFields
+                val login = signedIn
+                val connection = browser
+                if (fields != null && login != null && connection != null) {
+                    NetworkExplorerScreen(
+                        fields = fields,
+                        login = login,
+                        browser = connection,
+                        saved = server,
+                        saveFailed = saveFailed,
+                        onUseFolder = ::useFolder,
+                    )
+                }
+            }
             is Screen.Browser -> server?.let { current ->
                 BrowserScreen(
                     server = current,

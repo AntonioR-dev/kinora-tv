@@ -9,7 +9,7 @@ Menu names can differ slightly between Windows versions and languages. The names
 3. **Dedicated user.** Create a local user, for example `firetv`, with a password: Settings > Accounts > Other users (or Family & other users) > Add account > "I don't have this person's sign-in information" > "Add a user without a Microsoft account".
    - This way you do not store your Microsoft account password on the stick. A Windows PIN does not work for SMB.
 4. **Folder.** Right-click the folder with your videos > Properties > Sharing > **Advanced Sharing**. Tick "Share this folder" and give it a name (for example `Video`). Under Permissions, remove `Everyone` and add only `firetv` with **Read**. On the Security tab, check that `firetv` can read the folder.
-5. **What not to turn on:** SMB 1.0 and guest access. Leave SMB signing enabled.
+5. **What not to turn on:** SMB 1.0 and guest access (the app's *Sign in as guest* option is meant for NAS devices; on Windows keep using the dedicated user). Leave SMB signing enabled. You do not need to remember a path: the app lists the shares of the PC and you choose the folder in its explorer.
 6. **Name and address.** In Command Prompt run `hostname` and `ipconfig`. It is a good idea to give the PC a fixed IP address in your router (a DHCP reservation).
 7. **Sleep.** If the PC goes to sleep, your library cannot be reached.
 

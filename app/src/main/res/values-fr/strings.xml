@@ -7,13 +7,10 @@
     <string name="settings">Paramètres</string>
     <string name="network">Réseau</string>
     <string name="field_host">PC (IP ou nom)</string>
-    <string name="field_share">Partage</string>
-    <string name="field_folder">Dossier</string>
     <string name="field_username">Nom d’utilisateur</string>
     <string name="field_password">Mot de passe</string>
     <string name="field_domain">Domaine (facultatif)</string>
     <string name="password_saved">Enregistré</string>
-    <string name="connect">Se connecter et définir par défaut</string>
     <string name="connecting">Connexion…</string>
     <string name="loading">Chargement…</string>
     <string name="retry">Réessayer</string>
@@ -22,7 +19,7 @@
     <string name="speed_test">Test de débit</string>
     <string name="speed_running">Mesure en cours, environ une minute…</string>
     <string name="speed_done">Test terminé</string>
-    <string name="error_missing">Renseignez le PC, le partage, le nom d’utilisateur et le mot de passe.</string>
+    <string name="error_missing">Saisissez l’utilisateur et le mot de passe, ou activez l’accès invité.</string>
     <string name="error_guest">Le PC n’a accordé qu’un accès invité. Vérifiez le nom d’utilisateur et le mot de passe.</string>
     <string name="error_host">PC introuvable. Vérifiez le nom ou utilisez l’adresse IP.</string>
     <string name="error_unreachable">Le PC ne répond pas. Est-il allumé et sur le même réseau ?</string>
@@ -31,6 +28,13 @@
     <string name="error_share">Partage introuvable. Vérifiez le nom.</string>
     <string name="error_folder">Dossier ou fichier introuvable sur le partage.</string>
     <string name="error_generic">Impossible de se connecter au PC.</string>
+    <string name="error_guest_refused">Ce PC n’autorise pas l’accès invité. Désactivez-le et connectez-vous avec un utilisateur.</string>
+    <string name="error_shares">Connecté, mais la liste des dossiers partagés n’est pas disponible.</string>
+    <string name="error_locked">Compte verrouillé. Patientez ou déverrouillez-le sur le PC.</string>
+    <string name="error_blank_password">Windows n’autorise pas la connexion réseau des comptes sans mot de passe.</string>
+    <string name="error_password_expired">Le mot de passe a expiré. Changez-le sur le PC.</string>
+    <string name="error_denied_folder">Vous n’avez pas l’autorisation d’ouvrir ce dossier.</string>
+    <string name="error_slow">Le PC met trop de temps à répondre.</string>
     <string name="error_audio">Le format audio de cette vidéo n’est pas encore pris en charge.</string>
     <string name="discovery_running">Recherche…</string>
     <string name="discovery_empty">Aucun PC trouvé. Vérifiez qu’il est allumé et que le partage de fichiers est activé.</string>
@@ -40,7 +44,7 @@
     <string name="network_found">Ordinateurs trouvés</string>
     <string name="network_manual">Ajouter manuellement</string>
     <string name="manual_title">Nouvelle connexion</string>
-    <string name="manual_subtitle">Saisissez le PC, le partage et les identifiants</string>
+    <string name="manual_subtitle">Saisissez le nom ou l’adresse IP du PC</string>
     <string name="host_smb_open">Partage SMB activé</string>
     <string name="open">Ouvrir</string>
     <string name="verify">Tester la connexion</string>
@@ -54,5 +58,29 @@
     <string name="remove_message">Supprimer le dossier enregistré ? Le mot de passe enregistré sera effacé et vous devrez le saisir à nouveau.</string>
     <string name="remove_yes">Supprimer et effacer le mot de passe</string>
     <string name="cancel">Annuler</string>
-    <string name="replace_note">L’enregistrement remplacera le dossier déjà enregistré.</string>
+    <string name="login_guest">Se connecter en invité</string>
+    <string name="login_connect">Se connecter</string>
+    <string name="explorer_use_folder">Utiliser comme dossier de la bibliothèque</string>
+    <string name="explorer_current_folder">Dossier actuel de la bibliothèque</string>
+    <string name="explorer_shares">Dossiers partagés</string>
+    <plurals name="explorer_folders">
+        <item quantity="one">%1$d dossier</item>
+        <item quantity="many">%1$d dossiers</item>
+        <item quantity="other">%1$d dossiers</item>
+    </plurals>
+    <plurals name="explorer_videos">
+        <item quantity="one">%1$d vidéo</item>
+        <item quantity="many">%1$d vidéos</item>
+        <item quantity="other">%1$d vidéos</item>
+    </plurals>
+    <string name="error_save">Impossible d’enregistrer le dossier. Réessayez.</string>
+    <string name="explorer_empty">Aucun sous-dossier.</string>
+    <string name="explorer_capped">Affichage des %1$d premiers dossiers</string>
+    <string name="explorer_enter_share">Saisir le nom du partage</string>
+    <string name="replace_title">Remplacer le dossier de la bibliothèque ?</string>
+    <string name="replace_body">Les films et séries seront réanalysés depuis le nouveau dossier. L’état vu et la progression sont conservés.</string>
+    <string name="replace_yes">Remplacer</string>
+    <string name="network_change_folder">Changer de dossier</string>
+    <string name="explorer_loading">Chargement…</string>
+    <string name="explorer_retry">Réessayer</string>
 </resources>

@@ -88,7 +88,7 @@ private fun ownAddress(context: Context): String? {
         ?.hostAddress
 }
 
-private fun reverseName(address: String): String? =
+internal fun reverseName(address: String): String? =
     runCatching { InetAddress.getByName(address).canonicalHostName }
         .getOrNull()
         ?.takeIf { it != address }

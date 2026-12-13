@@ -59,7 +59,7 @@ Recognition: file and folder names (title, year, `SxxEyy`) + the file's internal
 
 Windows PC discovery: scan of port 445 on the subnet as the main method, name via NetBIOS when available, manual entry of an IP or name always possible. mDNS `_smb._tcp` postponed to NAS/Mac support (Windows normally does not publish it: to be verified).
 
-Access: username and password (a dedicated read-only local user is recommended). No guest access.
+Access: username and password (a dedicated read-only local user is recommended). Guest access is allowed only when the user turns it on (opt-in, for NAS devices); the app never accepts a guest session the user did not ask for.
 
 F1 test: record the sustained read speed; a high-bitrate 4K file can require 50-100 Mbps. smbj read buffer and prefetching to be sized on this measurement.
 

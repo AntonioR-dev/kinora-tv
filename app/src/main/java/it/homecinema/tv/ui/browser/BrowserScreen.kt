@@ -27,6 +27,7 @@ import it.homecinema.tv.data.smb.SmbEntry
 import it.homecinema.tv.data.smb.SmbManager
 import it.homecinema.tv.data.smb.SmbServer
 import it.homecinema.tv.data.smb.smbErrorMessage
+import it.homecinema.tv.data.smb.smbLogDescription
 import it.homecinema.tv.ui.components.InitialFocus
 import it.homecinema.tv.ui.components.MenuRow
 import it.homecinema.tv.ui.components.ScreenScaffold
@@ -67,8 +68,8 @@ fun BrowserScreen(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.w("FilmPerf", "smb list failed: ${e.javaClass.simpleName}: ${e.message}")
-            Listing.Failed(smbErrorMessage(e))
+            Log.w("FilmPerf", "smb list failed: ${smbLogDescription(e)}")
+            Listing.Failed(smbErrorMessage(e, server.guest))
         }
     }
 

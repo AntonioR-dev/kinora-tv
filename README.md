@@ -40,7 +40,9 @@ logos come from [TMDB](https://www.themoviedb.org/) and belong to their respecti
 - Plays video files from an **SMB2/SMB3 share** (Windows PC, NAS, Samba). Nothing is uploaded anywhere:
   your files are streamed directly from your own machine.
 - **Automatic PC discovery** on the local network (port 445 scan) or manual entry of an address or name.
-  Credentials are stored encrypted with the Android Keystore.
+  After signing in you **pick the folder in a built-in explorer** (shares, then folders): no paths to type.
+  **Guest access** is available for NAS devices that allow it. Credentials are stored encrypted with the
+  Android Keystore.
 - **Automatic library scan**: movies and TV shows are recognised from folder and file names
   (title, year, `SxxEyy`), including multi-episode files, specials and movie collections.
 - **Metadata and artwork from TMDB**: posters, backdrops, title logos, overviews, genres, content
@@ -76,8 +78,9 @@ This is an alpha. Known gaps, all planned:
 
 - **Settings** menu is unfinished: it has *Network*, *External databases* (*TMDb*: API key and metadata language;
   *TheIntroDB*: skip intro / recap on or off) and *Language / Lingua*, with very few options.
-- **Network** screen is a first version: it works for one saved folder, but discovery, editing and error
-  messages need polish.
+- **Network**: one saved library folder, chosen in the built-in explorer. The explorer lists disk shares and
+  folders only (no files, no hidden or administrative shares) and shows at most 1000 folders per location.
+  Changing the folder re-signs in and rescans; watched status and progress are kept for the titles that are recognised again (they are stored by title, not by folder).
 - **Single share, single profile.** Multiple profiles and multiple sources are not supported yet.
 - **SMB only**: no NFS, WebDAV, UPnP/DLNA, Jellyfin or Plex sources.
 - **No external subtitle files** (`.srt`, `.ass`) yet; only subtitles embedded in the video file.
@@ -130,8 +133,8 @@ API key (*Settings → API*), then in Kinora open **Menu → Settings → Extern
 **API Key (v3)**. Without a key the library still works, but without posters and metadata.
 
 ### 4. Connect to your share
-**Menu → Settings → Network**: pick the computer found on your network (or add it manually), enter the
-share name and credentials, and let the first scan finish.
+**Menu → Settings → Network**: pick the PC, sign in (or use guest access), browse to your videos folder and
+press **Use as library folder**. Let the first scan finish.
 
 ## Building from source
 
@@ -152,7 +155,7 @@ Next steps, in rough order:
 
 1. **Fix:** on the Home, moving focus up from the TV Shows row lands on a movie further along the Movies row instead of the tile directly above.
 2. **Localization:** native-speaker review of the Spanish, German and French drafts, and further languages on request.
-3. **Network screen:** polish and better diagnostics.
+3. **Network screen:** better diagnostics.
 4. **Settings:** many more options.
 5. **Subtitles:** more options (size, background, delay/advance).
 6. **Launch animation:** a very short logo animation (video) when the app opens, or a static logo.
