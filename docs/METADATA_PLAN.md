@@ -22,7 +22,7 @@ Reference photos (kept locally in `docs/reference/`, not in the repository; open
 ## 1. Design specification
 Base: 1920×1080 at 320 dpi = **960×540 dp**; safe margins 48 dp at the sides, 27 at top/bottom (usable area 864×486 dp).
 
-**Typography** (Theme.kt, Inter): `displaySmall` 40 sp Bold (−0.5) title without logo; `headlineMedium` 28 Bold; `titleLarge` 22 SemiBold row titles; `titleMedium` 18 Medium list rows; `bodyLarge` 16 Regular line height 22 overviews; `bodyMedium` 14; `titleSmall` 14 Medium; `labelLarge` 14 SemiBold tabs/buttons; `labelMedium` 12 SemiBold badges/A–Z index; `bodySmall` 12 character/year. No text < 12 sp.
+**Typography** (Theme.kt, Inter): `displaySmall` 36 sp Bold (−0.5) title without logo; `headlineMedium` 26 Bold; `titleLarge` 20 SemiBold row titles; `titleMedium` 17 Medium list rows; `bodyLarge` 16 Regular line height 22 overviews; `bodyMedium` 14; `titleSmall` 14 Medium; `labelLarge` 14 SemiBold tabs/buttons; `labelMedium` 12 SemiBold badges/A–Z index; `bodySmall` 12 character/year. No text < 12 sp.
 **New colors:** `Scrim = Black`; `Glass = Color(0x99_2C2C2E)` unselected round buttons; `Track = Color(0x4DFFFFFF)` bar track.
 **Focus:** tile scales 1.08 + `Light` border 2 dp (tv-material Card/Border); buttons/tabs/index entries: from `Glass` to `Light` background with `Dark` text, scale 1.05. Animations only via `graphicsLayer` 150–250 ms; no animated shadows or blurs.
 **Backdrops (modest CPU, API 28, no RenderEffect):**
@@ -31,7 +31,7 @@ Base: 1920×1080 at 320 dpi = **960×540 dp**; safe margins 48 dp at the sides, 
 - Backdrop change: preload with `imageLoader.execute` and switch only after success (no black flash); `Crossfade(tween(800))` on two layers.
 
 ### 1.1 Home (photo 6)
-1. Top bar y 27, h 44 dp: round 44 dp burger on the left; pill tabs HOME/MOVIES/TV SHOWS in the center (selected `Raised`, focused `Light`); on the right a 12 sp status line (only during scan/matching/network or TMDb problems), replacing `LibraryStatusLine` at full width.
+1. Top bar y 27, h 36 dp (inside a 44 dp band): round 36 dp burger on the left; pill tabs HOME/MOVIES/TV SHOWS in the center (selected `Raised`, focused `Light`); on the right a status pill (`labelLarge`, 36 dp tall) (only during scan/matching/network or TMDb problems), replacing `LibraryStatusLine` at full width.
 2. Hero area (HOME section only) y 96–280: logo in a box max 380×120 dp at the bottom left; below it, at 12 dp, a data line `bodyMedium` ("2025 · Thriller · 1 h 34 min" / "3 seasons"); it never takes focus.
 3. Rows: `LazyColumn` 250 dp high at the bottom (y 290–540). A row = 236 dp: title `titleLarge` (28 dp), **112×168 dp** poster, title on 1 line with ellipsis, year `bodySmall`. One full row + the header of the next is visible. Row change: `animateScrollToItem` 250 ms; backdrop stays still. Spacing 20 dp (~6.5 tiles).
 Rows (empty ones hidden): **Continue watching** (16:9 tiles 208×117 dp, still or `w780` backdrop, 4 dp bar, below "S1 E3 · Title" or the movie title); **Movies** (20 most recent); **TV Shows** (20 most recent); **Favorites** (movies+shows by date added).
@@ -53,7 +53,7 @@ Rows (empty ones hidden): **Continue watching** (16:9 tiles 208×117 dp, still o
 
 ### 1.4 Movie detail (photos 3 and 2)
 Fixed `BackdropLayer`; two "pages" with `translationY` animated over 250 ms.
-- **Page A:** round 44 dp "…" on the right (y 27, x 868); logo in a 420×140 box at y 40; 20 dp below, the data line: rating badge (rectangle, 4 dp corners, 1 dp border, 12 sp text), "★ 6.4", year, "1 h 34 min", ≤ 3 genres separated by " · "; overview `bodyLarge` ≤ 4 lines, 560 dp wide; source line `labelMedium` ("4K", "HDR10"/"DV", "DTS 5.1" badges; audio icon "ITA, ENG"; subtitles icon "ITA"; "2 versions" if more than one file); actions at y ~400: primary pill h 48 with 28 inner margin ("▶ Play" / "▶ Resume" + "42 min left"), 48 dp round buttons: favorite (empty/filled bookmark), watched (circle with check), "restart" only with progress, versions only if more than one file.
+- **Page A:** round 36 dp "…" on the right (y 27, x 868); logo in a 420×140 box at y 40; 20 dp below, the data line: rating badge (rectangle, 4 dp corners, 1 dp border, 12 sp text), "★ 6.4", year, "1 h 34 min", ≤ 3 genres separated by " · "; overview `bodyLarge` ≤ 4 lines, 560 dp wide; source line `labelMedium` ("4K", "HDR10"/"DV", "DTS 5.1" badges; audio icon "ITA, ENG"; subtitles icon "ITA"; "2 versions" if more than one file); actions at y ~400: primary pill h 40 with 22 inner margin ("▶ Play" / "▶ Resume" + "42 min left"), 40 dp round buttons: favorite (empty/filled bookmark), watched (circle with check), "restart" only with progress, versions only if more than one file.
 - **Page B** (−300 dp): the logo stays, other data at alpha 0; "Cast" `titleLarge`; `LazyRow` of 96 dp circles (`w185`), name `titleSmall` 1 line 120 wide, character `bodySmall` gray, spacing 24, ≤ 15.
 - Focus: entry Play; right/left along the actions; up from an action = "…"; down = cast (page B); up from the cast = actions; the circles take focus but OK does nothing; Back closes the page and focus returns to the originating tile.
 - "…" panel (`SidePanel` on the right, 360 dp): file info (name, size, badges); Mark as unwatched (if watched); Remove progress; Fix match: disabled "coming soon" (F3).

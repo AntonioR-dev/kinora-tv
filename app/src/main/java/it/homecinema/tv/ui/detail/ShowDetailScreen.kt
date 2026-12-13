@@ -50,6 +50,7 @@ import it.homecinema.tv.ui.components.MetaLine
 import it.homecinema.tv.ui.components.RoundIconButton
 import it.homecinema.tv.ui.components.ScrimStyle
 import it.homecinema.tv.ui.components.TitleLogo
+import it.homecinema.tv.ui.theme.ChromeHeight
 import it.homecinema.tv.ui.theme.Dark
 import it.homecinema.tv.ui.theme.Light
 import it.homecinema.tv.user.model.MediaRef
@@ -58,12 +59,13 @@ import it.homecinema.tv.user.model.MediaRef
 private const val OVERVIEW_FADE_MS = 150
 
 /**
- * Page B slide for the show: the cast is the only content of page B (the 48 dp button row and its 28 dp
- * spacer moved to the top right), so the slide is [PAGE_SHIFT] minus those 76 dp: the cast stays where it was.
+ * Page B slide for the show: the cast is the only content of page B (the button row and its spacer moved
+ * to the top right), so the slide is shorter than [PAGE_SHIFT] (300 dp) and the cast ends at the same y as
+ * the movie cast. Literal 224 dp: recheck it if the movie column (button height, spacers) changes.
  */
-private val SHOW_PAGE_SHIFT = PAGE_SHIFT - 76.dp
+private val SHOW_PAGE_SHIFT = 224.dp
 
-/** Height of a 3-line overview (`bodyLarge`, line height 22). */
+/** Height of a 3-line overview: 3 x 22 sp (`bodyLarge` line height) = 66 dp; update if that line height changes. */
 private val OVERVIEW_3_LINES = 66.dp
 
 /**
@@ -273,7 +275,7 @@ fun ShowDetailScreen(
                     if (model.isFavorite) R.string.detail_favorite_remove else R.string.detail_favorite_add,
                 ),
                 onClick = onToggleFavorite,
-                size = 44.dp,
+                size = ChromeHeight,
                 modifier = Modifier
                     .focusRequester(favFocus)
                     .focusProperties {
@@ -289,7 +291,7 @@ fun ShowDetailScreen(
                     if (model.allWatched) R.string.detail_show_unwatched_label else R.string.detail_show_watched_label,
                 ),
                 onClick = { onSetWatched(allRefs, !model.allWatched) },
-                size = 44.dp,
+                size = ChromeHeight,
                 modifier = Modifier
                     .focusRequester(checkFocus)
                     .focusProperties {
@@ -303,7 +305,7 @@ fun ShowDetailScreen(
                 icon = R.drawable.ic_more_horiz,
                 contentDescription = stringResource(R.string.detail_more),
                 onClick = { moreOpen = true },
-                size = 44.dp,
+                size = ChromeHeight,
                 modifier = Modifier
                     .focusRequester(moreFocus)
                     .focusProperties {

@@ -150,14 +150,13 @@ Developers may add `tmdb.apiKey=<your key>` to `local.properties` to embed a dev
 
 Next steps, in rough order:
 
-1. **Visual style review:** the Home/Film/Series tab selector and the side-menu (burger) button are too large and not consistent with the rest of the style; shrink them and align them with the app's look. Same for the grid/list view selector. More generally, slightly reduce the size of buttons and of text throughout the app.
-2. **Fix:** on the Home, moving focus up from the TV Shows row lands on a movie further along the Movies row instead of the tile directly above.
-3. **Localization:** native-speaker review of the Spanish, German and French drafts, and further languages on request.
-4. **Network screen:** polish and better diagnostics.
-5. **Settings:** many more options.
-6. **Subtitles:** more options (size, background, delay/advance).
-7. **Launch animation:** a very short logo animation (video) when the app opens, or a static logo.
-8. **Home:** a "next episode" suggestion for the series being watched.
+1. **Fix:** on the Home, moving focus up from the TV Shows row lands on a movie further along the Movies row instead of the tile directly above.
+2. **Localization:** native-speaker review of the Spanish, German and French drafts, and further languages on request.
+3. **Network screen:** polish and better diagnostics.
+4. **Settings:** many more options.
+5. **Subtitles:** more options (size, background, delay/advance).
+6. **Launch animation:** a very short logo animation (video) when the app opens, or a static logo.
+7. **Home:** a "next episode" suggestion for the series being watched.
 
 Further ideas: external subtitle files, automatic refresh-rate matching, multiple profiles, more source
 types, trailers.

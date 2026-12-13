@@ -43,7 +43,24 @@ Legibility changes:
 - `onSurfaceVariant` goes from `#C7C7CC` to **`#D1D1D6`**.
 - Reason: grey 12 sp text gets soft after the 2× upscale.
 
-Reminder: the Home column adds up to exactly 540 dp (27 + 44 + 25 + 184 + 10 + 250).
+Reminder: the Home column adds up to exactly 540 dp (27 + 44 + 25 + 184 + 10 + 250; the 44 dp top band holds the 36 dp bar plus an 8 dp spacer).
+
+### Style review (Dec 2026)
+
+Type scale tightened: `displaySmall` 36, `headlineMedium` 26, `titleLarge` 20, `titleMedium` 17 (the rest unchanged). Sizes live in `ui/theme/Dimens.kt`:
+
+| Token | Value | Used by |
+|---|---|---|
+| `ChromeHeight` | 36 dp | tab bar, burger, status pill, view toggle, detail round buttons |
+| `ChromeInset` | 3 dp | frame around tabs / toggle bubbles |
+| `ChromeInnerHeight` | 30 dp | tab, toggle bubble |
+| `ChromeIconSize` / `ChromeInnerIconSize` | 18 / 16 dp | burger / toggle icons |
+| `ChromeTabPadding` | 18 dp | tab horizontal padding |
+| `GlassStrokeWidth` | 1 dp | glass outlines |
+| `TopBandHeight` | 44 dp | Home band reserved for the bar |
+| `ActionHeight` / `ActionIconSize` / `ActionPaddingH` | 40 / 18 / 22 dp | `PillButton`, `RoundIconButton` default |
+
+Focus chips: 12 sp SemiBold, padding 10×4. The detail-page cast keeps its y (spacer 56 + 8 dp on the movie page, literal 224 dp slide on the show page).
 
 ### 1. 4K / images
 
@@ -72,33 +89,33 @@ Logos keep `DarkLogoTintTransformation`. Because of the transformation they are 
 
 The `TabRow` stays; it gives tested focus restore and pill animation. The signature of `TopBar` does not change.
 
-**Size: the bar stays exactly 44 dp tall.** At 48 dp the Home rows get clipped.
+**Size: the bar is 36 dp tall** (`ChromeHeight`), inside the 44 dp top band of Home (an 8 dp spacer follows it, so the rows below do not move). At 48 dp the Home rows get clipped.
 
 Container:
-- `TabRow` modifier: `.background(BarGlass, CircleShape).border(1.dp, GlassStroke, CircleShape).padding(4.dp)`, with `containerColor = Transparent`.
+- `TabRow` modifier: `.background(BarGlass, CircleShape).border(1.dp, GlassStroke, CircleShape).padding(3.dp)`, with `containerColor = Transparent`.
 - While the row has focus the container fill becomes `BarGlassFocused` and the outline becomes `Light` at 35%, animated over 150 ms. tv-material can't scale tabs, so this is how focus on the bar shows.
 
 Tabs:
-- 36 dp tall, 22 dp horizontal padding.
-- Text: `labelLarge.copy(fontSize = 16.sp)`, SemiBold.
+- 30 dp tall (`ChromeInnerHeight`), 18 dp horizontal padding.
+- Text: plain `labelLarge` (14 sp), SemiBold.
 
 Tab states:
 
 | State | Pill | Text |
 |---|---|---|
 | Idle | none | Light at 80% |
-| **Selected, focus elsewhere** | **solid Light pill** (`PillIndicator inactiveColor = Light.copy(alpha = 0.88f)`) | `Dark` |
+| **Selected, focus elsewhere** | faint pill (`PillIndicator inactiveColor = SelectedFaint`) | `Light` |
 | Focused (tabs select on focus, so focused is always selected) | Light 100% (`activeColor = Light`) | `Dark` |
 
-The content colours need `selectedContentColor = Dark` and `focusedSelectedContentColor = Dark`.
+The content colours: `selectedContentColor = Light` (faint pill) and `focusedSelectedContentColor = Dark` (solid pill).
 
 Burger button:
-- A private 44 dp circle in `TopBar.kt`, filled with `BarGlass` and `GlassStroke`.
+- A private 36 dp circle in `TopBar.kt` (18 dp icon), filled with `BarGlass` and `GlassStroke`.
 - Focused: Light fill, Dark icon, scale 1.05.
-- `RoundIconButton` in `Buttons.kt` is not touched.
+- `RoundIconButton` in `Buttons.kt` is separate (default size 40 dp, `ActionHeight`).
 
 Status line (`SRC/ui/library/LibraryStatusLine.kt`, compact branch only):
-- The `Text` gets `.background(BarGlass, CircleShape).padding(horizontal = 14.dp, vertical = 7.dp)`.
+- The text sits in a 36 dp tall pill (`ChromeHeight`), centred: `.height(36.dp).background(BarGlass, CircleShape).border(1.dp, GlassStroke, CircleShape).padding(horizontal = 14.dp)`, `labelLarge`.
 - Text colour `Light` at 85%.
 - The pill only appears when there is text.
 
@@ -120,7 +137,7 @@ Blur: not possible on API 28 (no `RenderEffect`). The solid 78% glass gives abou
 
 **Order (default fallback A, superseded on 11 Dec 2026: one alphabetical list, no "Other titles" header, see the follow-up at the end):**
 1. All eligible titles, alphabetical.
-2. A header cell "Other titles" spanning all 28 columns: `titleMedium` 18 sp, Light at 80%, 12 dp top padding, not focusable.
+2. A header cell "Other titles" spanning all 28 columns: `titleMedium` 17 sp, Light at 80%, 12 dp top padding, not focusable.
 3. The remaining entries as posters (with the collection badge), alphabetical.
 
 If there are no wide tiles, the header is omitted. If everything is eligible, there are no posters.
@@ -141,7 +158,7 @@ If there are no wide tiles, the header is omitted. If everything is eligible, th
 - Focus restore uses the view's own key→index map; the header shifts indices.
 
 **View toggle (`SRC/ui/components/ViewToggle.kt`):**
-- Still one focusable element; three 36 dp icons: list, grid, `ic_view_wide`.
+- Still one focusable element; a 96×36 dp pill (`BarGlass` + `GlassStroke` border, 3 dp inset) with three 30 dp bubbles and 16 dp icons: list, grid, `ic_view_wide`.
 - OK or MENU cycles List → Grid → Tiles → List.
 - The choice is saved per section.
 
@@ -163,9 +180,9 @@ New files only, drawn in Compose over the `PlayerView`, which keeps its `Surface
 - Never text up there.
 
 **Title block** (bottom-left, x 48, max width 540 dp, its bottom edge at y 444):
-- Episode: a small line "Show · S1 E3" (15 sp Medium, Light at 80%), 2 dp gap, then the episode title in 28 sp Bold Light (`headlineMedium`), one line with ellipsis.
-- Movie: just the title, 28 sp Bold.
-- Browser (file name without extension): 22 sp SemiBold.
+- Episode: a small line "Show · S1 E3" (15 sp Medium, Light at 80%), 2 dp gap, then the episode title in 26 sp Bold Light (`headlineMedium`), one line with ellipsis.
+- Movie: just the title, 26 sp Bold.
+- Browser (file name without extension): 20 sp SemiBold.
 
 **Button row** (right-aligned to x 912, vertically centred on the last title line, about y 428):
 - Four 40 dp circles with 10 dp gaps and 22 dp icons, left to right: **Speed** (`ic_speed`), **Subtitles** (`ic_subtitles`), **Audio** (`ic_audio`), **Aspect ratio** (`ic_aspect_ratio`).
@@ -850,8 +867,8 @@ User decisions after trying it on the stick: "put everything together and crop t
 - After a language change the activity is recreated and the app reopens on the top-level Settings.
 
 ## Show detail screen: top-right buttons and pages
-- **Page A**: logo, data row, overview, season tabs and episode row. **Page B** (down from the episodes, a slide of `PAGE_SHIFT - 76 dp` = 224 dp) is **the cast only**.
-- **Top-right button group**: three `RoundIconButton`s of 44 dp, 12 dp apart, at top 27 dp / end `SAFE_H`. Left to right: *bookmark* (`ic_bookmark`, `ic_bookmark_fill` when favorite; label "Add to / Remove from Favorites"), *check* (`ic_check`, `ic_check_circle_fill` when every episode is watched, chosen by `DetailLogic.showWatchedIcon`; label "Mark as watched / unwatched", `detail_show_watched_label` / `detail_show_unwatched_label`) and *"..."* (opens the show options panel, which keeps its own "Mark show as watched" item). Each shows its label on focus (`FocusLabelHost`).
+- **Page A**: logo, data row, overview, season tabs and episode row. **Page B** (down from the episodes, a slide of a literal 224 dp) is **the cast only**.
+- **Top-right button group**: three `RoundIconButton`s of 36 dp (`ChromeHeight`), 12 dp apart, at top 27 dp / end `SAFE_H`. Left to right: *bookmark* (`ic_bookmark`, `ic_bookmark_fill` when favorite; label "Add to / Remove from Favorites"), *check* (`ic_check`, `ic_check_circle_fill` when every episode is watched, chosen by `DetailLogic.showWatchedIcon`; label "Mark as watched / unwatched", `detail_show_watched_label` / `detail_show_unwatched_label`) and *"..."* (opens the show options panel, which keeps its own "Mark show as watched" item). Each shows its label on focus (`FocusLabelHost`).
 - **Focus graph**: bookmark, check and "..." — Left/Right move along the group, ends and Up are `Cancel`. `topDown` (Down from all three) = the selected season tab if there is a season, else the cast, else `Cancel`. Season tabs: Up = bookmark. Episodes: Up = season tab, Down = cast (or `Cancel` with no cast). Cast: Up = episode row (bookmark if the show has no season). With no episodes the screen opens on the bookmark (`InitialFocus(..., reset = true)`).
 - The page-B "Favorites" and "Mark show as watched" pills (and the `detail_favorites` string) are gone. The movie screen keeps its layout, but it now hosts a `FocusLabelHost` and its round icon buttons (favorite, watched, restart, versions, "...") show focus labels below them.
 
@@ -859,5 +876,5 @@ User decisions after trying it on the stick: "put everything together and crop t
 - `FocusLabelHost` (screen root) provides `LocalFocusLabels` and draws a single label layer as its last child, so no parent clips it (no Popup/Dialog). `Modifier.focusLabel(text, placement, focused)` registers a button.
 - Placement: `Below` (default: detail screens, top bar menu and view toggle) or `Above` (player controls). The chip is centred on the button and kept inside a 48 dp safe margin; text longer than the safe band is ellipsized on one line.
 - Timing: the label appears only after 450 ms of steady focus on the same button (`LABEL_DELAY_MS`), fades in over 150 ms and out over 100 ms. Moving focus between adjacent buttons fades the old label out and shows the new one only after the delay.
-- Look: `PopupGlass` chip with a `GlassStroke` border, 8 dp corners, 13 sp text.
+- Look: `PopupGlass` chip with a `GlassStroke` border, 8 dp corners, 12 sp `labelMedium` text, padding 10×4.
 - Buttons with labels: round icon buttons on the movie and show detail screens (via `RoundIconButton.labelPlacement`), the top bar menu button, the view toggle and the player controls.

@@ -26,6 +26,9 @@ import androidx.tv.material3.IconButtonDefaults
 import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import it.homecinema.tv.ui.theme.ActionHeight
+import it.homecinema.tv.ui.theme.ActionIconSize
+import it.homecinema.tv.ui.theme.ActionPaddingH
 import it.homecinema.tv.ui.theme.Dark
 import it.homecinema.tv.ui.theme.Glass
 import it.homecinema.tv.ui.theme.Light
@@ -34,7 +37,7 @@ import it.homecinema.tv.ui.theme.Light
 internal const val FOCUSED_BUTTON_SCALE = 1.05f
 
 /**
- * Pill button 48 dp tall, 28 dp inner padding.
+ * Pill button [ActionHeight] (40 dp) tall, [ActionPaddingH] (22 dp) horizontal padding.
  * [primary]: light ([Light]) with dark text; at rest it is slightly transparent, when focused
  * it becomes solid, scales up and gets a light outer border (it stays recognizable even though it is
  * already light). Non-primary: from [Glass] to [Light] with [Dark] text.
@@ -70,7 +73,7 @@ fun PillButton(
     }
     Button(
         onClick = onClick,
-        modifier = modifier.heightIn(min = 48.dp),
+        modifier = modifier.heightIn(min = ActionHeight),
         scale = ButtonDefaults.scale(focusedScale = FOCUSED_BUTTON_SCALE),
         glow = ButtonDefaults.glow(),
         shape = ButtonDefaults.shape(shape = CircleShape),
@@ -83,15 +86,15 @@ fun PillButton(
         } else {
             ButtonDefaults.border(border = Border.None, focusedBorder = Border.None)
         },
-        contentPadding = PaddingValues(horizontal = 28.dp, vertical = 12.dp),
+        contentPadding = PaddingValues(horizontal = ActionPaddingH, vertical = 8.dp),
     ) {
         if (icon != null) {
-            Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(10.dp))
+            Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(ActionIconSize))
+            Spacer(Modifier.width(8.dp))
         }
         Text(text, style = MaterialTheme.typography.labelLarge, maxLines = 1)
         if (supporting != null) {
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(8.dp))
             Text(
                 supporting,
                 style = MaterialTheme.typography.bodyMedium,
@@ -105,7 +108,7 @@ fun PillButton(
 
 /**
  * Round icon-only button (favorite, watched, "…", menu): from [Glass] to [Light] when focused,
- * icon from [Light] to [Dark], scale 1.05. The icon is half the diameter. While focused it shows its
+ * icon from [Light] to [Dark], scale 1.05. The icon is half the diameter (20 dp at the default [ActionHeight], 18 dp at 36 dp). While focused it shows its
  * [contentDescription] as a label at [labelPlacement] (null: none), see [focusLabel].
  */
 @Composable
@@ -114,7 +117,7 @@ fun RoundIconButton(
     contentDescription: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    size: Dp = 48.dp,
+    size: Dp = ActionHeight,
     labelPlacement: LabelPlacement? = LabelPlacement.Below,
 ) {
     IconButton(

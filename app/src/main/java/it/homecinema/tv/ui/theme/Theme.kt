@@ -88,12 +88,12 @@ private fun style(
     letterSpacing = letterSpacing,
 )
 
-// Scale from docs/METADATA_PLAN.md §1. No text below 12 sp.
+// Scale from docs/METADATA_PLAN.md §1 (tightened in the Dec 2026 style review: 36/26/20/17). No text below 12 sp.
 private val FilmTypography = Typography(
-    displaySmall = style(40, FontWeight.Bold, letterSpacing = (-0.5).sp), // title without a logo
-    headlineMedium = style(28, FontWeight.Bold),
-    titleLarge = style(22, FontWeight.SemiBold), // row titles
-    titleMedium = style(18, FontWeight.Medium), // list rows
+    displaySmall = style(36, FontWeight.Bold, letterSpacing = (-0.5).sp), // title without a logo
+    headlineMedium = style(26, FontWeight.Bold),
+    titleLarge = style(20, FontWeight.SemiBold), // row titles
+    titleMedium = style(17, FontWeight.Medium), // list rows
     titleSmall = style(14, FontWeight.Medium),
     bodyLarge = style(16, FontWeight.Normal, lineHeight = 22.sp), // plot summaries
     bodyMedium = style(14, FontWeight.Normal),

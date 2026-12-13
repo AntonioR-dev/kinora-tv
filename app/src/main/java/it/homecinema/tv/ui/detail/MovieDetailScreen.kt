@@ -41,6 +41,8 @@ import it.homecinema.tv.ui.components.MetaLine
 import it.homecinema.tv.ui.components.RoundIconButton
 import it.homecinema.tv.ui.components.ScrimStyle
 import it.homecinema.tv.ui.components.TitleLogo
+import it.homecinema.tv.ui.theme.ActionHeight
+import it.homecinema.tv.ui.theme.ChromeHeight
 import it.homecinema.tv.ui.theme.Dark
 import it.homecinema.tv.ui.theme.Light
 import it.homecinema.tv.ui.theme.Raised
@@ -153,7 +155,8 @@ fun MovieDetailScreen(
             }
             if (hasCast) {
                 // The "Cast" heading peeks out at the bottom of page A.
-                Spacer(Modifier.height(56.dp))
+                // 56 dp + the 8 dp the buttons lost (48 -> ActionHeight 40): the cast keeps the same y.
+                Spacer(Modifier.height(56.dp + (48.dp - ActionHeight)))
                 CastSection(
                     cast = model.cast,
                     rowFocus = castFocus,
@@ -174,7 +177,7 @@ fun MovieDetailScreen(
             icon = R.drawable.ic_more_horiz,
             contentDescription = stringResource(R.string.detail_more),
             onClick = { panel = MoviePanel.MORE },
-            size = 44.dp,
+            size = ChromeHeight,
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .padding(top = 27.dp, end = SAFE_H)
@@ -209,7 +212,7 @@ fun MovieDetailScreen(
     }
 }
 
-/** Height of a 4-line overview (`bodyLarge`, line height 22). */
+/** Height of a 4-line overview: 4 x 22 sp (`bodyLarge` line height) = 88 dp; update if that line height changes. */
 private val OVERVIEW_4_LINES = 88.dp
 
 /** Background without an image: dark gradient. */

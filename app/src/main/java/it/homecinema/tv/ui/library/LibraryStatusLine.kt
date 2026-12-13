@@ -3,10 +3,14 @@
 package it.homecinema.tv.ui.library
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -18,12 +22,15 @@ import it.homecinema.tv.R
 import it.homecinema.tv.library.model.ScanStatus
 import it.homecinema.tv.library.model.TmdbAvailability
 import it.homecinema.tv.ui.theme.BarGlass
+import it.homecinema.tv.ui.theme.ChromeHeight
+import it.homecinema.tv.ui.theme.GlassStroke
+import it.homecinema.tv.ui.theme.GlassStrokeWidth
 import it.homecinema.tv.ui.theme.Light
 
 /**
  * Library status line: scan progress or error, then the TMDb warning. Empty if there is nothing to say.
- * With [compact] (the TopBar's `status` slot): a single 13 sp line with short texts, in a glass
- * pill ([BarGlass]) that is present only when there is text; the scan takes precedence over the TMDb warning.
+ * With [compact] (the TopBar's `status` slot): a single `labelLarge` line with short texts, in a glass
+ * pill ([BarGlass] with a [GlassStroke] border, [ChromeHeight] tall) that is present only when there is text; the scan takes precedence over the TMDb warning.
  */
 @Composable
 fun LibraryStatusLine(
@@ -92,15 +99,21 @@ private fun CompactStatusText(status: ScanStatus, tmdb: TmdbAvailability, modifi
             TmdbAvailability.UNREACHABLE, TmdbAvailability.AVAILABLE -> stringResource(R.string.home_status_tmdb_unreachable)
         }
     }
-    Text(
-        text,
-        style = MaterialTheme.typography.bodySmall,
-        color = Light.copy(alpha = 0.85f),
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        // Pill like the tab bar (32 dp tall, inside the bar's 44 dp).
+    // Pill like the tab bar: same height as the bar ([ChromeHeight]), centered vertically.
+    Box(
         modifier = modifier
+            .height(ChromeHeight)
             .background(BarGlass, CircleShape)
-            .padding(horizontal = 14.dp, vertical = 7.dp),
-    )
+            .border(GlassStrokeWidth, GlassStroke, CircleShape)
+            .padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text,
+            style = MaterialTheme.typography.labelLarge,
+            color = Light.copy(alpha = 0.85f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }

@@ -9,7 +9,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -36,7 +35,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Border
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Icon
@@ -51,8 +49,14 @@ import androidx.tv.material3.Text
 import it.homecinema.tv.R
 import it.homecinema.tv.ui.theme.BarGlass
 import it.homecinema.tv.ui.theme.BarGlassFocused
+import it.homecinema.tv.ui.theme.ChromeHeight
+import it.homecinema.tv.ui.theme.ChromeIconSize
+import it.homecinema.tv.ui.theme.ChromeInnerHeight
+import it.homecinema.tv.ui.theme.ChromeInset
+import it.homecinema.tv.ui.theme.ChromeTabPadding
 import it.homecinema.tv.ui.theme.Dark
 import it.homecinema.tv.ui.theme.GlassStroke
+import it.homecinema.tv.ui.theme.GlassStrokeWidth
 import it.homecinema.tv.ui.theme.Light
 import it.homecinema.tv.ui.theme.SelectedFaint
 
@@ -66,8 +70,8 @@ enum class Section(@StringRes val label: Int) {
 private const val BAR_FOCUS_MS = 150
 
 /**
- * Top bar (h 44 dp) in Apple TV style: 44 dp round menu button on the left, sections in the center in a
- * glass pill ([BarGlass] with a [GlassStroke] border), optional [status] on the right (status
+ * Top bar (h [ChromeHeight], 36 dp) in Apple TV style: 36 dp round menu button on the left, sections in the center in a
+ * glass pill ([BarGlass] with a [GlassStroke] border, [ChromeInset] 3 dp around 30 dp tabs), optional [status] on the right (status
  * line, not focusable, at most 260 dp wide).
  * The selected section is a faint pill ([SelectedFaint], [Light] text) when focus is outside
  * the bar, and a solid one ([Light], [Dark] text) when the bar has focus; focus on the bar is also visible
@@ -97,12 +101,12 @@ fun TopBar(
         animationSpec = tween(BAR_FOCUS_MS),
         label = "barStroke",
     )
-    Box(modifier.fillMaxWidth().heightIn(min = 44.dp)) {
+    Box(modifier.fillMaxWidth().height(ChromeHeight)) {
         // First focusable child: the caller's `focusRequester` on the bar lands here, as before.
         MenuButton(onClick = onMenu, modifier = Modifier.align(Alignment.CenterStart))
         TabRow(
             selectedTabIndex = selected.ordinal,
-            // Glass pill: 4 + 36 (tab) + 4 = 44 dp; the border is only drawn.
+            // Glass pill: 3 + 30 (tab) + 3 = 36 dp; the border is only drawn.
             // When focus re-enters the bar it returns to the active section:
             // otherwise it would go to the nearest tab, changing section.
             modifier = Modifier
@@ -111,7 +115,7 @@ fun TopBar(
                 .drawBehind {
                     val radius = size.minDimension / 2
                     drawRoundRect(containerFill.value, cornerRadius = CornerRadius(radius))
-                    val stroke = 1.dp.toPx()
+                    val stroke = GlassStrokeWidth.toPx()
                     drawRoundRect(
                         containerStroke.value,
                         topLeft = Offset(stroke / 2, stroke / 2),
@@ -120,7 +124,7 @@ fun TopBar(
                         style = Stroke(stroke),
                     )
                 }
-                .padding(4.dp)
+                .padding(ChromeInset)
                 .onFocusChanged { rowFocused = it.hasFocus }
                 .focusRestorer(selectedTabFocus),
             containerColor = Color.Transparent,
@@ -160,12 +164,12 @@ fun TopBar(
                     ) {
                         Text(
                             stringResource(section.label),
-                            style = MaterialTheme.typography.labelLarge.copy(fontSize = 16.sp),
+                            style = MaterialTheme.typography.labelLarge,
                             maxLines = 1,
-                            // Fixed height: the bar must stay 44 dp.
+                            // Fixed height: the bar must stay 36 dp.
                             modifier = Modifier
-                                .height(36.dp)
-                                .padding(horizontal = 22.dp)
+                                .height(ChromeInnerHeight)
+                                .padding(horizontal = ChromeTabPadding)
                                 .wrapContentHeight(Alignment.CenterVertically),
                         )
                     }
@@ -186,14 +190,14 @@ fun TopBar(
 }
 
 /**
- * 44 dp round menu button of the bar: [BarGlass] glass with a [GlassStroke] border, [Light] icon;
- * when focused solid [Light], [Dark] icon, scale 1.05 (like [RoundIconButton], which stays as it is).
+ * 36 dp round menu button of the bar: [BarGlass] glass with a [GlassStroke] border, [Light] icon;
+ * when focused solid [Light], [Dark] icon, scale 1.05 (like [RoundIconButton]).
  */
 @Composable
 private fun MenuButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     IconButton(
         onClick = onClick,
-        modifier = modifier.size(44.dp).focusLabel(stringResource(R.string.menu)),
+        modifier = modifier.size(ChromeHeight).focusLabel(stringResource(R.string.menu)),
         scale = IconButtonDefaults.scale(focusedScale = FOCUSED_BUTTON_SCALE),
         glow = IconButtonDefaults.glow(),
         shape = IconButtonDefaults.shape(shape = CircleShape),
@@ -206,14 +210,14 @@ private fun MenuButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
             pressedContentColor = Dark,
         ),
         border = IconButtonDefaults.border(
-            border = Border(BorderStroke(1.dp, GlassStroke), shape = CircleShape),
+            border = Border(BorderStroke(GlassStrokeWidth, GlassStroke), shape = CircleShape),
             focusedBorder = Border.None,
         ),
     ) {
         Icon(
             painterResource(R.drawable.ic_menu),
             contentDescription = stringResource(R.string.menu),
-            modifier = Modifier.size(22.dp),
+            modifier = Modifier.size(ChromeIconSize),
         )
     }
 }

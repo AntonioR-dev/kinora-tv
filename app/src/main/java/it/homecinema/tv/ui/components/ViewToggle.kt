@@ -3,9 +3,11 @@
 package it.homecinema.tv.ui.components
 
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -20,26 +22,29 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
+import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
 import it.homecinema.tv.R
 import it.homecinema.tv.ui.catalog.CatalogView
+import it.homecinema.tv.ui.theme.BarGlass
+import it.homecinema.tv.ui.theme.ChromeInnerHeight
+import it.homecinema.tv.ui.theme.ChromeInnerIconSize
+import it.homecinema.tv.ui.theme.ChromeInset
 import it.homecinema.tv.ui.theme.Dark
-import it.homecinema.tv.ui.theme.Glass
+import it.homecinema.tv.ui.theme.GlassStroke
+import it.homecinema.tv.ui.theme.GlassStrokeWidth
 import it.homecinema.tv.ui.theme.Light
 import it.homecinema.tv.ui.theme.SelectedFaint
 
-private val TOGGLE_ITEM = 36.dp
-
 /**
- * View toggle: 36 dp tall pill with three icons (list, grid, tiles); the active one
+ * View toggle: 96x36 dp pill (3 bubbles of 30 dp in a [ChromeInset] 3 dp frame) with three icons (list, grid, tiles); the active one
  * sits on a circle. It is A SINGLE focusable element ([modifier] goes there, for
  * `focusRequester`/`focusProperties`): OK switches to the next view by calling [onViewChange]
  * with `view.next()` (List → Grid → Tiles → List).
- * Without focus: [Glass] background, active circle light at 22%. When focused: [Light] background, [Dark] icons,
+ * Without focus: [BarGlass] background with a [GlassStroke] border, active circle light at 22%. When focused: [Light] background, [Dark] icons,
  * dark active circle with a light icon; scale 1.05.
  */
 @Composable
@@ -64,7 +69,7 @@ fun ViewToggle(
             .semantics { contentDescription = description },
         shape = ClickableSurfaceDefaults.shape(shape = CircleShape),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = Glass,
+            containerColor = BarGlass,
             contentColor = Light,
             focusedContainerColor = Light,
             focusedContentColor = Dark,
@@ -72,10 +77,14 @@ fun ViewToggle(
             pressedContentColor = Dark,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = FOCUSED_BUTTON_SCALE),
+        border = ClickableSurfaceDefaults.border(
+            border = Border(BorderStroke(GlassStrokeWidth, GlassStroke)),
+            focusedBorder = Border.None,
+        ),
         glow = ClickableSurfaceDefaults.glow(),
         interactionSource = interaction,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(ChromeInset), verticalAlignment = Alignment.CenterVertically) {
             ToggleIcon(R.drawable.ic_list, active = view == CatalogView.LIST, focused = focused)
             ToggleIcon(R.drawable.ic_grid, active = view == CatalogView.GRID, focused = focused)
             ToggleIcon(R.drawable.ic_view_wide, active = view == CatalogView.WIDE, focused = focused)
@@ -97,10 +106,10 @@ private fun ToggleIcon(@DrawableRes icon: Int, active: Boolean, focused: Boolean
     }
     Box(
         Modifier
-            .size(TOGGLE_ITEM)
+            .size(ChromeInnerHeight)
             .background(bubble, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+        Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(ChromeInnerIconSize))
     }
 }

@@ -60,6 +60,8 @@ import it.homecinema.tv.ui.library.CatalogPane
 import it.homecinema.tv.ui.library.catalogCountLabel
 import it.homecinema.tv.ui.library.LibraryStatusLine
 import it.homecinema.tv.ui.library.ViewPrefs
+import it.homecinema.tv.ui.theme.ChromeHeight
+import it.homecinema.tv.ui.theme.TopBandHeight
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -338,6 +340,8 @@ fun HomeScreen(
                     .padding(horizontal = 48.dp),
                 status = { LibraryStatusLine(status = status, tmdb = tmdb, compact = true) },
             )
+            // The bar is [ChromeHeight] (36) tall inside the 44 dp band: keeps the content below at y 71.
+            Spacer(Modifier.height(TopBandHeight - ChromeHeight))
             Box(
                 Modifier
                     .weight(1f)
@@ -347,7 +351,7 @@ fun HomeScreen(
                 when {
                     emptyMessage != null -> EmptyState(emptyMessage)
                     shownSection == Section.HOME -> Column(Modifier.fillMaxSize()) {
-                        // Bar up to y 71; hero y 96-280; rows y 290-540 (docs/METADATA_PLAN.md §1.1).
+                        // Bar y 27–63, band to y 71; hero y 96-280; rows y 290-540 (docs/METADATA_PLAN.md §1.1).
                         Spacer(Modifier.height(25.dp))
                         HomeHero(
                             item = heroItem,

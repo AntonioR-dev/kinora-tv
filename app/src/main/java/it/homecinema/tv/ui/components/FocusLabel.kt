@@ -32,10 +32,10 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import it.homecinema.tv.ui.theme.GlassStroke
+import it.homecinema.tv.ui.theme.GlassStrokeWidth
 import it.homecinema.tv.ui.theme.Light
 import it.homecinema.tv.ui.theme.PopupGlass
 import kotlinx.coroutines.delay
@@ -158,7 +158,7 @@ private fun FocusLabelLayer(labels: FocusLabels) {
             if (req != null) {
                 Text(
                     req.text,
-                    style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
+                    style = MaterialTheme.typography.labelMedium,
                     color = Light,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -179,8 +179,8 @@ private fun FocusLabelLayer(labels: FocusLabels) {
                             layout(constraints.maxWidth, constraints.maxHeight) { p.place(x, y) }
                         }
                         .background(PopupGlass, LABEL_SHAPE)
-                        .border(1.dp, GlassStroke, LABEL_SHAPE)
-                        .padding(horizontal = 12.dp, vertical = 5.dp),
+                        .border(GlassStrokeWidth, GlassStroke, LABEL_SHAPE)
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
                 )
             }
         }
