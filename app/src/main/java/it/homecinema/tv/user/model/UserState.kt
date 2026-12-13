@@ -30,13 +30,14 @@ data class UserState(
 
 /**
  * Track choice: [audio] and [text] describe the chosen track (null = no saved choice, the default
- * one stays); [textOff] = subtitles turned off.
+ * one stays); [textOff] = subtitles turned off; [textDelayMs] = subtitle delay (positive = later), 0 = in sync.
  */
 @Serializable
 data class TrackChoice(
     val audio: TrackSpec? = null,
     val text: TrackSpec? = null,
     val textOff: Boolean = false,
+    val textDelayMs: Int = 0,
 )
 
 /**

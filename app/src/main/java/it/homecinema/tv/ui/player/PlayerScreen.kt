@@ -26,6 +26,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.res.ResourcesCompat
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
@@ -59,6 +60,7 @@ import it.homecinema.tv.segments.SkipRange
 import it.homecinema.tv.segments.SkipRanges
 import it.homecinema.tv.ui.catalog.EpisodeUi
 import it.homecinema.tv.ui.settings.PlayerPrefs
+import it.homecinema.tv.ui.settings.SubtitlePrefs
 import it.homecinema.tv.user.model.TrackChoice
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -135,14 +137,20 @@ fun PlayerScreen(
     // Needed for the format (resizeMode) and subtitles; the view never takes focus.
     var playerView by remember { mutableStateOf<PlayerView?>(null) }
 
+    // Subtitle look: read once per player (changes in Settings apply to the next playback).
+    val subtitleStyle = remember(path) { SubtitlePrefs.load(context) }
+
+    // The text renderers are wrapped to shift subtitles in time (see OffsetTextRenderer).
+    val renderersFactory = remember(path) {
+        KinoraRenderersFactory(context).apply {
+            setEnableDecoderFallback(true)
+            // System decoders first (and AC3 direct output); FFmpeg only if they are missing, as for DTS.
+            setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
+        }
+    }
+
     val player = remember(path) {
-        ExoPlayer.Builder(
-            context,
-            DefaultRenderersFactory(context)
-                .setEnableDecoderFallback(true)
-                // System decoders first (and AC3 direct output); FFmpeg only if they are missing, as for DTS.
-                .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON),
-        )
+        ExoPlayer.Builder(context, renderersFactory)
             .setMediaSourceFactory(
                 DefaultMediaSourceFactory(context)
                     .setDataSourceFactory(SmbDataSource.Factory(server)),
@@ -166,6 +174,18 @@ fun PlayerScreen(
                 )
                 addAnalyticsListener(PlaybackLog(fileSize))
             }
+    }
+
+    /** Hands the subtitle delay to the text renderers (no seek: it takes effect on the next frame). */
+    fun sendSubtitleDelay(ms: Int) {
+        for (renderer in renderersFactory.textRenderers) {
+            runCatching {
+                player.createMessage(renderer)
+                    .setType(OffsetTextRenderer.MSG_SET_OFFSET)
+                    .setPayload(ms * 1000L)
+                    .send()
+            }
+        }
     }
 
     // Compose controls (virtual focus): the accumulated seek is confirmed with a single seekTo.
@@ -286,6 +306,13 @@ fun PlayerScreen(
                         val reselect = applyTrackChoice(player, it)
                         Log.i(TAG, "tracks restored $it reselect=$reselect")
                     }
+                    // The saved delay carries over to the next episode of the series.
+                    val delay = choice?.textDelayMs ?: 0
+                    if (delay != 0) {
+                        ui.restoreSubtitleDelay(delay)
+                        sendSubtitleDelay(ui.subtitleDelayMs)
+                        Log.i(TAG, "subtitle delay restored ${"%+d".format(delay)}ms")
+                    }
                     // The parameter change just made arrives later: equal to these, it does not count as a choice.
                     lastParams = player.trackSelectionParameters
                 }
@@ -320,7 +347,7 @@ fun PlayerScreen(
                 // open; otherwise the controls stay. It never arrives in the background (stop() goes to IDLE).
                 if (playbackState == Player.STATE_ENDED) {
                     val next = latestEpisodes?.next
-                    if (next != null && !ui.nextUpDismissed && !ui.panelOpen && error == null) {
+                    if (next != null && !ui.nextUpDismissed && !ui.panelOpen && !ui.delayAdjusting && error == null) {
                         switchTo(next, "next episode auto", finished = true)
                     } else {
                         ui.show()
@@ -373,6 +400,17 @@ fun PlayerScreen(
             }
             true
         }
+        ui.onSubtitleDelay = ::sendSubtitleDelay
+        // Leaving the adjust mode: the delay is saved with the track choice (files from the Browser have no saved
+        // choice: the delay holds for this playback only).
+        ui.onSubtitleDelayCommit = commit@{ ms ->
+            if (choice == null && ms == 0) return@commit
+            val next = TrackChoices.withDelay(choice, ms)
+            if (next == choice) return@commit
+            choice = next
+            Log.i(TAG, "subtitle delay ${"%+d".format(ms)}ms")
+            tracksCallback?.invoke(next)
+        }
         ui.onPlayEpisode = { season, episode ->
             latestEpisodes?.episodeAt(season, episode)?.let { switchTo(it, "episode switch tab", finished = false) }
         }
@@ -382,6 +420,8 @@ fun PlayerScreen(
         activity.lifecycle.addObserver(observer)
         onDispose {
             if (PlayerKeyRouter.handler === keyHandler) PlayerKeyRouter.handler = null
+            // Leaving the screen while adjusting the delay: it is saved anyway.
+            if (ui.delayAdjusting) ui.onSubtitleDelayCommit(ui.subtitleDelayMs)
             activity.lifecycle.removeObserver(observer)
             player.removeListener(listener)
             reportProgress()
@@ -413,6 +453,8 @@ fun PlayerScreen(
                 // all keys reach the Compose overlay and the SurfaceView cannot steal them.
                 (LayoutInflater.from(viewContext).inflate(R.layout.player_surface, null) as PlayerView)
                     .apply {
+                        // Kinora's own style replaces the system caption style.
+                        subtitleView?.applyKinoraStyle(subtitleStyle, ResourcesCompat.getFont(viewContext, R.font.inter_semibold))
                         keepScreenOn = true
                         isFocusable = false
                         descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
@@ -442,11 +484,13 @@ fun PlayerScreen(
     // Read as derived state: it recomposes only when it changes, not on every key or seek step.
     val controlsVisible by remember(ui) { derivedStateOf { ui.visible } }
     val panelOpen by remember(ui) { derivedStateOf { ui.panelOpen } }
-    LaunchedEffect(controlsVisible, panelOpen, playerView) {
+    // In the delay adjust mode the controls are off: the subtitles go back to the normal place, but stay visible.
+    val delayAdjusting by remember(ui) { derivedStateOf { ui.delayAdjusting } }
+    LaunchedEffect(controlsVisible, panelOpen, delayAdjusting, playerView) {
         // The whole view is moved: the bottom margin does not move image subtitles (PGS), which have
         // their own position. Screen height is used because the view may not be measured yet.
         playerView?.let { view ->
-            val lift = if (controlsVisible) SUBTITLE_LIFT * view.resources.displayMetrics.heightPixels else 0f
+            val lift = if (controlsVisible && !delayAdjusting) SUBTITLE_LIFT * view.resources.displayMetrics.heightPixels else 0f
             view.subtitleView?.translationY = -lift
             view.subtitleView?.alpha = if (panelOpen) 0f else 1f
         }

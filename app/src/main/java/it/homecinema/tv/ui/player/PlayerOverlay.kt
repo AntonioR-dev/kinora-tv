@@ -38,6 +38,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -72,6 +73,7 @@ import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import it.homecinema.tv.R
+import java.util.Locale
 import it.homecinema.tv.ui.components.ComponentImages
 import it.homecinema.tv.ui.components.FocusLabelHost
 import it.homecinema.tv.ui.components.LabelPlacement
@@ -150,9 +152,11 @@ fun PlayerOverlay(
             // Derived state: the overlay recomposes when the controls appear or disappear, not on every key.
             val visible by remember(ui) { derivedStateOf { ui.visible } }
             val panelOpen by remember(ui) { derivedStateOf { ui.panelOpen } }
+            // Delay adjust mode: controls, menu and scrims fade out; only the pill and the subtitles stay.
+            val adjusting by remember(ui) { derivedStateOf { ui.delayAdjusting } }
             val panelShift by animateDpAsState(if (panelOpen) PANEL_SHIFT else 0.dp, tween(FADE_MS), label = "panelShift")
             val panelScrim by animateFloatAsState(if (panelOpen) 1f else 0f, tween(FADE_MS), label = "panelScrim")
-            AnimatedVisibility(visible = visible, enter = fadeIn(tween(FADE_MS)), exit = fadeOut(tween(FADE_MS))) {
+            AnimatedVisibility(visible = visible && !adjusting, enter = fadeIn(tween(FADE_MS)), exit = fadeOut(tween(FADE_MS))) {
                 val slide = with(LocalDensity.current) { 16.dp.roundToPx() }
                 Box(Modifier.fillMaxSize().drawBehind { drawScrims(panelScrim) }) {
                     info.logoUrl?.let { TopLogo(it, Modifier.align(Alignment.TopStart)) }
@@ -190,7 +194,9 @@ fun PlayerOverlay(
             // Never together with "Next episode": skipShown is off while the card is armed.
             SkipCard(ui, Modifier.align(Alignment.BottomEnd).padding(end = SIDE_MARGIN, bottom = 48.dp))
             BufferingRing(ui, show = error == null, modifier = Modifier.align(Alignment.Center))
-            Notices(ui, audioUnsupported, Modifier.align(Alignment.TopCenter).padding(top = 32.dp))
+            // The delay pill takes the place of the notices at the top.
+            if (!adjusting) Notices(ui, audioUnsupported, Modifier.align(Alignment.TopCenter).padding(top = 32.dp))
+            DelayPill(ui, adjusting, Modifier.align(Alignment.TopCenter).padding(top = 32.dp))
             error?.let { ErrorCard(it, Modifier.align(Alignment.Center)) }
         }
     }
@@ -425,6 +431,98 @@ private fun ErrorCard(code: String, modifier: Modifier) {
             stringResource(R.string.player_error_hint),
             style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
             color = Light.copy(alpha = 0.8f),
+        )
+    }
+}
+
+/** Pill at the top center for the subtitle delay adjust mode: title, (−) value (+), explanation and key hint. */
+@Composable
+private fun DelayPill(ui: PlayerUiState, visible: Boolean, modifier: Modifier) {
+    val shape = RoundedCornerShape(18.dp)
+    // -1 / +1 while the pressed circle flashes (150 ms), 0 otherwise.
+    var flash by remember { mutableIntStateOf(0) }
+    val tick = ui.delayPressTick
+    LaunchedEffect(tick) {
+        if (tick == 0) return@LaunchedEffect
+        flash = ui.delayPressDir
+        delay(150)
+        flash = 0
+    }
+    AnimatedVisibility(visible = visible, enter = fadeIn(tween(FADE_MS)), exit = fadeOut(tween(FADE_MS)), modifier = modifier) {
+        val ms = ui.subtitleDelayMs
+        val value = stringResource(R.string.player_sub_delay_value, SubtitleDelayRules.label(ms, Locale.getDefault()))
+        val explanation = stringResource(
+            when {
+                ms > 0 -> R.string.player_sub_delay_later
+                ms < 0 -> R.string.player_sub_delay_earlier
+                else -> R.string.player_sub_delay_none
+            },
+        )
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+                .width(320.dp)
+                .background(PopupGlass, shape)
+                .border(1.dp, GlassStroke, shape)
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+        ) {
+            Text(
+                stringResource(R.string.player_sub_delay_title),
+                style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium),
+                color = Light.copy(alpha = 0.7f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(6.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                DelayCircle("\u2212", pressed = flash < 0)
+                Text(
+                    value,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        fontFeatureSettings = "tnum",
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    ),
+                    color = Light,
+                    maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.width(120.dp),
+                )
+                DelayCircle("+", pressed = flash > 0)
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                explanation,
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
+                color = Light.copy(alpha = 0.7f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                stringResource(R.string.player_sub_delay_hint),
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp),
+                color = Light.copy(alpha = 0.55f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/** 28 dp circle, Light at 15%; while pressed, Light with a dark glyph. */
+@Composable
+private fun DelayCircle(glyph: String, pressed: Boolean) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier.size(28.dp).background(if (pressed) Light else Light.copy(alpha = 0.15f), CircleShape),
+    ) {
+        Text(
+            glyph,
+            style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp, fontWeight = FontWeight.Medium),
+            color = if (pressed) Dark else Light,
+            maxLines = 1,
         )
     }
 }

@@ -139,7 +139,12 @@ internal fun menuItems(b: PlayerButton, ui: PlayerUiState): List<MenuItem> {
         PlayerButton.SUBTITLES -> {
             val off = MenuItem(stringResource(R.string.player_sub_off), checked == 0)
             val labels = TrackLabels.textLabels(ui.text.map { it.spec }, labelStrings())
-            listOf(off) + labels.mapIndexed { i, label -> MenuItem(label, checked == i + 1) }
+            val delay = MenuItem(
+                stringResource(R.string.player_sub_delay),
+                checked = false,
+                value = stringResource(R.string.player_sub_delay_value, SubtitleDelayRules.label(ui.subtitleDelayMs, Locale.getDefault())),
+            )
+            listOf(off) + labels.mapIndexed { i, label -> MenuItem(label, checked == i + 1) } + delay
         }
         PlayerButton.AUDIO -> TrackLabels.audioLabels(ui.audio.map { it.spec }, labelStrings())
             .mapIndexed { i, label -> MenuItem(label, i == checked) }
@@ -223,7 +228,15 @@ private fun MenuRow(item: MenuItem, focused: Boolean) {
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
-        if (item.checked) {
+        if (item.value != null) {
+            Spacer(Modifier.width(8.dp))
+            Text(
+                item.value,
+                style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"),
+                color = color,
+                maxLines = 1,
+            )
+        } else if (item.checked) {
             Spacer(Modifier.width(8.dp))
             Image(
                 painterResource(R.drawable.ic_check),

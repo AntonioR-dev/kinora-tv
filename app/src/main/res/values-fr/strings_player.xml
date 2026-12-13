@@ -26,4 +26,11 @@
     <string name="player_channels_stereo">Stéréo</string>
     <string name="player_skip_intro">Passer le générique</string>
     <string name="player_skip_recap">Passer le résumé</string>
+    <string name="player_sub_delay">Décalage</string>
+    <string name="player_sub_delay_title">Décalage des sous-titres</string>
+    <string name="player_sub_delay_value">%1$s s</string>
+    <string name="player_sub_delay_later">Les sous-titres apparaissent plus tard</string>
+    <string name="player_sub_delay_earlier">Les sous-titres apparaissent plus tôt</string>
+    <string name="player_sub_delay_none">Synchronisés avec le fichier</string>
+    <string name="player_sub_delay_hint">◀ ▶ régler · OK terminé</string>
 </resources>

@@ -4,6 +4,7 @@ import it.homecinema.tv.library.model.Library
 import it.homecinema.tv.library.store.JsonLibraryStore
 import it.homecinema.tv.user.model.Favorite
 import it.homecinema.tv.user.model.Progress
+import it.homecinema.tv.user.model.TrackChoice
 import it.homecinema.tv.user.model.UserMediaType
 import it.homecinema.tv.user.model.UserState
 import it.homecinema.tv.user.model.Watched
@@ -52,6 +53,17 @@ class JsonUserStateStoreTest {
         file.parentFile?.mkdirs()
         file.writeText("""{"version":1,"profileId":"default","favorites":{},"watched":{},"progress":{}}""")
         assertEquals(emptyMap<String, Any>(), JsonUserStateStore(file).load()?.tracks)
+    }
+
+    @Test fun trackChoiceWithoutDelayReadsZeroAndDelayRoundTrips() = runBlocking {
+        val file = JsonUserStateStore.fileFor(tmp.root)
+        file.parentFile?.mkdirs()
+        // File written before "textDelayMs" existed.
+        file.writeText("""{"version":1,"profileId":"default","favorites":{},"watched":{},"progress":{},"tracks":{"m1":{"textOff":true}}}""")
+        assertEquals(0, JsonUserStateStore(file).load()?.tracks?.get("m1")?.textDelayMs)
+        val state = UserState(tracks = mapOf("m1" to TrackChoice(textDelayMs = -700), "m2" to TrackChoice(textDelayMs = 2500)))
+        JsonUserStateStore(file).save(state)
+        assertEquals(state, JsonUserStateStore(file).load())
     }
 
     @Test fun missingFileReturnsNull() = runBlocking {

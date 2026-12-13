@@ -17,8 +17,8 @@ import java.text.DecimalFormatSymbols
 import java.util.Locale
 import kotlin.math.abs
 
-/** Item of a controls menu: text and check mark. */
-data class MenuItem(val label: String, val checked: Boolean)
+/** Item of a controls menu: text and check mark; [value] (e.g. "+0.3 s") is drawn at the end of the row instead of the check mark. */
+data class MenuItem(val label: String, val checked: Boolean, val value: String? = null)
 
 /** Translated texts the labels need (from `strings_player.xml`), so [TrackLabels] stays pure. */
 data class LabelStrings(

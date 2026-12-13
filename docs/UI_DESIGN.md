@@ -164,6 +164,8 @@ If there are no wide tiles, the header is omitted. If everything is eligible, th
 
 **Home rows:** unchanged for now (the user asked for grids only).
 
+**Home row focus:** Up/Down between Home rows lands on the card of the destination row whose horizontal centre is closest to the current card's centre (each row keeps its own scroll; `RowFocus`, Apple TV style). Off-screen cards are ignored unless none are visible. The destination row does not re-scroll unless the card is clipped. Left/Right are left to Compose.
+
 ### 4. Player UI
 
 New files only, drawn in Compose over the `PlayerView`, which keeps its `SurfaceView`. The built-in media3 controller is turned off.
@@ -229,7 +231,7 @@ New files only, drawn in Compose over the `PlayerView`, which keeps its `Surface
 - Auto-hide 5 s after the last key while playing, with focus on the bar or buttons and no seek pending.
 - Never auto-hide while paused or with a menu open.
 
-**Subtitles:** while controls are visible, set `subtitleView.setBottomPaddingFraction(0.24f)`; otherwise back to `SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION`.
+**Subtitles:** while controls are visible, the subtitle view is lifted with `translationY` (not with `setBottomPaddingFraction`); when the controls hide it goes back to 0.
 
 **Position ticker:** only while controls are visible, every 500 ms, in a small isolated composable. The position is read in the draw phase and in the two time `Text`s only.
 
@@ -440,15 +442,16 @@ class SeekAccumulator(backMs: Long = 10_000, fwdMs: Long = 30_000) {
     val targetMs: Long?; fun step(dir: Int, repeatCount: Int, positionMs: Long, durationMs: Long): Boolean // false = repeat skipped
     fun commit(): Long?; fun cancel(); companion object { fun stepMs(dir: Int, stepInBurst: Int, backMs: Long, fwdMs: Long): Long } }
 enum class PlayerButton { SPEED, SUBTITLES, AUDIO, ZOOM }
-sealed interface PlayerFocus { data object Hidden; data object Bar; data class Button(val b: PlayerButton); data class Menu(val b: PlayerButton, val index: Int) }
+sealed interface PlayerFocus { data object Hidden; data object Bar; data class Button(val b: PlayerButton); data class Menu(val b: PlayerButton, val index: Int); data object SubtitleDelay /* delay adjust mode */ }
 enum class PlayerKey { CENTER, LEFT, RIGHT, UP, DOWN, BACK, FAST_FORWARD, REWIND }
 sealed interface PlayerEffect { data object TogglePlay; data class Scrub(val dir: Int); data object CommitScrub; data object CancelScrub
-    data class Select(val b: PlayerButton, val index: Int); data object RestartHideTimer }
+    data class Select(val b: PlayerButton, val index: Int); data object RestartHideTimer
+    data class AdjustSubtitleDelay(val dir: Int, val repeat: Int); data object CommitSubtitleDelay }
 data class InputContext(val scrubbing: Boolean, val menuSize: Map<PlayerButton, Int>, val menuChecked: Map<PlayerButton, Int>,
-    val lastButton: PlayerButton, val hasError: Boolean)
+    val lastButton: PlayerButton, val hasError: Boolean, /* … */ val subtitleDelayRow: Int = -1, val keyRepeat: Int = 0)
 data class Reduction(val focus: PlayerFocus, val effects: List<PlayerEffect>, val consumed: Boolean)
 object PlayerInput { fun reduce(focus: PlayerFocus, key: PlayerKey, ctx: InputContext): Reduction }
-data class MenuItem(val label: String, val checked: Boolean)
+data class MenuItem(val label: String, val checked: Boolean, val value: String? = null) // value (e.g. "+0.3 s") replaces the check mark
 object TrackLabels { fun audio(spec: TrackSpec, dupLang: Boolean, s: LabelStrings): String; fun text(spec: TrackSpec, s: LabelStrings): String }
 // language name via Locale(lang).getDisplayLanguage(Locale.ENGLISH), capitalised; "ita" works too;
 // codec from MIME (ac3 "Dolby Digital", eac3 "Dolby Digital Plus", true-hd "Dolby TrueHD", dts "DTS", dts-hd "DTS-HD", aac "AAC");
@@ -489,6 +492,11 @@ Reducer table:
 | Menu | CENTER | Select, back to Button(b) |
 | Menu | BACK | Button(b) |
 | Menu | LEFT / RIGHT | consumed, nothing |
+| Menu (SUBTITLES, Delay row) | CENTER | SubtitleDelay (adjust mode), no Select |
+| SubtitleDelay | LEFT / RIGHT | AdjustSubtitleDelay(-1 / +1, repeat), stays |
+| SubtitleDelay | UP / DOWN | consumed, stays |
+| SubtitleDelay | CENTER / BACK | Menu(SUBTITLES, delayRow) + CommitSubtitleDelay |
+| SubtitleDelay | FAST_FORWARD / REWIND | CommitSubtitleDelay, then Bar + Scrub |
 | any | — | with an error, only BACK, not consumed |
 
 Strings (`player_` keys):
@@ -861,10 +869,11 @@ User decisions after trying it on the stick: "put everything together and crop t
 - Ranges: MKV chapters read over SMB plus TheIntroDB (episodes only, switchable in Settings > External databases > TheIntroDB), merged by `SkipRanges.merge`; each source is loaded after the first READY and publishes on its own as soon as it answers (the ranges are re-merged after each one, so a fast online answer never waits for the SMB read); only the online lookup has a 5 s limit, a late chapter read is still merged while the player is open. Log (tag `FilmPerf`): `skip ranges count=N`, `skip shown intro|recap`, `skip intro|recap ->end`, `skip dismissed`.
 
 ## Settings screens
-- Top level: *Network*, *External databases*, *Language*, *Launch animation* (On/Off, OK toggles in place). Back from each returns to the previous screen of the stack.
+- Top level: *Network*, *External databases*, *Language*, *Subtitles* (value = current preset name or Custom), *Launch animation* (On/Off, OK toggles in place). Back from each returns to the previous screen of the stack.
 - *External databases* (same row style as Settings): *TMDb* (value = key status; opens the TMDb key screen, whose Back returns here) and *TheIntroDB* (value On/Off).
 - *TheIntroDB*: one toggle row "Skip intro and recap" (On/Off, focused first; turning it off clears the cached answers), then the privacy note and a short description of the service, both in small text at 60% opacity, 16 dp horizontal padding.
 - After a language change the activity is recreated and the app reopens on the top-level Settings.
+- *Subtitles*: five rows (Style, Size, Text color, Background, Text edge) in a 420 dp column on the left, a live preview card on the right (see "Subtitle options (Dec 2026)"). OK on a row moves to the next value, wrapping around, and saves at once.
 
 ## Show detail screen: top-right buttons and pages
 - **Page A**: logo, data row, overview, season tabs and episode row. **Page B** (down from the episodes, a slide of a literal 224 dp) is **the cast only**.
@@ -945,3 +954,37 @@ A logo animation of about 4.1 s (at most 5 s from its first frame, plus about 0.
 - Performance: one `withFrameMillis` loop writes the elapsed time into a `mutableLongStateOf`, read only in `drawBehind` / `graphicsLayer` lambdas (no recomposition per frame). The full-screen overlay `Box` has its own `graphicsLayer` (`ModulateAlpha`, per-frame alpha) over an opaque black `background`, so frames do not invalidate the root layer shared with `FilmApp`; the lockup has a small `graphicsLayer` and the mark Canvas a small `Offscreen` layer. No blur, no layout animation. Per-frame clock step clamped to 50 ms before `HOLD_START` (a stall freezes the animation instead of skipping it) and to 1000 ms from `HOLD_START` on (a stall in the static hold counts as real time, so the total stays about 4.1 s); hard cap 5000 ms of real time from the first frame; wall time advances by the raw frame delta clamped to 1000 ms (returning from the background does not hit the cap at once); if the clock is still before 3700 ms at 4700 ms of wall time a forced 300 ms fade starts, timed on wall time. The overlay also has an enabled empty `BackHandler`.
 - Home is not composed until the clock reaches `HOME_READY` (= `HOLD_START`, 3050 ms: the wordmark slide is over and the screen is static), a forced exit starts, or the overlay is done (`isHomeReady`): the stick cannot animate and load Home at once, so the load jank lands in the static hold. Without the intro Home composes immediately. Until then the black window background shows under the opaque overlay; keys are consumed by the gate anyway.
 - Decorative: no semantics, not focusable.
+
+## Follow-up: Subtitle options (Dec 2026)
+
+Reference mockups: `docs/reference/mockups/sub-1-settings.png` (Settings screen) and `sub-4-styles.png` (the four presets).
+
+**Presets** (Style row cycles Default -> Large text -> Classic -> Outline -> Default and overwrites all four fields; a style matching no preset reads "Custom", derived with `SubtitleStyles.resolve`, never stored; OK on Custom goes to Default):
+
+| Preset | Size | Colour | Background | Edge |
+|---|---|---|---|---|
+| Default | Medium | White | None | Drop shadow |
+| Large text | Large | White | None | Drop shadow |
+| Classic | Medium | White | Solid | None |
+| Outline | Medium | White | None | Outline |
+
+**Values** (font Inter SemiBold, window transparent, edge colour black, all fixed)
+- Size, as a fraction of the view height: Small 0.045, Medium 0.0533, Large 0.065, Extra large 0.080.
+- Colour: White `#FFFFFF`, Yellow `#FFD60A`.
+- Background: None (transparent), Translucent (`#99000000`), Solid (`#000000`).
+- Edge: None, Drop shadow, Outline.
+- Embedded styling (ASS colours, SRT italics) is kept; embedded font sizes are ignored so the user's size wins.
+
+**Settings > Subtitles screen** (D-pad)
+- Entry: focus on the first row (Style). Up/Down move between rows, OK = next value of the row (wraps), saved at once with `SubtitlePrefs.save`. Back returns to Settings.
+- Layout: `ScreenScaffold` "Subtitles"; left column 420 dp wide with the five rows; 22 dp gap; right a 432 x 243 dp preview card (18 dp corners, 1 dp `GlassStroke` border, vertical gradient `#6F8FB5` to `#1E1A16`) with a real Media3 `SubtitleView` showing a 2-line sample cue, styled by the same `applyKinoraStyle` as the player; below it a footnote (bodySmall, Light 60%).
+
+**Player delay adjust mode**
+- Left/Right: -/+ 0.1 s; held, the step becomes 0.5 s after 10 repeats; the value stops once at 0 (the repeat continues past it only after a new press); range +/-10 s.
+- OK or Back: done. Up/Down are consumed. FF/RW commit the value and then seek.
+- Delay pill: 320 dp pill at the top centre (title, -/value/+, explanation, hint); subtitles are not lifted while adjusting.
+- Renderer: `OffsetTextRenderer` wraps the text renderer; positive = later (the position handed to the subtitle decoder is `positionUs - delay`), with an `isEnded` override: the override stops the stream from holding ENDED back (the wrapper hides the inner TextRenderer from Media3's final-stream-end hook).
+
+**Persistence**: the delay is stored per movie and per series in `TrackChoice.textDelayMs` (0 = in sync); the look is global, in `SubtitlePrefs` (file `subtitle_prefs`, enum names as strings).
+
+**Known limits**: image subtitles (PGS) keep their own look; seeks with a positive delay can lose lines in the first seconds; changing the delay live may hide the line currently shown.

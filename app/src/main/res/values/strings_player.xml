@@ -27,4 +27,11 @@
     <string name="player_channels_stereo">Stereo</string>
     <string name="player_skip_intro">Skip intro</string>
     <string name="player_skip_recap">Skip recap</string>
+    <string name="player_sub_delay">Delay</string>
+    <string name="player_sub_delay_title">Subtitle delay</string>
+    <string name="player_sub_delay_value">%1$s s</string>
+    <string name="player_sub_delay_later">Subtitles appear later</string>
+    <string name="player_sub_delay_earlier">Subtitles appear earlier</string>
+    <string name="player_sub_delay_none">In sync with the file</string>
+    <string name="player_sub_delay_hint">◀ ▶ adjust · OK done</string>
 </resources>

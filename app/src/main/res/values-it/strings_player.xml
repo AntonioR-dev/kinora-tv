@@ -27,4 +27,11 @@
     <string name="player_channels_stereo">Stereo</string>
     <string name="player_skip_intro">Salta sigla</string>
     <string name="player_skip_recap">Salta riassunto</string>
+    <string name="player_sub_delay">Ritardo</string>
+    <string name="player_sub_delay_title">Ritardo sottotitoli</string>
+    <string name="player_sub_delay_value">%1$s s</string>
+    <string name="player_sub_delay_later">I sottotitoli appaiono dopo</string>
+    <string name="player_sub_delay_earlier">I sottotitoli appaiono prima</string>
+    <string name="player_sub_delay_none">Sincronizzati con il file</string>
+    <string name="player_sub_delay_hint">◀ ▶ regola · OK fine</string>
 </resources>

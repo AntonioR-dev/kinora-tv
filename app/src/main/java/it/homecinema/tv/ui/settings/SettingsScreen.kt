@@ -16,7 +16,7 @@ import it.homecinema.tv.ui.components.MenuRow
 import it.homecinema.tv.ui.components.ScreenScaffold
 
 @Composable
-fun SettingsScreen(onNetwork: () -> Unit, onExternal: () -> Unit, onLanguage: () -> Unit) {
+fun SettingsScreen(onNetwork: () -> Unit, onExternal: () -> Unit, onLanguage: () -> Unit, onSubtitles: () -> Unit) {
     val focus = remember { FocusRequester() }
     val ctx = LocalContext.current
     var launchAnimation by remember { mutableStateOf(UiPrefs.launchAnimation(ctx)) }
@@ -24,6 +24,11 @@ fun SettingsScreen(onNetwork: () -> Unit, onExternal: () -> Unit, onLanguage: ()
         MenuRow(stringResource(R.string.network), onNetwork, Modifier.focusRequester(focus))
         MenuRow(stringResource(R.string.settings_external_title), onExternal)
         MenuRow(stringResource(R.string.language_title), onLanguage, value = currentLanguageLabel())
+        MenuRow(
+            stringResource(R.string.settings_subtitles),
+            onSubtitles,
+            value = stringResource(SubtitlesLogic.styleLabel(remember { SubtitlePrefs.load(ctx) })),
+        )
         MenuRow(
             stringResource(R.string.settings_launch_animation),
             {

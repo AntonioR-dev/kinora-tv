@@ -26,4 +26,11 @@
     <string name="player_channels_stereo">Estéreo</string>
     <string name="player_skip_intro">Saltar intro</string>
     <string name="player_skip_recap">Saltar resumen</string>
+    <string name="player_sub_delay">Retraso</string>
+    <string name="player_sub_delay_title">Retraso de subtítulos</string>
+    <string name="player_sub_delay_value">%1$s s</string>
+    <string name="player_sub_delay_later">Los subtítulos aparecen más tarde</string>
+    <string name="player_sub_delay_earlier">Los subtítulos aparecen antes</string>
+    <string name="player_sub_delay_none">Sincronizados con el archivo</string>
+    <string name="player_sub_delay_hint">◀ ▶ ajustar · OK listo</string>
 </resources>

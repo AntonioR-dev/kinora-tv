@@ -48,4 +48,8 @@ object TrackChoices {
 
     fun withText(previous: TrackChoice?, text: TrackSpec?, off: Boolean): TrackChoice =
         (previous ?: TrackChoice()).copy(text = if (off) null else text, textOff = off)
+
+    /** Only the subtitle delay changes; audio and subtitle choices are kept. */
+    fun withDelay(previous: TrackChoice?, ms: Int): TrackChoice =
+        (previous ?: TrackChoice()).copy(textDelayMs = ms)
 }

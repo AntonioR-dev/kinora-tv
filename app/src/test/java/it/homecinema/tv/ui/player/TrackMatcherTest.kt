@@ -56,4 +56,20 @@ class TrackMatcherTest {
         // With no previous choice it starts from the empty one.
         assertEquals(TrackChoice(text = sub), TrackChoices.withText(null, sub, off = false))
     }
+
+    @Test fun withDelaySetsOnlyTheDelay() {
+        val sub = TrackSpec("it", null, null, "application/x-subrip")
+        val saved = TrackChoice(audio = itaDts, text = sub)
+        assertEquals(saved.copy(textDelayMs = 300), TrackChoices.withDelay(saved, 300))
+        assertEquals(TrackChoice(textDelayMs = -1500), TrackChoices.withDelay(null, -1500))
+        assertEquals(saved, TrackChoices.withDelay(saved.copy(textDelayMs = 300), 0))
+    }
+
+    @Test fun otherChoicesKeepTheDelay() {
+        val sub = TrackSpec("it", null, null, "application/x-subrip")
+        val saved = TrackChoice(audio = itaDts, text = sub, textDelayMs = 300)
+        assertEquals(300, TrackChoices.withText(saved, null, off = true).textDelayMs)
+        assertEquals(300, TrackChoices.withText(saved, sub, off = false).textDelayMs)
+        assertEquals(300, TrackChoices.withAudio(saved, itaAc3).textDelayMs)
+    }
 }

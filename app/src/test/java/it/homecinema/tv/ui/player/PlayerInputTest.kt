@@ -4,7 +4,9 @@ import it.homecinema.tv.ui.player.PlayerButton.AUDIO
 import it.homecinema.tv.ui.player.PlayerButton.SPEED
 import it.homecinema.tv.ui.player.PlayerButton.SUBTITLES
 import it.homecinema.tv.ui.player.PlayerButton.ZOOM
+import it.homecinema.tv.ui.player.PlayerEffect.AdjustSubtitleDelay
 import it.homecinema.tv.ui.player.PlayerEffect.CancelScrub
+import it.homecinema.tv.ui.player.PlayerEffect.CommitSubtitleDelay
 import it.homecinema.tv.ui.player.PlayerEffect.CommitScrub
 import it.homecinema.tv.ui.player.PlayerEffect.RestartHideTimer
 import it.homecinema.tv.ui.player.PlayerEffect.DismissNextUp
@@ -21,6 +23,7 @@ import it.homecinema.tv.ui.player.PlayerFocus.Episode
 import it.homecinema.tv.ui.player.PlayerFocus.Hidden
 import it.homecinema.tv.ui.player.PlayerFocus.Menu
 import it.homecinema.tv.ui.player.PlayerFocus.Season
+import it.homecinema.tv.ui.player.PlayerFocus.SubtitleDelay
 import it.homecinema.tv.ui.player.PlayerFocus.Tab
 import it.homecinema.tv.ui.player.PlayerKey.BACK
 import it.homecinema.tv.ui.player.PlayerKey.CENTER
@@ -361,5 +364,56 @@ class PlayerInputTest {
     @Test fun inPanel() {
         for (focus in listOf(Tab(INFO), Season(0), Episode(0, 0))) assertTrue("$focus", focus.inPanel)
         for (focus in listOf(Hidden, Bar, Button(SPEED), Menu(SPEED, 0))) assertFalse("$focus", focus.inPanel)
+    }
+
+    // Subtitle delay: the subtitles menu has None, 2 tracks and the Delay row (index 3).
+    private val withDelayRow = ctx.copy(menuSize = ctx.menuSize + (SUBTITLES to 4), subtitleDelayRow = 3)
+
+    @Test fun menuCenterOnDelayRowOpensAdjustModeWithoutSelect() {
+        val result = r(Menu(SUBTITLES, 3), CENTER, withDelayRow)
+        assertEquals(consumed(SubtitleDelay), result)
+        assertTrue(result.effects.none { it is Select })
+    }
+
+    @Test fun menuCenterOnTrackStillSelects() =
+        assertEquals(consumed(Button(SUBTITLES), Select(SUBTITLES, 2)), r(Menu(SUBTITLES, 2), CENTER, withDelayRow))
+
+    @Test fun otherMenusIgnoreTheDelayRow() =
+        assertEquals(consumed(Button(AUDIO), Select(AUDIO, 1)), r(Menu(AUDIO, 1), CENTER, withDelayRow.copy(subtitleDelayRow = 1)))
+
+    @Test fun menuDownClampsAtDelayRow() = assertEquals(consumed(Menu(SUBTITLES, 3)), r(Menu(SUBTITLES, 3), DOWN, withDelayRow))
+
+    @Test fun menuLeftRightOnDelayRowAreNoOps() {
+        assertEquals(consumed(Menu(SUBTITLES, 3)), r(Menu(SUBTITLES, 3), LEFT, withDelayRow))
+        assertEquals(consumed(Menu(SUBTITLES, 3)), r(Menu(SUBTITLES, 3), RIGHT, withDelayRow))
+    }
+
+    @Test fun delayModeLeftRightAdjust() {
+        assertEquals(Reduction(SubtitleDelay, listOf(AdjustSubtitleDelay(-1, 0)), consumed = true), r(SubtitleDelay, LEFT, withDelayRow))
+        assertEquals(
+            Reduction(SubtitleDelay, listOf(AdjustSubtitleDelay(1, 12)), consumed = true),
+            r(SubtitleDelay, RIGHT, withDelayRow.copy(keyRepeat = 12)),
+        )
+    }
+
+    @Test fun delayModeOkAndBackCommitAndReturnToTheMenuRow() {
+        val expected = consumed(Menu(SUBTITLES, 3), CommitSubtitleDelay)
+        assertEquals(expected, r(SubtitleDelay, CENTER, withDelayRow))
+        assertEquals(expected, r(SubtitleDelay, BACK, withDelayRow))
+    }
+
+    @Test fun delayModeUpDownConsumed() {
+        assertEquals(Reduction(SubtitleDelay, emptyList(), consumed = true), r(SubtitleDelay, UP, withDelayRow))
+        assertEquals(Reduction(SubtitleDelay, emptyList(), consumed = true), r(SubtitleDelay, DOWN, withDelayRow))
+    }
+
+    @Test fun delayModeFastForwardCommitsThenScrubs() {
+        assertEquals(consumed(Bar, CommitSubtitleDelay, Scrub(1)), r(SubtitleDelay, FAST_FORWARD, withDelayRow))
+        assertEquals(consumed(Bar, CommitSubtitleDelay, Scrub(-1)), r(SubtitleDelay, REWIND, withDelayRow))
+    }
+
+    @Test fun delayModeNeverAutoHides() {
+        assertFalse(SubtitleDelay.autoHides())
+        assertTrue(SubtitleDelay.delayAdjusting)
     }
 }

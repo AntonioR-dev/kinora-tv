@@ -26,4 +26,11 @@
     <string name="player_channels_stereo">Stereo</string>
     <string name="player_skip_intro">Intro überspringen</string>
     <string name="player_skip_recap">Rückblick überspringen</string>
+    <string name="player_sub_delay">Verzögerung</string>
+    <string name="player_sub_delay_title">Untertitelverzögerung</string>
+    <string name="player_sub_delay_value">%1$s s</string>
+    <string name="player_sub_delay_later">Untertitel erscheinen später</string>
+    <string name="player_sub_delay_earlier">Untertitel erscheinen früher</string>
+    <string name="player_sub_delay_none">Synchron zur Datei</string>
+    <string name="player_sub_delay_hint">◀ ▶ anpassen · OK fertig</string>
 </resources>

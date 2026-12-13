@@ -69,6 +69,7 @@ logos come from [TMDB](https://www.themoviedb.org/) and belong to their respecti
   chapters in MKV files and from the community database [TheIntroDB](https://theintrodb.org) (which can be
   switched off in Settings > External databases > TheIntroDB). OK skips it, Back dismisses it.
 - Audio and subtitle language choices are **remembered per series**.
+- **Subtitle options** in Settings > Subtitles: style presets (Default, Large text, Classic, Outline) and size, text colour, background and edge, with a live preview. The subtitle **delay** is set during playback (±10 s) and remembered per movie and per series.
 - Short logo animation at launch (about 4 s, not skippable), can be turned off in Settings.
 - Resilient SMB streaming: tuned read-ahead for high-bitrate files, recovery from dropped connections,
   and the decoder is released when the app goes to the background.
@@ -85,7 +86,6 @@ This is a beta. Known gaps, all planned:
 - **Single share, single profile.** Multiple profiles and multiple sources are not supported yet.
 - **SMB only**: no NFS, WebDAV, UPnP/DLNA, Jellyfin or Plex sources.
 - **No external subtitle files** (`.srt`, `.ass`) yet; only subtitles embedded in the video file.
-- **Subtitle appearance** (size, background, delay) cannot be changed yet.
 - **No automatic refresh-rate switching** (24 Hz / 50 Hz); 24p content plays on whatever mode the
   stick outputs.
 - The progress bar is still shown on episodes you have fully watched.
@@ -154,13 +154,11 @@ Developers may add `tmdb.apiKey=<your key>` to `local.properties` to embed a dev
 
 Next steps, in rough order:
 
-1. **Fix:** on the Home, moving focus up from the TV Shows row lands on a movie further along the Movies row instead of the tile directly above.
-2. **Localization:** native-speaker review of the Spanish, German and French drafts, and further languages on request.
-3. **Network screen:** better diagnostics.
-4. **Settings:** many more options.
-5. **Subtitles:** more options (size, background, delay/advance).
+1. **Localization:** native-speaker review of the Spanish, German and French drafts, and further languages on request.
+2. **Network screen:** better diagnostics.
+3. **Settings:** many more options.
 
-Further ideas: external subtitle files, automatic refresh-rate matching, multiple profiles, more source
+Further ideas: external subtitle files, vertical position and font of the subtitles, automatic refresh-rate matching, multiple profiles, more source
 types, trailers.
 
 ## Credits and third-party software

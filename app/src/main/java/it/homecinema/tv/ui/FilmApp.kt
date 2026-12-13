@@ -59,6 +59,7 @@ import it.homecinema.tv.ui.settings.NetworkScreen
 import it.homecinema.tv.ui.settings.needsRescan
 import it.homecinema.tv.ui.settings.SmbLogin
 import it.homecinema.tv.ui.settings.SettingsScreen
+import it.homecinema.tv.ui.settings.SubtitlesScreen
 import it.homecinema.tv.ui.settings.TheIntroDbScreen
 import it.homecinema.tv.ui.settings.TmdbKeyScreen
 import it.homecinema.tv.user.UserGraph
@@ -82,6 +83,7 @@ private sealed interface Screen {
     data object TheIntroDb : Screen
     data object Tmdb : Screen
     data object Language : Screen
+    data object Subtitles : Screen
     data object MetadataLanguage : Screen
     data class NetworkLogin(val host: String) : Screen
     data class NetworkExplorer(val host: String) : Screen
@@ -114,6 +116,7 @@ private fun screenKeyOf(screen: Screen): String = when (screen) {
     Screen.TheIntroDb -> "theIntroDb"
     Screen.Tmdb -> "tmdb"
     Screen.Language -> "language"
+    Screen.Subtitles -> "subtitles"
     Screen.MetadataLanguage -> "metadataLanguage"
     is Screen.NetworkLogin -> "networkLogin:${screen.host}"
     is Screen.NetworkExplorer -> "networkExplorer:${screen.host}"
@@ -341,6 +344,7 @@ fun FilmApp(prefill: NetworkPrefill) {
                 onNetwork = { open(Screen.Network) },
                 onExternal = { open(Screen.ExternalDatabases) },
                 onLanguage = { open(Screen.Language) },
+                onSubtitles = { open(Screen.Subtitles) },
             )
             Screen.ExternalDatabases -> ExternalDatabasesScreen(
                 onTmdb = { open(Screen.Tmdb) },
@@ -348,6 +352,7 @@ fun FilmApp(prefill: NetworkPrefill) {
                 tmdb = tmdb,
             )
             Screen.TheIntroDb -> TheIntroDbScreen()
+            Screen.Subtitles -> SubtitlesScreen()
             Screen.Language -> LanguageScreen(
                 onChosen = { value ->
                     if (value == LanguagePrefs.get(context)) {

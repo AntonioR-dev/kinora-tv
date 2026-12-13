@@ -14,6 +14,9 @@ sealed interface PlayerFocus {
     data object Bar : PlayerFocus
     data class Button(val b: PlayerButton) : PlayerFocus
     data class Menu(val b: PlayerButton, val index: Int) : PlayerFocus
+
+    /** Subtitle delay adjust mode (opened from the "Delay" row of the subtitles menu): only the pill and the subtitles show. */
+    data object SubtitleDelay : PlayerFocus
     data class Tab(val tab: PlayerTab) : PlayerFocus
     data class Season(val season: Int) : PlayerFocus
     data class Episode(val season: Int, val episode: Int) : PlayerFocus
@@ -21,6 +24,9 @@ sealed interface PlayerFocus {
 
 /** The tab panel is open: the controls move up and do not hide on their own. */
 val PlayerFocus.inPanel: Boolean get() = this is PlayerFocus.Tab || this is PlayerFocus.Season || this is PlayerFocus.Episode
+
+/** The subtitle delay pill is open. */
+val PlayerFocus.delayAdjusting: Boolean get() = this == PlayerFocus.SubtitleDelay
 
 /** With this focus the controls hide after 5 s of inactivity (bar or buttons, not menu or panel). */
 internal fun PlayerFocus.autoHides(): Boolean = this == PlayerFocus.Bar || this is PlayerFocus.Button
@@ -50,6 +56,12 @@ sealed interface PlayerEffect {
 
     /** Back on the skip pill: hidden for that range only. */
     data object DismissSkip : PlayerEffect
+
+    /** Left/Right in the delay adjust mode: [dir] -1/+1, [repeat] key repeat count (0 = fresh press). */
+    data class AdjustSubtitleDelay(val dir: Int, val repeat: Int) : PlayerEffect
+
+    /** Leaving the delay adjust mode: the value is saved. */
+    data object CommitSubtitleDelay : PlayerEffect
 }
 
 /**
@@ -59,6 +71,7 @@ sealed interface PlayerEffect {
  * Panel: [tabs] available tabs (empty = no panel), [seasonSizes] episodes of each season,
  * [currentSeason]/[currentEpisode] episode being played (-1 = not found); [nextUp]: the
  * "Next episode" card is visible; [skip]: the skip pill is visible (the card wins over it).
+ * [subtitleDelayRow]: index of the "Delay" row in the subtitles menu (-1 = none). [keyRepeat]: repeat count of the key (0 = fresh press).
  */
 data class InputContext(
     val scrubbing: Boolean,
@@ -72,6 +85,8 @@ data class InputContext(
     val currentEpisode: Int = -1,
     val nextUp: Boolean = false,
     val skip: Boolean = false,
+    val subtitleDelayRow: Int = -1,
+    val keyRepeat: Int = 0,
 )
 
 /** [consumed] false: the key goes on (Back with the controls hidden closes the video). */
@@ -85,13 +100,19 @@ object PlayerInput {
         // Fast forward/rewind: always on the bar (an open menu closes).
         if (key == PlayerKey.FAST_FORWARD || key == PlayerKey.REWIND) {
             val dir = if (key == PlayerKey.FAST_FORWARD) 1 else -1
-            return shown(PlayerFocus.Bar, PlayerEffect.Scrub(dir))
+            // Leaving the delay adjust mode saves the value first.
+            return if (focus == PlayerFocus.SubtitleDelay) {
+                shown(PlayerFocus.Bar, PlayerEffect.CommitSubtitleDelay, PlayerEffect.Scrub(dir))
+            } else {
+                shown(PlayerFocus.Bar, PlayerEffect.Scrub(dir))
+            }
         }
         return when (focus) {
             PlayerFocus.Hidden -> hidden(key, ctx)
             PlayerFocus.Bar -> bar(key, ctx)
             is PlayerFocus.Button -> button(focus, key, ctx)
             is PlayerFocus.Menu -> menu(focus, key, ctx)
+            PlayerFocus.SubtitleDelay -> subtitleDelay(key, ctx)
             is PlayerFocus.Tab -> tab(focus, key, ctx)
             is PlayerFocus.Season -> season(focus, key, ctx)
             is PlayerFocus.Episode -> episode(focus, key, ctx)
@@ -164,14 +185,26 @@ object PlayerInput {
         return when (key) {
             PlayerKey.UP -> shown(focus.copy(index = (focus.index - 1).coerceIn(0, last)))
             PlayerKey.DOWN -> shown(focus.copy(index = (focus.index + 1).coerceIn(0, last)))
-            PlayerKey.CENTER -> shown(
-                PlayerFocus.Button(focus.b),
-                PlayerEffect.Select(focus.b, focus.index.coerceIn(0, last)),
-            )
+            PlayerKey.CENTER -> if (focus.b == PlayerButton.SUBTITLES && ctx.subtitleDelayRow >= 0 && focus.index.coerceIn(0, last) == ctx.subtitleDelayRow) {
+                // The "Delay" row opens the adjust mode: nothing is selected.
+                shown(PlayerFocus.SubtitleDelay)
+            } else {
+                shown(PlayerFocus.Button(focus.b), PlayerEffect.Select(focus.b, focus.index.coerceIn(0, last)))
+            }
             PlayerKey.BACK -> shown(PlayerFocus.Button(focus.b))
             PlayerKey.LEFT, PlayerKey.RIGHT -> shown(focus)
             PlayerKey.FAST_FORWARD, PlayerKey.REWIND -> error("handled above")
         }
+    }
+
+    /** Delay adjust mode: Left/Right change the value; OK or Back save it and return to the Delay row; Up/Down do nothing. */
+    private fun subtitleDelay(key: PlayerKey, ctx: InputContext): Reduction = when (key) {
+        PlayerKey.LEFT -> Reduction(PlayerFocus.SubtitleDelay, listOf(PlayerEffect.AdjustSubtitleDelay(-1, ctx.keyRepeat)), consumed = true)
+        PlayerKey.RIGHT -> Reduction(PlayerFocus.SubtitleDelay, listOf(PlayerEffect.AdjustSubtitleDelay(1, ctx.keyRepeat)), consumed = true)
+        PlayerKey.UP, PlayerKey.DOWN -> Reduction(PlayerFocus.SubtitleDelay, emptyList(), consumed = true)
+        PlayerKey.CENTER, PlayerKey.BACK ->
+            shown(PlayerFocus.Menu(PlayerButton.SUBTITLES, ctx.subtitleDelayRow.coerceAtLeast(0)), PlayerEffect.CommitSubtitleDelay)
+        PlayerKey.FAST_FORWARD, PlayerKey.REWIND -> error("handled above")
     }
 
     private fun tab(focus: PlayerFocus.Tab, key: PlayerKey, ctx: InputContext): Reduction {

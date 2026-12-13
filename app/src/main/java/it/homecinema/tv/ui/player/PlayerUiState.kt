@@ -9,6 +9,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -126,6 +127,30 @@ class PlayerUiState(private val player: Player, private val scope: CoroutineScop
     internal var text: List<TrackOption> by mutableStateOf(textOptions(tracks))
         private set
 
+    /** Subtitle delay in ms (positive = subtitles appear later); 0 = in sync with the file. */
+    var subtitleDelayMs: Int by mutableIntStateOf(0)
+        private set
+
+    /** The delay adjust pill is open: controls and menu are off, only the pill and the subtitles show. */
+    val delayAdjusting: Boolean get() = focus.delayAdjusting
+
+    /** Last key pressed in the adjust mode (-1 = minus, +1 = plus) and a counter that changes at every press: the pill flashes the circle. */
+    internal var delayPressDir: Int by mutableIntStateOf(0)
+        private set
+    internal var delayPressTick: Int by mutableIntStateOf(0)
+        private set
+
+    /** Every step of the delay (live, no saving): the integrator hands it to the text renderer. */
+    internal var onSubtitleDelay: (Int) -> Unit = {}
+
+    /** The adjust mode is left: the integrator saves the value. */
+    internal var onSubtitleDelayCommit: (Int) -> Unit = {}
+
+    /** Sets the delay without calling the callbacks (restore of the saved value; the integrator applies it itself). */
+    internal fun restoreSubtitleDelay(ms: Int) {
+        subtitleDelayMs = ms.coerceIn(SubtitleDelayRules.MIN_MS, SubtitleDelayRules.MAX_MS)
+    }
+
     /** Called when the seek is confirmed, with the target point (in ms). */
     internal var onSeekCommit: (Long) -> Unit = { player.seekTo(it) }
 
@@ -182,7 +207,8 @@ class PlayerUiState(private val player: Player, private val scope: CoroutineScop
 
     internal fun menuSize(b: PlayerButton): Int = when (b) {
         PlayerButton.SPEED -> SpeedMenu.SPEEDS.size
-        PlayerButton.SUBTITLES -> text.size + 1
+        // None, the tracks and the "Delay" row.
+        PlayerButton.SUBTITLES -> text.size + 2
         PlayerButton.AUDIO -> audio.size
         PlayerButton.ZOOM -> ZoomMode.entries.size
     }
@@ -222,6 +248,7 @@ class PlayerUiState(private val player: Player, private val scope: CoroutineScop
         if (hasError == error) return
         hasError = error
         if (error) {
+            if (focus.delayAdjusting) onSubtitleDelayCommit(subtitleDelayMs)
             focus = PlayerFocus.Hidden
             cancelScrub()
             hideJob?.cancel()
@@ -297,6 +324,8 @@ class PlayerUiState(private val player: Player, private val scope: CoroutineScop
             currentEpisode = episodes?.episodeIndex ?: -1,
             nextUp = nextUpShown,
             skip = skipShown,
+            subtitleDelayRow = text.size + 1,
+            keyRepeat = repeat,
         )
         val result = PlayerInput.reduce(focus, key, ctx)
         val wasInPanel = focus.inPanel
@@ -327,6 +356,8 @@ class PlayerUiState(private val player: Player, private val scope: CoroutineScop
                     skipActive = null
                     onSeekCommit(it.endMs)
                 }
+                is PlayerEffect.AdjustSubtitleDelay -> adjustSubtitleDelay(effect.dir, effect.repeat)
+                PlayerEffect.CommitSubtitleDelay -> onSubtitleDelayCommit(subtitleDelayMs)
                 PlayerEffect.DismissSkip -> skipActive?.let {
                     skipTracker.dismiss(it)
                     skipActive = null
@@ -336,6 +367,15 @@ class PlayerUiState(private val player: Player, private val scope: CoroutineScop
         }
         if (focus == PlayerFocus.Hidden) hideJob?.cancel()
         return result.consumed
+    }
+
+    private fun adjustSubtitleDelay(dir: Int, repeat: Int) {
+        delayPressDir = if (dir < 0) -1 else 1
+        delayPressTick++
+        val next = SubtitleDelayRules.step(subtitleDelayMs, dir, repeat)
+        if (next == subtitleDelayMs) return
+        subtitleDelayMs = next
+        onSubtitleDelay(next)
     }
 
     /** Panel opening and closing in the log (transitions only). */
