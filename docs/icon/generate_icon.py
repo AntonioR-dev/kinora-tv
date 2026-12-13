@@ -1,6 +1,7 @@
 """Generates the app banner and icon (style: neutral grays, Inter, a row of 16:9 tiles with the focused one in the middle).
 
 Usage: python generate_icon.py NAME RES_FOLDER PREVIEW_FOLDER   (requires Pillow)
+`LaunchOverlay.kt` (app launch animation) mirrors the `mark()` geometry: keep them in sync.
 Writes drawable-xhdpi/banner.png, drawable-xxhdpi/banner.png and, in the preview folder, icon_512.png and banner.png.
 """
 import os

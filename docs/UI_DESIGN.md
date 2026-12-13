@@ -861,7 +861,7 @@ User decisions after trying it on the stick: "put everything together and crop t
 - Ranges: MKV chapters read over SMB plus TheIntroDB (episodes only, switchable in Settings > External databases > TheIntroDB), merged by `SkipRanges.merge`; each source is loaded after the first READY and publishes on its own as soon as it answers (the ranges are re-merged after each one, so a fast online answer never waits for the SMB read); only the online lookup has a 5 s limit, a late chapter read is still merged while the player is open. Log (tag `FilmPerf`): `skip ranges count=N`, `skip shown intro|recap`, `skip intro|recap ->end`, `skip dismissed`.
 
 ## Settings screens
-- Top level: *Network*, *External databases*, *Language*. Back from each returns to the previous screen of the stack.
+- Top level: *Network*, *External databases*, *Language*, *Launch animation* (On/Off, OK toggles in place). Back from each returns to the previous screen of the stack.
 - *External databases* (same row style as Settings): *TMDb* (value = key status; opens the TMDb key screen, whose Back returns here) and *TheIntroDB* (value On/Off).
 - *TheIntroDB*: one toggle row "Skip intro and recap" (On/Off, focused first; turning it off clears the cached answers), then the privacy note and a short description of the service, both in small text at 60% opacity, 16 dp horizontal padding.
 - After a language change the activity is recreated and the app reopens on the top-level Settings.
@@ -902,3 +902,46 @@ Three screens (mockups in `docs/reference/mockups/net-1..5-*.png`). Rows are `Me
 - Focus: OK on a row enters it. Up from the first row reaches the top button. After a listing appears the first row is focused (the top button if there are no subfolders, "Try again" on an error); coming back with Back focuses the folder we came from (scroll to it, then request focus). Back goes up one level; at the share list it leaves the explorer for the sign-in. Back while loading cancels.
 - Errors and timing: listings are cached per location for the life of the screen; results of stale requests are discarded (request id); 15 s timeout gives `error_slow` and a "Try again" row; a folder without permission shows `error_denied_folder` inline and is not fatal; "Loading…" while waiting.
 - Saving: the folder is saved with the credentials used to sign in, the shared SMB session is reset, a rescan starts if the source changed (or the last scan failed), and the overview comes back with focus on the saved-folder tile.
+
+## Launch animation (Dec 2026)
+A logo animation of about 4.1 s (at most 5 s), not skippable, drawn as an overlay above the app on a cold start. It starts from ONE focused tile (ring and progress bar, no wordmark); the strip scrolls three positions (the strip moves left under the fixed centre ring, new tiles enter from the right, like a tvOS carousel) and ends in the full logo, then the wordmark appears. Code: `ui/launch/` (`LaunchIntro.kt` pure timeline, `LaunchIntroGate.kt` key gate, `LaunchOverlay.kt` drawing); tokens `LaunchTileWidth` (72 dp) and `LaunchWordmarkSize` (44 dp, converted to sp) in `Dimens.kt`. It is not a screen: no `Screen.Splash`, Home composes underneath from the end of the scroll (see Performance) and the overlay (`Box` above `FilmApp`) is removed when done.
+
+**Lockup** = mark (Canvas, mirrors `mark()` in `docs/icon/generate_icon.py` and `ic_launcher_foreground.xml`) + wordmark `R.string.app_name` in ONE `Text` (Inter SemiBold from the theme typography). Background `Color.Black`. Not `banner.png` (gray background).
+
+| Element (tile width w = 72 dp, h = w*9/16) | Value |
+|---|---|
+| Canvas | 1.9w x 0.8w |
+| Strip | 5 tiles, pitch 1.12w (gap 0.12w), corners 0.14w; tile i at offset d = i - scroll pitches from the centre; tiles with abs(d) > 1.5 are not drawn |
+| Tile look by offset | fill Light with alpha lerp(0.27, 1, 1-abs(d)) for abs(d) < 1, else 0.27; progress bar (track #C4C4C7, Dark fill 38% of the track, inset 0.09w, height 0.07h) with alpha max(0, 1-abs(d)) |
+| Tile 0 / others | tile 0 uses tileAlpha and tileScale (0.92 -> 1, about its own centre); the others use neighbourAlpha |
+| Focus ring | fixed at the centre, offset 0.07w, stroke 2 dp, Light 75%; only alpha and scale (1.04 -> 1) animate |
+| Fade / clip | one screen-space mask: the Canvas is an `Offscreen` layer; after the tiles, bars and ring a `drawRect` with a horizontal gradient (0 at the edges, 1 from s to 1-s, s = (0.95w - 0.62w) / 1.9w) and `BlendMode.DstIn`. Every tile goes through it; the end frame equals the icon |
+| Lockup centring | `lockupShift` 1 -> 0 as `translationX` on the Row's graphicsLayer = shift * (row width - mark width) / 2: the lone tile starts centred on screen, the whole lockup ends centred (no layout animation) |
+| Mark to wordmark gap | 14 dp |
+| Wordmark | Inter SemiBold 44, letterSpacing -0.5 sp, Light, centred vertically on the tile |
+
+| Time (ms) | What | Easing |
+|---|---|---|
+| 0 | opaque black | |
+| 0-400 | tile 0 and bar alpha 0 -> 1, scale 0.92 -> 1 | emphasized (0.2, 0, 0, 1) |
+| 150-400 | ring alpha 0 -> 1, scale 1.04 -> 1 | FastOutSlowIn |
+| 400-550 | pause | |
+| 550-1100 | step 1: scroll 0 -> 1 (neighbour alpha 0 -> 1 over 550-950, FastOutSlowIn) | emphasized |
+| 1100-1250 | settle (scroll exactly 1) | |
+| 1250-1800 | step 2: scroll 1 -> 2 | emphasized |
+| 1800-1950 | settle | |
+| 1950-2550 | step 3: scroll 2 -> 3 | emphasized |
+| 2550-3050 | wordmark alpha 0 -> 1, lockupShift 1 -> 0 | LinearOutSlowIn / emphasized |
+| 3050-3700 | hold | |
+| 3700-4100 | overlay alpha 1 -> 0, lockup scale 1 -> 1.03 | FastOutSlowIn |
+| 4100 | overlay removed | |
+
+**Rules**
+- Not skippable: `MainActivity.dispatchKeyEvent` calls `LaunchIntroGate.onKey` before `PlayerKeyRouter`; while the overlay is active every key-down is consumed with no effect. The matching key-up and held-key repeats are consumed even after the overlay is gone (Back acts on key-up and would exit the app from Home).
+- Reduced motion: no overlay when `ValueAnimator.areAnimatorsEnabled()` is false.
+- Cold start only: `shouldPlay(enabled, firstInProcess, restored, animationsEnabled)`, decided synchronously in `onCreate` before `setContent`; `LaunchIntroGate.shownThisProcess` is set at once. It does not replay on a language recreate, a return from the player, a Home-button relaunch or a back-exit relaunch while the process lives.
+- Setting: Settings > Launch animation (OK toggles, On/Off), `UiPrefs` file `ui_prefs`, key `launch_animation`, default on.
+- API 31+: `res/values-v31/themes.xml` makes the system splash black with an invisible icon (`splash_blank`), so there is no double logo before the animation.
+- Performance: one `withFrameMillis` loop writes the elapsed time into a `mutableLongStateOf`, read only in `drawBehind` / `graphicsLayer` lambdas (no recomposition per frame). The full-screen black is a `drawBehind` `drawRect` with alpha (no layer on the full-screen `Box`); the lockup has a small `graphicsLayer` and the mark Canvas a small `Offscreen` layer. No blur, no layout animation. Per-frame step clamped to 50 ms; hard cap 5000 ms of real time; if the clock is still before 3700 ms at 4700 ms of real time a forced 300 ms fade starts.
+- Home is not composed until the clock reaches `WORD_START` (2550 ms, scroll finished), a forced exit starts, or the overlay is done (`isHomeReady`): the stick cannot animate and load Home at once, so the load jank lands on the near-static wordmark phase. Without the intro Home composes immediately. Until then the black window background shows under the opaque overlay; keys are consumed by the gate anyway.
+- Decorative: no semantics, not focusable.

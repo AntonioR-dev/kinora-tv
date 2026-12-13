@@ -2,6 +2,7 @@
 <resources>
     <string name="settings_external_title">Bases de données externes</string>
     <string name="settings_skip_intro_toggle">Passer le générique et le résumé</string>
+    <string name="settings_launch_animation">Animation au démarrage</string>
     <string name="settings_on">Activé</string>
     <string name="settings_off">Désactivé</string>
     <string name="settings_skip_online_privacy">Si activé, Kinora envoie à TheIntroDB uniquement l\'id TMDB de la série et les numéros de saison et d\'épisode.</string>

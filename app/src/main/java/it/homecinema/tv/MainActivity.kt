@@ -1,5 +1,6 @@
 package it.homecinema.tv
 
+import android.animation.ValueAnimator
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.content.res.Configuration
@@ -7,12 +8,23 @@ import android.os.Bundle
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.lifecycle.lifecycleScope
 import it.homecinema.tv.library.LibraryGraph
 import it.homecinema.tv.ui.FilmApp
+import it.homecinema.tv.ui.launch.LaunchIntroGate
+import it.homecinema.tv.ui.launch.LaunchOverlay
+import it.homecinema.tv.ui.launch.shouldPlay
 import it.homecinema.tv.ui.player.PlayerKeyRouter
 import it.homecinema.tv.ui.settings.LanguagePrefs
 import it.homecinema.tv.ui.settings.NetworkPrefill
+import it.homecinema.tv.ui.settings.UiPrefs
 import it.homecinema.tv.ui.theme.FilmTheme
 import it.homecinema.tv.user.UserGraph
 import kotlinx.coroutines.launch
@@ -35,16 +47,46 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Cold start only, decided synchronously: not on a recreate (language change), a restored instance,
+        // or any later launch while the process lives.
+        val playIntro = shouldPlay(
+            enabled = UiPrefs.launchAnimation(this),
+            firstInProcess = !LaunchIntroGate.shownThisProcess,
+            restored = savedInstanceState != null,
+            animationsEnabled = ValueAnimator.areAnimatorsEnabled(),
+        )
+        LaunchIntroGate.shownThisProcess = true
+        LaunchIntroGate.active = playIntro
         setContent {
             FilmTheme {
-                FilmApp(prefill())
+                var intro by remember { mutableStateOf(playIntro) }
+                // With the intro, Home is composed only once the scroll is over (the stick cannot animate and
+                // load at once); without it, immediately.
+                var homeReady by remember { mutableStateOf(!playIntro) }
+                Box(Modifier.fillMaxSize()) {
+                    if (homeReady) FilmApp(prefill())
+                    if (intro) {
+                        LaunchOverlay(
+                            onHomeReady = { homeReady = true },
+                            onFinished = {
+                                homeReady = true
+                                intro = false
+                            },
+                        )
+                    }
+                }
             }
         }
     }
 
-    /** Media keys go to the open player before they go through focus handling (see [PlayerKeyRouter]). */
+    /**
+     * The launch animation sees keys first: while it plays every key is consumed and nothing happens, it is not
+     * skippable (see [LaunchIntroGate]). Media keys then go to the open player before they go through focus
+     * handling (see [PlayerKeyRouter]).
+     */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean =
-        PlayerKeyRouter.dispatch(event) || super.dispatchKeyEvent(event)
+        LaunchIntroGate.onKey(event.action, event.keyCode, event.repeatCount) ||
+            PlayerKeyRouter.dispatch(event) || super.dispatchKeyEvent(event)
 
     override fun onStart() {
         super.onStart()

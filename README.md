@@ -69,6 +69,7 @@ logos come from [TMDB](https://www.themoviedb.org/) and belong to their respecti
   chapters in MKV files and from the community database [TheIntroDB](https://theintrodb.org) (which can be
   switched off in Settings > External databases > TheIntroDB). OK skips it, Back dismisses it.
 - Audio and subtitle language choices are **remembered per series**.
+- Short logo animation at launch (about 4 s, not skippable), can be turned off in Settings.
 - Resilient SMB streaming: tuned read-ahead for high-bitrate files, recovery from dropped connections,
   and the decoder is released when the app goes to the background.
 
@@ -77,7 +78,7 @@ logos come from [TMDB](https://www.themoviedb.org/) and belong to their respecti
 This is an alpha. Known gaps, all planned:
 
 - **Settings** menu is unfinished: it has *Network*, *External databases* (*TMDb*: API key and metadata language;
-  *TheIntroDB*: skip intro / recap on or off) and *Language / Lingua*, with very few options.
+  *TheIntroDB*: skip intro / recap on or off), *Language / Lingua* and *Launch animation*, with very few options.
 - **Network**: one saved library folder, chosen in the built-in explorer. The explorer lists disk shares and
   folders only (no files, no hidden or administrative shares) and shows at most 1000 folders per location.
   Changing the folder re-signs in and rescans; watched status and progress are kept for the titles that are recognised again (they are stored by title, not by folder).
@@ -158,7 +159,6 @@ Next steps, in rough order:
 3. **Network screen:** better diagnostics.
 4. **Settings:** many more options.
 5. **Subtitles:** more options (size, background, delay/advance).
-6. **Launch animation:** a very short logo animation (video) when the app opens, or a static logo.
 
 Further ideas: external subtitle files, automatic refresh-rate matching, multiple profiles, more source
 types, trailers.

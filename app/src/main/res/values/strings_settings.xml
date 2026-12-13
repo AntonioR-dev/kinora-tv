@@ -3,6 +3,7 @@
     <string name="settings_external_title">External databases</string>
     <string name="settings_theintrodb_title" translatable="false">TheIntroDB</string>
     <string name="settings_skip_intro_toggle">Skip intro and recap</string>
+    <string name="settings_launch_animation">Launch animation</string>
     <string name="settings_on">On</string>
     <string name="settings_off">Off</string>
     <string name="settings_skip_online_privacy">When on, Kinora sends TheIntroDB only the show\'s TMDB id and the season and episode number.</string>

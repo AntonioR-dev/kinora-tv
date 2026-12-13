@@ -25,3 +25,9 @@ val TopBandHeight = 44.dp
 val ActionHeight = 40.dp
 val ActionIconSize = 18.dp
 val ActionPaddingH = 22.dp
+
+// Launch animation (docs/UI_DESIGN.md, "Launch animation (Dec 2026)").
+/** Width of one tile of the animated mark. */
+val LaunchTileWidth = 72.dp
+/** Converted to sp at use (the wordmark ignores the system font scale, like the rest of the lockup). */
+val LaunchWordmarkSize = 44.dp

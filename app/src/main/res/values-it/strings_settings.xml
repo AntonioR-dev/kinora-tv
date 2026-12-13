@@ -2,6 +2,7 @@
 <resources>
     <string name="settings_external_title">Database esterni</string>
     <string name="settings_skip_intro_toggle">Salta sigla e riassunto</string>
+    <string name="settings_launch_animation">Animazione di avvio</string>
     <string name="settings_on">Attivo</string>
     <string name="settings_off">Disattivo</string>
     <string name="settings_skip_online_privacy">Se attivo, Kinora invia a TheIntroDB solo l\'id TMDB della serie e i numeri di stagione ed episodio.</string>
