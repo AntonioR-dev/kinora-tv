@@ -155,9 +155,11 @@ Next steps, in rough order:
 3. **Network screen:** polish and better diagnostics.
 4. **Settings:** many more options.
 5. **Subtitles:** more options (size, background, delay/advance).
+6. **Launch animation:** a very short logo animation (video) when the app opens, or a static logo.
+7. **Home:** a "next episode" suggestion for the series being watched.
 
 Further ideas: external subtitle files, automatic refresh-rate matching, multiple profiles, more source
-types, trailers, "up next" tile on the Home screen.
+types, trailers.
 
 ## Credits and third-party software
 
