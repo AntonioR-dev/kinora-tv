@@ -9,6 +9,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -24,9 +25,13 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -34,10 +39,13 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -52,9 +60,11 @@ import it.homecinema.tv.ui.catalog.MediaType
 import it.homecinema.tv.ui.catalog.WideArt
 import it.homecinema.tv.ui.components.PosterCard
 import it.homecinema.tv.ui.components.WideArtCard
+import it.homecinema.tv.ui.components.WIDE_ART_WIDTH
 import it.homecinema.tv.ui.components.WideCard
 import it.homecinema.tv.ui.library.WideLayouts
 import it.homecinema.tv.ui.theme.Light
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 
 /**
@@ -147,10 +157,57 @@ object HomeLogic {
 private val POSTER_WIDTH = 112.dp
 private val POSTER_HEIGHT = 168.dp
 private val WIDE_WIDTH = 208.dp
+/** Space before the first card of a row (and after the last) and between cards. */
+private val ROW_START_PAD = 48.dp
+private val ROW_GAP = 20.dp
+private const val VERTICAL_FOCUS_TRIES = 6
 private const val ROW_SCROLL_MS = 250
 /** Space below a row of tiles: title 28 + 4 + tile 111 + 14 = 157 dp. */
 private val WIDE_ROW_BOTTOM = 14.dp
 private const val UI_TAG = "FilmUi"
+
+/** Width of every card of a row with this [style] (all cards in a row share it); used to compute positions by arithmetic. */
+private fun cardWidth(style: HomeRowStyle) = when (style) {
+    HomeRowStyle.CONTINUE -> WIDE_WIDTH
+    HomeRowStyle.WIDE -> WIDE_ART_WIDTH
+    HomeRowStyle.POSTER -> POSTER_WIDTH
+}
+
+/** State read outside composition by the key handlers and by [VerticalAwareSpec]. */
+private class RowNav {
+    /** True from an Up/Down move of ours until the next Left/Right: the destination row must not re-scroll. */
+    var vertical = false
+    /** An asynchronous Up/Down move is in progress. */
+    var moving = false
+    var widthPx = 0
+    /** The rows (the LazyColumn) currently hold focus. */
+    var inRows = false
+}
+
+/** Platform scrolling towards the focused card, except after our own Up/Down moves: then only if the card is clipped. */
+private class VerticalAwareSpec(
+    private val base: BringIntoViewSpec,
+    private val nav: RowNav,
+    private val padPx: Float,
+) : BringIntoViewSpec {
+    override val scrollAnimationSpec get() = base.scrollAnimationSpec
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float =
+        if (nav.vertical) RowFocus.minimalScroll(offset, size, containerSize, padPx)
+        else base.calculateScrollDistance(offset, size, containerSize)
+}
+
+private fun FocusRequester.tryFocusNow(): Boolean = runCatching { requestFocus() }.getOrDefault(false)
+
+/** Registers a [FocusRequester] for the card [key] in [requesters] while the card is composed. */
+@Composable
+private fun rememberCardRequester(requesters: HashMap<String, FocusRequester>, key: String): FocusRequester {
+    val requester = remember(key) { FocusRequester() }
+    DisposableEffect(key) {
+        requesters[key] = requester
+        onDispose { if (requesters[key] === requester) requesters.remove(key) }
+    }
+    return requester
+}
 
 /** The column does not scroll by itself when focus changes: [scrollRowToTop] scrolls it (whole row to the top). */
 private val NoAutoScroll = object : BringIntoViewSpec {
@@ -158,10 +215,15 @@ private val NoAutoScroll = object : BringIntoViewSpec {
 }
 
 /**
- * Home rows ([HomeLogic.layout]) in a `LazyColumn` (250 dp tall in the caller). Each row has its own
- * `LazyListState` (saved); up/down between rows uses the geometric focus search (adjacent tile, no `focusRestorer`); the first row goes up to [upFocus] (the selected tab).
+ * Home rows ([HomeLogic.layout]) in a `LazyColumn` (250 dp tall in the caller). Each row kind has its own
+ * `LazyListState` (saved, hoisted here so it survives the row leaving the column). Up/down between rows is
+ * handled by us (Apple TV style): the card of the destination row whose horizontal centre is closest to the
+ * centre of the current card, computed from each row's own scroll ([RowFocus]); the destination row does not
+ * re-scroll unless the card is clipped. Left/right stay with Compose. The first row goes up to [upFocus] (the selected tab).
  * [entryFocus] goes to the first card of the first row, [restoreFocus] to the card with key [restoreKey]
  * (chosen by the caller: on entry or when the focused card changes row; the row brings it into view).
+ * [onMoveVertical] is the last resort of an Up/Down move whose destination card could not be focused (its row
+ * was not composed): the caller brings the card with key `key` into view and focuses it.
  * [onCardFocused] receives the card's key and the catalog item (for the backdrop that follows).
  */
 @Composable
@@ -177,9 +239,17 @@ internal fun HomeRows(
     onCardFocused: (key: String, item: CatalogItem?) -> Unit,
     onOpen: (CatalogItem) -> Unit,
     onResume: (ContinueItem) -> Unit,
+    onMoveVertical: suspend (key: String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    val nav = remember { RowNav() }
+    val requesters = remember { HashMap<String, FocusRequester>() }
+    val rowStates = HomeRowKind.entries.associateWith { kind -> key(kind.id) { rememberLazyListState() } }
+    val currentModel by rememberUpdatedState(model)
+    val currentRows by rememberUpdatedState(rows)
+    val currentMoveVertical by rememberUpdatedState(onMoveVertical)
     // Actual coverage of the tiles in the rows, one log line per model.
     LaunchedEffect(rows) {
         val shown = rows.filter { it.style != HomeRowStyle.CONTINUE }
@@ -188,11 +258,85 @@ internal fun HomeRows(
         Log.i(UI_TAG, "wide eligible $wide/${shown.sumOf { it.items.size }} home")
     }
     // The horizontal rows keep the normal scrolling towards the focused card.
-    val rowSpec = LocalBringIntoViewSpec.current
+    val platformSpec = LocalBringIntoViewSpec.current
+    val rowSpec = remember(platformSpec, density) { VerticalAwareSpec(platformSpec, nav, with(density) { ROW_START_PAD.toPx() }) }
+
+    /** Horizontal centres of the cards of [row] with the row's own scroll (works also if the row is not composed). */
+    fun centersOf(row: HomeRow): List<RowFocus.RowItemCenter> {
+        val st = rowStates.getValue(row.kind)
+        val count = HomeLogic.cardKeys(currentModel, row).size
+        return with(density) {
+            RowFocus.rowItemCenters(
+                count = count,
+                firstIndex = st.firstVisibleItemIndex.coerceAtMost((count - 1).coerceAtLeast(0)),
+                firstOffsetPx = st.firstVisibleItemScrollOffset,
+                itemPx = cardWidth(row.style).toPx(),
+                gapPx = ROW_GAP.toPx(),
+                startPadPx = ROW_START_PAD.toPx(),
+            )
+        }
+    }
+
+    /** Key handler of every card: Up/Down between rows by centre proximity; true if consumed. */
+    fun onCardKey(rowIndex: Int, position: Int, event: KeyEvent): Boolean {
+        val down = when (event.key) {
+            Key.DirectionDown -> true
+            Key.DirectionUp -> false
+            Key.DirectionLeft, Key.DirectionRight -> {
+                if (event.type != KeyEventType.KeyDown) return false
+                // The user moved on while an Up/Down move was still running: that move must not steal focus back.
+                if (nav.moving) return true
+                nav.vertical = false
+                return false
+            }
+            else -> return false
+        }
+        if (event.type != KeyEventType.KeyDown) return nav.moving
+        val allRows = currentRows
+        if (!down && rowIndex == 0) return false // to the tab (up = upFocus)
+        if (down && rowIndex == allRows.lastIndex) return false
+        if (nav.moving) return true
+        val destIndex = if (down) rowIndex + 1 else rowIndex - 1
+        val destRow = allRows.getOrNull(destIndex) ?: return false
+        val originCenter = centersOf(allRows[rowIndex]).getOrNull(position)?.centerX ?: return false
+        // Only cards inside the 48 dp margins count as visible.
+        val padPx = with(density) { ROW_START_PAD.toPx() }
+        val idx = RowFocus.nearestIndexByCenter(originCenter, centersOf(destRow), padPx, nav.widthPx - padPx) ?: return false
+        val targetKey = HomeLogic.cardKeys(currentModel, destRow).getOrNull(idx) ?: return false
+        nav.vertical = true
+        if (requesters[targetKey]?.tryFocusNow() == true) return true
+        // The destination row is not composed (the column disposed it): make it compose, then focus.
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            nav.moving = true
+            try {
+                val firstInfo = listState.layoutInfo.visibleItemsInfo.firstOrNull()
+                if (firstInfo != null && destIndex == firstInfo.index - 1) {
+                    // Scroll back by the part of the first row that is hidden, plus 1 px, so the row above composes.
+                    listState.scrollBy((firstInfo.offset - listState.layoutInfo.viewportStartOffset) - 1f)
+                }
+                repeat(VERTICAL_FOCUS_TRIES) {
+                    withFrameNanos { }
+                    if (!nav.inRows) return@launch
+                    if (requesters[targetKey]?.tryFocusNow() == true) return@launch
+                }
+                if (nav.inRows) currentMoveVertical(targetKey)
+            } finally {
+                nav.moving = false
+            }
+        }
+        return true
+    }
+
     CompositionLocalProvider(LocalBringIntoViewSpec provides NoAutoScroll) {
         LazyColumn(
             state = listState,
-            modifier = modifier,
+            modifier = modifier
+                .onSizeChanged { nav.widthPx = it.width }
+                .onFocusChanged { state ->
+                    nav.inRows = state.hasFocus
+                    // Entries from the tab or a detail screen use the platform scrolling.
+                    if (!state.hasFocus) nav.vertical = false
+                },
             // 250 - 157: even a last row of tiles can reach the top with scrollRowToTop.
             contentPadding = PaddingValues(bottom = 93.dp),
         ) {
@@ -214,7 +358,7 @@ internal fun HomeRows(
                             .padding(horizontal = 48.dp)
                             .height(28.dp),
                     )
-                    val rowState = rememberLazyListState()
+                    val rowState = rowStates.getValue(row.kind)
                     // Card to restore in this row but out of view (e.g. first card of a row that was
                     // scrolled): the row scrolls to it. If it is already in view, nothing is touched.
                     val rowKeys = remember(model, row) { HomeLogic.cardKeys(model, row) }
@@ -230,14 +374,16 @@ internal fun HomeRows(
                             modifier = Modifier.fillMaxWidth(),
                             // Below the tiles, room for the 1.08 focus scale.
                             contentPadding = PaddingValues(
-                                start = 48.dp,
-                                end = 48.dp,
+                                start = ROW_START_PAD,
+                                end = ROW_START_PAD,
                                 top = 4.dp,
                                 bottom = if (row.style == HomeRowStyle.WIDE) WIDE_ROW_BOTTOM else 0.dp,
                             ),
-                            horizontalArrangement = Arrangement.spacedBy(20.dp),
+                            horizontalArrangement = Arrangement.spacedBy(ROW_GAP),
                         ) {
-                            fun Modifier.cardFocus(position: Int, key: String): Modifier = this
+                            fun Modifier.cardFocus(position: Int, key: String, requester: FocusRequester): Modifier = this
+                                .focusRequester(requester)
+                                .onPreviewKeyEvent { onCardKey(index, position, it) }
                                 .then(if (first) Modifier.focusProperties { up = upFocus } else Modifier)
                                 .then(if (first && position == 0) Modifier.focusRequester(entryFocus) else Modifier)
                                 .then(if (key == restoreKey) Modifier.focusRequester(restoreFocus) else Modifier)
@@ -248,12 +394,13 @@ internal fun HomeRows(
                                     key = { _, c -> c.itemKey },
                                 ) { position, c ->
                                     val key = HomeLogic.cardKey(row.kind, c.itemKey)
+                                    val requester = rememberCardRequester(requesters, key)
                                     ContinueCard(
                                         item = c,
                                         onResume = { onResume(c) },
                                         onOpen = { itemOf(c.itemKey)?.let(onOpen) },
                                         onFocused = { onCardFocused(key, itemOf(c.itemKey)) },
-                                        modifier = Modifier.cardFocus(position, key),
+                                        modifier = Modifier.cardFocus(position, key, requester),
                                     )
                                 }
                                 else -> itemsIndexed(
@@ -262,13 +409,14 @@ internal fun HomeRows(
                                     contentType = { _, _ -> row.style },
                                 ) { position, item ->
                                     val key = HomeLogic.cardKey(row.kind, item.key)
+                                    val requester = rememberCardRequester(requesters, key)
                                     if (row.style == HomeRowStyle.WIDE) {
                                         WideArtCard(
                                             title = item.title,
                                             art = WideLayouts.artOf(item),
                                             onClick = { onOpen(item) },
                                             onFocused = { onCardFocused(key, item) },
-                                            modifier = Modifier.cardFocus(position, key),
+                                            modifier = Modifier.cardFocus(position, key, requester),
                                         )
                                     } else {
                                         // Full poster (rows with WIDE_ROWS = false).
@@ -276,7 +424,7 @@ internal fun HomeRows(
                                             item = item,
                                             onClick = { onOpen(item) },
                                             onFocused = { onCardFocused(key, item) },
-                                            modifier = Modifier.cardFocus(position, key),
+                                            modifier = Modifier.cardFocus(position, key, requester),
                                         )
                                     }
                                 }

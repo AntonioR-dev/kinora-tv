@@ -378,6 +378,9 @@ fun HomeScreen(
                             },
                             onOpen = onOpen,
                             onResume = onResume,
+                            onMoveVertical = { key ->
+                                focusCard(key, stillWanted = { shownSection == Section.HOME && !menuOpen && wasInRows })
+                            },
                             modifier = Modifier.fillMaxWidth().height(250.dp),
                         )
                     }
