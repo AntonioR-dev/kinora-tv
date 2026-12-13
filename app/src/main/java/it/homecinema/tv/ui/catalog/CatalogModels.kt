@@ -82,6 +82,7 @@ data class IndexEntry(val letter: Char, val firstIndex: Int)
 /**
  * "Continue watching" tile. Episode: [title] = show, [subtitle] = "S1 E3 · Title";
  * movie: [subtitle] null. [fraction] is null if the duration is unknown.
+ * [upNext]: "next episode" suggestion (never started, [subtitle] = short code only, [fraction] null).
  */
 data class ContinueItem(
     val ref: MediaRef,
@@ -90,6 +91,7 @@ data class ContinueItem(
     val subtitle: String?,
     val imageUrl: String?,
     val fraction: Float?,
+    val upNext: Boolean = false,
 )
 
 data class HomeModel(

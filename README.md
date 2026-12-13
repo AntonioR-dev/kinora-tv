@@ -45,7 +45,7 @@ logos come from [TMDB](https://www.themoviedb.org/) and belong to their respecti
   (title, year, `SxxEyy`), including multi-episode files, specials and movie collections.
 - **Metadata and artwork from TMDB**: posters, backdrops, title logos, overviews, genres, content
   ratings, episode stills. You bring your own free TMDB API key (see [Getting started](#getting-started)).
-- **Home screen** with a large hero (title logo and backdrop) and rows for *Continue watching*,
+- **Home screen** with a large hero (title logo and backdrop) and rows for *Continue watching* (which also suggests the next episode of the series you are watching),
   *Movies*, *TV Shows* and *Favorites*.
 - **Movies and TV Shows** in three views: list, poster grid and 16:9 *tiles*; A–Z index, collections,
   season tabs and episode cards.
@@ -156,7 +156,6 @@ Next steps, in rough order:
 4. **Settings:** many more options.
 5. **Subtitles:** more options (size, background, delay/advance).
 6. **Launch animation:** a very short logo animation (video) when the app opens, or a static logo.
-7. **Home:** a "next episode" suggestion for the series being watched.
 
 Further ideas: external subtitle files, automatic refresh-rate matching, multiple profiles, more source
 types, trailers.

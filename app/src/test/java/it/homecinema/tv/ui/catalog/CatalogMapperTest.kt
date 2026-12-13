@@ -50,9 +50,10 @@ class CatalogMapperTest {
         fetchedMs = 0L, logoPath = logo, textlessBackdropPath = textless, textlessPosterPath = textlessPoster,
     )
 
-    private fun ep(s: Int, e: Int?, path: String = "shows/S${s}E$e.mkv", size: Long = 1L, title: String? = null) =
+    private fun ep(s: Int, e: Int?, path: String = "shows/S${s}E$e.mkv", size: Long = 1L, title: String? = null,
+                   end: Int? = null) =
         EpisodeItem(
-            file = FileRef(path, size, 1L), season = s, episode = e, episodeEnd = null,
+            file = FileRef(path, size, 1L), season = s, episode = e, episodeEnd = end,
             meta = if (title != null) EpisodeMeta(s, e ?: 0, title, "Episode overview", "/still.jpg", null) else null,
         )
 
@@ -68,7 +69,7 @@ class CatalogMapperTest {
                          tmdbId: Int? = null, pos: Long = 300_000L, dur: Long = 600_000L) =
         Progress(type, itemKey, tmdbId, s, e, pos, dur, updated)
 
-    private fun watched(s: Int, e: Int) = Watched(UserMediaType.EPISODE, null, s, e, 1L)
+    private fun watched(s: Int, e: Int, at: Long = 1L, tmdbId: Int? = null) = Watched(UserMediaType.EPISODE, tmdbId, s, e, at)
 
     // --- Items ---
 
@@ -270,6 +271,147 @@ class CatalogMapperTest {
         assertNull(cw[1].subtitle)
         assertNull(cw[1].fraction)
         assertEquals("https://image.tmdb.org/t/p/w780/b.jpg", cw[1].imageUrl)
+    }
+
+    @Test fun nextEpisodeAppearsWithoutAnyProgress() {
+        val showKey = "s:tmdb:9"
+        val l = lib(shows = listOf(show(showKey, "Serie", listOf(ep(1, 1), ep(1, 2), ep(1, 3, title = "Third")), meta = showMeta(9, "Serie", backdrop = "/sb.jpg"))))
+        val user = UserState(watched = mapOf(epKey(showKey, 1, 2) to watched(1, 2, at = 50)))
+        val cw = CatalogMapper.home(l, user, now, EN_FORMATS).continueWatching
+        val t = cw.single()
+        assertTrue(t.upNext)
+        assertEquals("S1 E3", t.subtitle)
+        assertNull(t.fraction)
+        assertEquals("https://image.tmdb.org/t/p/original/still.jpg", t.imageUrl)
+        assertEquals(epKey(showKey, 1, 3), t.ref.mediaKey)
+        assertEquals("Serie", t.title)
+    }
+
+    @Test fun nextEpisodeFallsBackToTheShowBackdrop() {
+        val showKey = "s:tmdb:9"
+        val l = lib(shows = listOf(show(showKey, "Serie", listOf(ep(1, 1), ep(1, 2)), meta = showMeta(9, "Serie", backdrop = "/sb.jpg"))))
+        val user = UserState(watched = mapOf(epKey(showKey, 1, 1) to watched(1, 1)))
+        assertEquals("https://image.tmdb.org/t/p/w780/sb.jpg", CatalogMapper.home(l, user, now, EN_FORMATS).continueWatching.single().imageUrl)
+    }
+
+    @Test fun finishedShowIsExcludedEvenWithOlderProgress() {
+        val showKey = "s:a"
+        val l = lib(shows = listOf(show(showKey, "A", listOf(ep(1, 1), ep(1, 2)))))
+        val user = UserState(
+            watched = mapOf(epKey(showKey, 1, 2) to watched(1, 2, at = 100)),
+            progress = mapOf(epKey(showKey, 1, 1) to progress(UserMediaType.EPISODE, showKey, 50, 1, 1)),
+        )
+        assertTrue(CatalogMapper.home(l, user, now, EN_FORMATS).continueWatching.isEmpty())
+    }
+
+    @Test fun nextEpisodeIsMergedByEventTimeWithMovies() {
+        val showKey = "s:a"
+        val l = lib(
+            movies = listOf(movie("m:a", "Alpha"), movie("m:b", "Beta")),
+            shows = listOf(show(showKey, "A", listOf(ep(1, 1), ep(1, 2)))),
+        )
+        val user = UserState(
+            watched = mapOf(epKey(showKey, 1, 1) to watched(1, 1, at = 200)),
+            progress = mapOf(
+                "m:a" to progress(UserMediaType.MOVIE, "m:a", updated = 300),
+                "m:b" to progress(UserMediaType.MOVIE, "m:b", updated = 100),
+            ),
+        )
+        assertEquals(listOf("m:a", showKey, "m:b"), CatalogMapper.home(l, user, now, EN_FORMATS).continueWatching.map { it.itemKey })
+    }
+
+    @Test fun watchedIsFoundByTmdbIdWithARenamedShowKey() {
+        val showKey = "s:tmdb:9"
+        val l = lib(shows = listOf(show(showKey, "A", listOf(ep(1, 1), ep(1, 2)), meta = showMeta(9, "A"))))
+        val user = UserState(watched = mapOf("e:s:old name#1:1" to watched(1, 1, at = 5, tmdbId = 9)))
+        val t = CatalogMapper.home(l, user, now, EN_FORMATS).continueWatching.single()
+        assertEquals(epKey(showKey, 1, 2), t.ref.mediaKey)
+        assertTrue(t.upNext)
+    }
+
+    @Test fun multiEpisodeFileIsFollowedByTheNextFile() {
+        val showKey = "s:a"
+        val l = lib(shows = listOf(show(showKey, "A", listOf(ep(1, 1, end = 2), ep(1, 3)))))
+        val user = UserState(watched = mapOf(epKey(showKey, 1, 1) to watched(1, 1, at = 5)))
+        assertEquals(epKey(showKey, 1, 3), CatalogMapper.home(l, user, now, EN_FORMATS).continueWatching.single().ref.mediaKey)
+    }
+
+    @Test fun unnumberedEpisodeCanBeTheNext() {
+        val showKey = "s:a"
+        val path = "shows/Special Part.mkv"
+        val l = lib(shows = listOf(show(showKey, "A", listOf(ep(1, 1), ep(1, null, path)))))
+        val user = UserState(watched = mapOf(epKey(showKey, 1, 1) to watched(1, 1, at = 5)))
+        val t = CatalogMapper.home(l, user, now, EN_FORMATS).continueWatching.single()
+        assertEquals(MediaKeys.episode(showKey, 1, null, path), t.ref.mediaKey)
+        assertEquals("S1", t.subtitle)
+    }
+
+    @Test fun continueWatchingIsLimitedToTwenty() {
+        val shows = (1..25).map { show("s:$it", "S$it", listOf(ep(1, 1), ep(1, 2))) }
+        val user = UserState(watched = (1..25).associate { epKey("s:$it", 1, 1) to watched(1, 1, at = it.toLong()) })
+        val cw = CatalogMapper.home(lib(shows = shows), user, now, EN_FORMATS).continueWatching
+        assertEquals(20, cw.size)
+        assertEquals("s:25", cw.first().itemKey)
+    }
+
+    @Test fun nextEpisodeWithProgressIsAResumeTileAtTheWatchedTime() {
+        val showKey = "s:a"
+        val l = lib(
+            movies = listOf(movie("m:a", "Alpha")),
+            shows = listOf(show(showKey, "A", listOf(ep(1, 3), ep(1, 4, title = "Fourth")))),
+        )
+        val user = UserState(
+            watched = mapOf(epKey(showKey, 1, 3) to watched(1, 3, at = 200)),
+            progress = mapOf(
+                epKey(showKey, 1, 4) to progress(UserMediaType.EPISODE, showKey, 50, 1, 4),
+                "m:a" to progress(UserMediaType.MOVIE, "m:a", updated = 100),
+            ),
+        )
+        val cw = CatalogMapper.home(l, user, now, EN_FORMATS).continueWatching
+        assertEquals(listOf(showKey, "m:a"), cw.map { it.itemKey })
+        assertFalse(cw[0].upNext)
+        assertEquals("S1 E4 · Fourth", cw[0].subtitle)
+        assertEquals(0.5f, cw[0].fraction!!, 0.0001f)
+    }
+
+    @Test fun watchedSpecialNewerThanProgressKeepsTheResumeTile() {
+        val showKey = "s:a"
+        val l = lib(shows = listOf(show(showKey, "A", listOf(ep(1, 1), ep(1, 2), ep(0, 1)))))
+        val user = UserState(
+            watched = mapOf(epKey(showKey, 0, 1) to watched(0, 1, at = 300)),
+            progress = mapOf(epKey(showKey, 1, 1) to progress(UserMediaType.EPISODE, showKey, 100, 1, 1)),
+        )
+        val t = CatalogMapper.home(l, user, now, EN_FORMATS).continueWatching.single()
+        assertFalse(t.upNext)
+        assertEquals(epKey(showKey, 1, 1), t.ref.mediaKey)
+    }
+
+    @Test fun startIsTheFirstEpisodeWhenTheFinaleIsWatched() {
+        val key = "s:a"
+        val l = lib(shows = listOf(show(key, "A", listOf(ep(1, 1), ep(1, 2)))))
+        val user = UserState(
+            watched = mapOf(epKey(key, 1, 2) to watched(1, 2, at = 100)),
+            progress = mapOf(epKey(key, 1, 1) to progress(UserMediaType.EPISODE, key, 50, 1, 1)),
+        )
+        assertEquals(epKey(key, 1, 1), CatalogMapper.showDetail(l, key, user, EN_FORMATS)!!.startEpisodeKey)
+    }
+
+    @Test fun equalEventTimesAreOrderedByKey() {
+        val l = lib(shows = listOf(show("s:b", "B", listOf(ep(1, 1), ep(1, 2))), show("s:a", "A", listOf(ep(1, 1), ep(1, 2)))))
+        val user = UserState(
+            watched = mapOf(epKey("s:a", 1, 1) to watched(1, 1, at = 5), epKey("s:b", 1, 1) to watched(1, 1, at = 5)),
+        )
+        assertEquals(listOf("s:a", "s:b"), CatalogMapper.home(l, user, now, EN_FORMATS).continueWatching.map { it.itemKey })
+    }
+
+    @Test fun startFollowsWatchedNewerThanProgress() {
+        val key = "s:a"
+        val l = lib(shows = listOf(show(key, "A", listOf(ep(1, 1), ep(1, 2), ep(1, 3)))))
+        val user = UserState(
+            watched = mapOf(epKey(key, 1, 2) to watched(1, 2, at = 100)),
+            progress = mapOf(epKey(key, 1, 1) to progress(UserMediaType.EPISODE, key, 50, 1, 1)),
+        )
+        assertEquals(epKey(key, 1, 3), CatalogMapper.showDetail(l, key, user, EN_FORMATS)!!.startEpisodeKey)
     }
 
     @Test fun heroPoolHoldsOnlyItemsWithBackdropAndLogosFirst() {

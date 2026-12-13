@@ -878,3 +878,13 @@ User decisions after trying it on the stick: "put everything together and crop t
 - Timing: the label appears only after 450 ms of steady focus on the same button (`LABEL_DELAY_MS`), fades in over 150 ms and out over 100 ms. Moving focus between adjacent buttons fades the old label out and shows the new one only after the delay.
 - Look: `PopupGlass` chip with a `GlassStroke` border, 8 dp corners, 12 sp `labelMedium` text, padding 10×4.
 - Buttons with labels: round icon buttons on the movie and show detail screens (via `RoundIconButton.labelPlacement`), the top bar menu button, the view toggle and the player controls.
+
+## Follow-up: Next episode in Continue watching
+- Same single row, same title; one tile per show and per movie, sorted by event time (latest of progress `updatedMs` and watched `atMs`) then key, at most 20. The row is hidden when it has no tiles.
+- Per show (`UpNext.pick`, pure, over the local episodes in order, specials last):
+  - Progress newer than (or without) any watched episode: resume tile as before.
+  - A regular episode (season >= 1) watched more recently: suggest the first unwatched episode after it by position (gaps and missing seasons are skipped, rolls over to the next season, never goes into Specials). If that episode already has progress it is a resume tile (bar, no label) placed by the watched time.
+  - No such episode (finale watched, or show marked watched): the show is excluded, even with older progress.
+  - Ties on the time (bulk marking): the episode furthest along. Watching a special neither creates nor changes a suggestion; special progress still gives a resume tile.
+- Next tile: still (or show backdrop), no progress bar, text "Next episode · S1 E5" (`home_next_episode`, en/it/es/de/fr; not in `FormatStrings`). OK plays the episode from the start; MENU opens the detail page. No overlay or extra line.
+- The show detail start episode uses the same `UpNext.pick`, then the first episode of the lowest regular season, then the first special. The player's `NextEpisode.after` is unchanged.

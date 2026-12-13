@@ -2,6 +2,7 @@ package it.homecinema.tv.user.model
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class MediaKeysTest {
@@ -41,5 +42,19 @@ class MediaKeysTest {
         val c = MediaKeys.episode("s:x", 1, null, "a/b/extra2.mkv")
         assertEquals(a, b)
         assertNotEquals(a, c)
+    }
+
+    @Test
+    fun `showKeyOf extracts the show key`() {
+        assertEquals("s:tmdb:1399", MediaKeys.showKeyOf("e:s:tmdb:1399#1:3"))
+        assertEquals("s:doctor who", MediaKeys.showKeyOf(MediaKeys.episode("s:doctor who", 2, null, "x.mkv")))
+    }
+
+    @Test
+    fun `showKeyOf is null for non episode keys`() {
+        assertNull(MediaKeys.showKeyOf("m:tmdb:603"))
+        assertNull(MediaKeys.showKeyOf("garbage"))
+        assertNull(MediaKeys.showKeyOf("e:no-hash"))
+        assertNull(MediaKeys.showKeyOf("e:#1:3"))
     }
 }

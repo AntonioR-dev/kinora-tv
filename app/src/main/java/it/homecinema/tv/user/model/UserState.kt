@@ -100,6 +100,14 @@ object MediaKeys {
     fun episode(showKey: String, season: Int, episode: Int?, filePath: String): String =
         if (episode != null) "e:$showKey#$season:$episode" else "e:$showKey#$season:f${pathHash(filePath)}"
 
+    /** Show key of an episode mediaKey (`"e:<showKey>#<s>:<e>"`); null if it is not an episode key. */
+    fun showKeyOf(mediaKey: String): String? {
+        if (!mediaKey.startsWith("e:")) return null
+        val hash = mediaKey.lastIndexOf('#')
+        if (hash < 3) return null
+        return mediaKey.substring(2, hash)
+    }
+
     private fun pathHash(path: String): String {
         val digest = MessageDigest.getInstance("SHA-1").digest(path.lowercase(Locale.ROOT).toByteArray(Charsets.UTF_8))
         val sb = StringBuilder(8)

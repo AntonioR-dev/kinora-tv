@@ -27,4 +27,5 @@
     <string name="home_status_tmdb_no_key">TMDb: nessuna chiave</string>
     <string name="home_status_tmdb_invalid">TMDb: chiave non valida</string>
     <string name="home_status_tmdb_unreachable">TMDb non raggiungibile</string>
+    <string name="home_next_episode">Prossimo episodio · %1$s</string>
 </resources>

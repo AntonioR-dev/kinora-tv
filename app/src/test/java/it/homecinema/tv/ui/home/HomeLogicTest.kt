@@ -123,7 +123,7 @@ class HomeLogicTest {
 
     @Test fun findsTheCardToRestore() {
         val model = HomeModel(listOf(continueItem("e:s:1#1:3", "s:1")), listOf(movie), listOf(show), listOf(movie), emptyList())
-        assertEquals(0 to 0, HomeLogic.locate(model, "cont/e:s:1#1:3"))
+        assertEquals(0 to 0, HomeLogic.locate(model, "cont/s:1"))
         assertEquals(3 to 0, HomeLogic.locate(model, "fav/m:1"))
         assertEquals(1 to 0, HomeLogic.locate(model, "mov/m:1"))
         assertNull(HomeLogic.locate(model, "mov/m:99"))
@@ -192,7 +192,7 @@ class HomeLogicTest {
         assertEquals(1 to 0, HomeLogic.locate(model, "mov/m:1"))
         assertEquals(1 to 1, HomeLogic.locate(model, "mov/m:2"))
         val rows = HomeLogic.layout(model)
-        assertEquals(listOf("cont/e:s:1#1:3"), HomeLogic.cardKeys(model, rows[0]))
+        assertEquals(listOf("cont/s:1"), HomeLogic.cardKeys(model, rows[0]))
         assertEquals(listOf("mov/m:1", "mov/m:2"), HomeLogic.cardKeys(model, rows[1]))
         assertEquals(HomeRowKind.entries.size, HomeRowKind.entries.map { it.id }.toSet().size)
     }
@@ -204,17 +204,17 @@ class HomeLogicTest {
         val model = HomeModel(listOf(continueItem("e:s:1#1:3", "s:1")), listOf(m1, m2), emptyList(), emptyList(), emptyList())
         assertEquals("mov/m:1", HomeLogic.relocate(model, "mov/m:1"))
         assertEquals("mov/m:2", HomeLogic.relocate(model, "mov/m:2"))
-        assertEquals("cont/e:s:1#1:3", HomeLogic.relocate(model, "cont/e:s:1#1:3"))
+        assertEquals("cont/s:1", HomeLogic.relocate(model, "cont/s:1"))
     }
 
     @Test fun relocateFallsBackToTheFirstCard() {
         val model = HomeModel(listOf(continueItem("e:s:1#1:3", "s:1")), listOf(movie), emptyList(), emptyList(), emptyList())
         // Title gone everywhere, key missing or malformed.
-        assertEquals("cont/e:s:1#1:3", HomeLogic.relocate(model, "mov/m:99"))
-        assertEquals("cont/e:s:1#1:3", HomeLogic.relocate(model, "cont/e:s:1#1:4"))
-        assertEquals("cont/e:s:1#1:3", HomeLogic.relocate(model, null))
-        assertEquals("cont/e:s:1#1:3", HomeLogic.relocate(model, "no-slash"))
-        assertEquals("cont/e:s:1#1:3", HomeLogic.relocate(model, "xyz/m:1"))
+        assertEquals("cont/s:1", HomeLogic.relocate(model, "mov/m:99"))
+        assertEquals("cont/s:1", HomeLogic.relocate(model, "cont/s:2"))
+        assertEquals("cont/s:1", HomeLogic.relocate(model, null))
+        assertEquals("cont/s:1", HomeLogic.relocate(model, "no-slash"))
+        assertEquals("cont/s:1", HomeLogic.relocate(model, "xyz/m:1"))
         val noContinue = model.copy(continueWatching = emptyList())
         assertEquals("mov/m:1", HomeLogic.relocate(noContinue, "fav/m:1"))
     }

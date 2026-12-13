@@ -49,7 +49,7 @@ object CatalogMapper {
             .map { it.first }
 
         return HomeModel(
-            continueWatching = continueWatching(lib, user, fmt),
+            continueWatching = continueWatching(lib, user, lookup, fmt),
             movies = recent(movies, HOME_ROW_LIMIT),
             shows = recent(shows, HOME_ROW_LIMIT),
             favorites = favorites,
@@ -92,7 +92,15 @@ object CatalogMapper {
         val tmdbId = meta?.tmdbId
         val lookup = StateLookup(user)
 
-        val episodesUi = localEpisodes(show).map { (mediaKey, ep) ->
+        val local = localEpisodes(show)
+        val states = local.map { (mediaKey, ep) ->
+            EpisodeState(
+                ep.season,
+                lookup.watchedAt(mediaKey, UserMediaType.EPISODE, tmdbId, ep.season, ep.episode),
+                lookup.progress(mediaKey, UserMediaType.EPISODE, tmdbId, ep.season, ep.episode)?.updatedMs,
+            )
+        }
+        val episodesUi = local.map { (mediaKey, ep) ->
             val number = ep.episode
             val progress = lookup.progress(mediaKey, UserMediaType.EPISODE, tmdbId, ep.season, number)
             EpisodeUi(
@@ -110,20 +118,20 @@ object CatalogMapper {
                 fraction = progress?.let(::fractionOf),
                 watched = lookup.isWatched(mediaKey, UserMediaType.EPISODE, tmdbId, ep.season, number),
                 resumeMs = progress?.positionMs,
-            ) to progress
+            )
         }
 
-        val seasons = episodesUi.groupBy { it.first.season }
+        val seasons = episodesUi.groupBy { it.season }
             .toSortedMap(SEASON_ORDER)
             .map { (number, eps) ->
                 SeasonUi(
                     number = number,
                     name = meta?.seasons?.firstOrNull { it.number == number }?.name?.takeIf { it.isNotBlank() },
-                    episodes = eps.map { it.first },
+                    episodes = eps,
                 )
             }
 
-        val start = startEpisode(episodesUi, seasons)
+        val start = startEpisode(episodesUi, states, seasons)
         return ShowDetailModel(
             item = item,
             overview = meta?.overview?.takeIf { it.isNotBlank() },
@@ -134,7 +142,7 @@ object CatalogMapper {
             cast = castOf(meta?.cast),
             ref = MediaRef(mediaKey = show.key, itemKey = show.key, type = UserMediaType.SHOW, tmdbId = tmdbId),
             isFavorite = lookup.favorite(item) != null,
-            allWatched = episodesUi.isNotEmpty() && episodesUi.all { it.first.watched },
+            allWatched = episodesUi.isNotEmpty() && episodesUi.all { it.watched },
         )
     }
 
@@ -228,29 +236,31 @@ object CatalogMapper {
     // --- Home ---
 
     /**
-     * In descending `updatedMs` order, one tile per show (its most recent episode), at most [CONTINUE_LIMIT].
-     * Progress entries for items or episodes that are no longer in the library are skipped.
+     * One tile per show and per movie, by event time descending (then key), at most [CONTINUE_LIMIT].
+     * Show: [UpNext.pick] over its local episodes (resume, or the next episode after a finished one);
+     * movie: its most recent progress. Entries for items or episodes no longer in the library are skipped.
      */
-    private fun continueWatching(lib: Library?, user: UserState, fmt: FormatStrings): List<ContinueItem> {
-        if (lib == null || user.progress.isEmpty()) return emptyList()
+    private fun continueWatching(lib: Library?, user: UserState, lookup: StateLookup, fmt: FormatStrings): List<ContinueItem> {
+        if (lib == null || (user.progress.isEmpty() && user.watched.isEmpty())) return emptyList()
         val moviesByKey = lib.movies.associateBy { it.key }
         val moviesByTmdb = lib.movies.filter { it.meta != null }.associateBy { it.meta!!.tmdbId }
         val showsByKey = lib.shows.associateBy { it.key }
         val showsByTmdb = lib.shows.filter { it.meta != null }.associateBy { it.meta!!.tmdbId }
-        val shownShows = HashSet<String>()
-        val shownMovies = HashSet<String>()
-        val out = ArrayList<ContinueItem>()
+        val events = ArrayList<Pair<Long, ContinueItem>>()
 
+        // Movies: the most recent progress of each.
+        val shownMovies = HashSet<String>()
+        val progressByShow = HashMap<String, MutableList<Map.Entry<String, Progress>>>()
         val entries = user.progress.entries
             .sortedWith(compareByDescending<Map.Entry<String, Progress>> { it.value.updatedMs }.thenBy { it.key })
-        for ((storedKey, p) in entries) {
-            if (out.size >= CONTINUE_LIMIT) break
+        for (entry in entries) {
+            val p = entry.value
             when (p.type) {
                 UserMediaType.MOVIE -> {
                     val movie = moviesByKey[p.itemKey] ?: p.tmdbId?.let { moviesByTmdb[it] } ?: continue
                     if (!shownMovies.add(movie.key)) continue
                     val meta = movie.meta
-                    out += ContinueItem(
+                    events += p.updatedMs to ContinueItem(
                         ref = MediaRef(MediaKeys.movie(movie.key), movie.key, UserMediaType.MOVIE, meta?.tmdbId),
                         itemKey = movie.key,
                         title = meta?.title?.takeIf { it.isNotBlank() } ?: movie.localTitle,
@@ -261,34 +271,57 @@ object CatalogMapper {
                 }
                 UserMediaType.EPISODE -> {
                     val show = showsByKey[p.itemKey] ?: p.tmdbId?.let { showsByTmdb[it] } ?: continue
-                    if (show.key in shownShows) continue
-                    val (mediaKey, ep) = findEpisode(show, storedKey, p) ?: continue
-                    shownShows += show.key
-                    val meta = show.meta
-                    val code = Formats.shortCode(ep.season, ep.episode, fmt)
-                    val epTitle = ep.meta?.title?.takeIf { it.isNotBlank() }
-                    out += ContinueItem(
-                        ref = MediaRef(mediaKey, show.key, UserMediaType.EPISODE, meta?.tmdbId, ep.season, ep.episode),
-                        itemKey = show.key,
-                        title = meta?.title?.takeIf { it.isNotBlank() } ?: show.localTitle,
-                        subtitle = if (epTitle != null) "$code · $epTitle" else code,
-                        imageUrl = CatalogImages.stillLarge(ep.meta?.stillPath) ?: CatalogImages.backdropMedium(meta?.backdropPath),
-                        fraction = fractionOf(p),
-                    )
+                    progressByShow.getOrPut(show.key) { ArrayList() } += entry
                 }
                 UserMediaType.SHOW -> Unit
             }
         }
-        return out
-    }
 
-    /** Local episode of a progress entry: by mediaKey, then by season and episode (only if numbered). */
-    private fun findEpisode(show: ShowItem, storedKey: String, p: Progress): Pair<String, EpisodeItem>? {
-        val local = localEpisodes(show)
-        local.firstOrNull { it.first == storedKey }?.let { return it }
-        val season = p.season ?: return null
-        val episode = p.episode ?: return null
-        return local.firstOrNull { it.second.season == season && it.second.episode == episode }
+        // Shows with progress or with a watched episode.
+        val candidates = LinkedHashSet<String>(progressByShow.keys)
+        for ((mediaKey, w) in user.watched) {
+            if (w.type != UserMediaType.EPISODE) continue
+            val show = MediaKeys.showKeyOf(mediaKey)?.let { showsByKey[it] } ?: w.tmdbId?.let { showsByTmdb[it] } ?: continue
+            candidates += show.key
+        }
+        for (showKey in candidates) {
+            val show = showsByKey[showKey] ?: continue
+            val meta = show.meta
+            val local = localEpisodes(show)
+            val own = progressByShow[showKey].orEmpty()
+            val progressOf = local.map { (mediaKey, ep) ->
+                lookup.progress(mediaKey, UserMediaType.EPISODE, meta?.tmdbId, ep.season, ep.episode)
+                    ?: own.filter { ep.episode != null && it.value.season == ep.season && it.value.episode == ep.episode }
+                        .map { it.value }
+                        .maxByOrNull { it.updatedMs }
+            }
+            val states = local.mapIndexed { i, (mediaKey, ep) ->
+                EpisodeState(
+                    season = ep.season,
+                    watchedAtMs = lookup.watchedAt(mediaKey, UserMediaType.EPISODE, meta?.tmdbId, ep.season, ep.episode),
+                    progressAtMs = progressOf[i]?.updatedMs,
+                )
+            }
+            val pick = UpNext.pick(states) ?: continue
+            val (mediaKey, ep) = local[pick.index]
+            val code = Formats.shortCode(ep.season, ep.episode, fmt)
+            val epTitle = ep.meta?.title?.takeIf { it.isNotBlank() }
+            val p = progressOf[pick.index]
+            val isNext = pick is UpNextPick.Next
+            events += pick.atMs to ContinueItem(
+                ref = MediaRef(mediaKey, show.key, UserMediaType.EPISODE, meta?.tmdbId, ep.season, ep.episode),
+                itemKey = show.key,
+                title = meta?.title?.takeIf { it.isNotBlank() } ?: show.localTitle,
+                subtitle = if (!isNext && epTitle != null) "$code · $epTitle" else code,
+                imageUrl = CatalogImages.stillLarge(ep.meta?.stillPath) ?: CatalogImages.backdropMedium(meta?.backdropPath),
+                fraction = if (isNext) null else p?.let(::fractionOf),
+                upNext = isNext,
+            )
+        }
+        return events
+            .sortedWith(compareByDescending<Pair<Long, ContinueItem>> { it.first }.thenBy { it.second.itemKey })
+            .take(CONTINUE_LIMIT)
+            .map { it.second }
     }
 
     /**
@@ -332,17 +365,12 @@ object CatalogMapper {
         )
 
     /**
-     * Starting episode (docs/METADATA_PLAN.md §1.5): the most recent one with progress; otherwise the first unwatched after
-     * the last watched (the furthest along the sequence of seasons >= 1); otherwise the first of the
-     * lowest season >= 1; otherwise the first of the specials.
+     * Starting episode (docs/METADATA_PLAN.md §1.5): [UpNext.pick] (resume, or the next one after the latest watched);
+     * otherwise the first of the lowest season >= 1; otherwise the first of the specials.
      */
-    private fun startEpisode(episodes: List<Pair<EpisodeUi, Progress?>>, seasons: List<SeasonUi>): EpisodeUi? {
-        episodes.filter { it.second != null }.maxByOrNull { it.second!!.updatedMs }?.let { return it.first }
+    private fun startEpisode(episodes: List<EpisodeUi>, states: List<EpisodeState>, seasons: List<SeasonUi>): EpisodeUi? {
+        UpNext.pick(states)?.let { return episodes[it.index] }
         val regular = seasons.filter { it.number >= 1 }.flatMap { it.episodes }
-        val lastWatched = regular.indexOfLast { it.watched }
-        if (lastWatched >= 0) {
-            regular.drop(lastWatched + 1).firstOrNull { !it.watched }?.let { return it }
-        }
         return regular.firstOrNull() ?: seasons.firstOrNull()?.episodes?.firstOrNull()
     }
 
@@ -398,6 +426,16 @@ object CatalogMapper {
             user.watched.values.mapNotNullTo(HashSet()) { fallbackOf(it.type, it.tmdbId, it.season, it.episode) }
         }
 
+        private val watchedAtByFallback: Map<Fallback, Long> by lazy {
+            val out = HashMap<Fallback, Long>()
+            for (w in user.watched.values) {
+                val k = fallbackOf(w.type, w.tmdbId, w.season, w.episode) ?: continue
+                val old = out[k]
+                if (old == null || w.atMs > old) out[k] = w.atMs
+            }
+            out
+        }
+
         private val progress: Map<Fallback, Progress> by lazy {
             val out = HashMap<Fallback, Progress>()
             for (p in user.progress.values) {
@@ -415,6 +453,10 @@ object CatalogMapper {
 
         fun isWatched(mediaKey: String, type: UserMediaType, tmdbId: Int?, season: Int?, episode: Int?): Boolean =
             user.watched.containsKey(mediaKey) || fallbackOf(type, tmdbId, season, episode)?.let { it in watched } == true
+
+        /** Time the item was marked watched (by key, then by the fallback; the most recent one), null if not watched. */
+        fun watchedAt(mediaKey: String, type: UserMediaType, tmdbId: Int?, season: Int?, episode: Int?): Long? =
+            user.watched[mediaKey]?.atMs ?: fallbackOf(type, tmdbId, season, episode)?.let { watchedAtByFallback[it] }
 
         fun progress(mediaKey: String, type: UserMediaType, tmdbId: Int?, season: Int?, episode: Int?): Progress? =
             user.progress[mediaKey] ?: fallbackOf(type, tmdbId, season, episode)?.let { progress[it] }

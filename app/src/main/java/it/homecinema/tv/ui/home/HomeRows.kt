@@ -99,12 +99,12 @@ object HomeLogic {
     /** Kinds of the rows to show (see [layout]). */
     fun rows(model: HomeModel): List<HomeRowKind> = layout(model).map { it.kind }
 
-    /** Key of a card: row + item ("fav/m:12"); for Continue watching, the mediaKey. */
+    /** Key of a card: row + item ("fav/m:12"); for Continue watching, the item (movie or show) key. */
     fun cardKey(row: HomeRowKind, itemKey: String): String = "${row.id}/$itemKey"
 
     /** Keys of the cards of a [layout] row, in the order shown. */
     fun cardKeys(model: HomeModel, row: HomeRow): List<String> = when (row.style) {
-        HomeRowStyle.CONTINUE -> model.continueWatching.map { cardKey(row.kind, it.ref.mediaKey) }
+        HomeRowStyle.CONTINUE -> model.continueWatching.map { cardKey(row.kind, it.itemKey) }
         else -> row.items.map { cardKey(row.kind, it.key) }
     }
 
@@ -245,9 +245,9 @@ internal fun HomeRows(
                             when (row.style) {
                                 HomeRowStyle.CONTINUE -> itemsIndexed(
                                     model.continueWatching,
-                                    key = { _, c -> c.ref.mediaKey },
+                                    key = { _, c -> c.itemKey },
                                 ) { position, c ->
-                                    val key = HomeLogic.cardKey(row.kind, c.ref.mediaKey)
+                                    val key = HomeLogic.cardKey(row.kind, c.itemKey)
                                     ContinueCard(
                                         item = c,
                                         onResume = { onResume(c) },
@@ -367,7 +367,7 @@ private fun ContinueCard(
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            item.subtitle ?: item.title,
+            if (item.upNext) stringResource(R.string.home_next_episode, item.subtitle ?: "") else item.subtitle ?: item.title,
             style = MaterialTheme.typography.titleSmall,
             color = Light,
             maxLines = 1,

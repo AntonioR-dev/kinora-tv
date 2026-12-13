@@ -20,4 +20,5 @@
     <string name="home_status_tmdb_no_key">TMDb: kein Schlüssel</string>
     <string name="home_status_tmdb_invalid">TMDb: Schlüssel ungültig</string>
     <string name="home_status_tmdb_unreachable">TMDb nicht erreichbar</string>
+    <string name="home_next_episode">Nächste Folge · %1$s</string>
 </resources>

@@ -227,7 +227,7 @@ fun HomeScreen(
     // removed and focus is lost. It is brought back to the same card or to the first one ([HomeLogic.relocate]).
     // It is checked again when returning to the foreground.
     // The "Continue watching" cards are not in `rows`: their keys go into the effect's key.
-    val continueKeys = remember(model) { model.continueWatching.map { it.ref.mediaKey } }
+    val continueKeys = remember(model) { model.continueWatching.map { it.itemKey } }
     LaunchedEffect(rows, continueKeys, resumed) {
         if (!resumed || !entryFocusDone || shownSection != Section.HOME || menuOpen || !wasInRows) return@LaunchedEffect
         // Removed cards disappear at measure time: focus is checked on the next frame.
