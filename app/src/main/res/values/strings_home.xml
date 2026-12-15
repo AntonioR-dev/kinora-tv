@@ -22,7 +22,7 @@
     <!-- Compact status line in the top bar (12 sp, single line). -->
     <string name="home_status_scanning">Updating library…</string>
     <string name="home_status_matching">Metadata %1$d/%2$d</string>
-    <string name="home_status_offline">PC unreachable</string>
+    <string name="home_status_offline">Server unreachable</string>
     <string name="home_status_tmdb_no_key">TMDb: no key</string>
     <string name="home_status_tmdb_invalid">TMDb: invalid key</string>
     <string name="home_status_tmdb_unreachable">TMDb unreachable</string>

@@ -17,7 +17,7 @@
     </plurals>
     <string name="home_status_scanning">Actualizando biblioteca…</string>
     <string name="home_status_matching">Metadatos %1$d/%2$d</string>
-    <string name="home_status_offline">PC inaccesible</string>
+    <string name="home_status_offline">Servidor inaccesible</string>
     <string name="home_status_tmdb_no_key">TMDb: sin clave</string>
     <string name="home_status_tmdb_invalid">TMDb: clave no válida</string>
     <string name="home_status_tmdb_unreachable">TMDb inaccesible</string>

@@ -17,7 +17,7 @@
     </plurals>
     <string name="home_status_scanning">Mise à jour de la bibliothèque…</string>
     <string name="home_status_matching">Métadonnées %1$d/%2$d</string>
-    <string name="home_status_offline">PC injoignable</string>
+    <string name="home_status_offline">Serveur injoignable</string>
     <string name="home_status_tmdb_no_key">TMDb : pas de clé</string>
     <string name="home_status_tmdb_invalid">TMDb : clé invalide</string>
     <string name="home_status_tmdb_unreachable">TMDb injoignable</string>

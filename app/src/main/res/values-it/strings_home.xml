@@ -23,7 +23,7 @@
     <!-- Compact status line in the top bar (12 sp, single line). -->
     <string name="home_status_scanning">Aggiornamento libreria…</string>
     <string name="home_status_matching">Metadati %1$d/%2$d</string>
-    <string name="home_status_offline">PC non raggiungibile</string>
+    <string name="home_status_offline">Server non raggiungibile</string>
     <string name="home_status_tmdb_no_key">TMDb: nessuna chiave</string>
     <string name="home_status_tmdb_invalid">TMDb: chiave non valida</string>
     <string name="home_status_tmdb_unreachable">TMDb non raggiungibile</string>
