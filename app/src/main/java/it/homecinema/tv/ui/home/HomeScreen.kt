@@ -28,6 +28,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -44,6 +46,8 @@ import androidx.tv.material3.Text
 import it.homecinema.tv.R
 import it.homecinema.tv.library.model.ScanStatus
 import it.homecinema.tv.library.model.TmdbAvailability
+import it.homecinema.tv.profile.Active
+import it.homecinema.tv.profile.Profile
 import it.homecinema.tv.ui.catalog.CatalogItem
 import it.homecinema.tv.ui.catalog.CatalogView
 import it.homecinema.tv.ui.catalog.CollectionGrouper
@@ -60,6 +64,10 @@ import it.homecinema.tv.ui.library.CatalogPane
 import it.homecinema.tv.ui.library.catalogCountLabel
 import it.homecinema.tv.ui.library.LibraryStatusLine
 import it.homecinema.tv.ui.library.ViewPrefs
+import it.homecinema.tv.ui.profile.ActiveAvatar
+import it.homecinema.tv.ui.profile.FocusableCircle
+import it.homecinema.tv.ui.profile.ProfileSwitcher
+import it.homecinema.tv.ui.profile.key
 import it.homecinema.tv.ui.theme.ChromeHeight
 import it.homecinema.tv.ui.theme.TopBandHeight
 import kotlinx.coroutines.delay
@@ -95,6 +103,11 @@ fun HomeScreen(
     onOpenCollection: (Int) -> Unit,
     onResume: (ContinueItem) -> Unit,
     onMenuAction: (MenuAction) -> Unit,
+    active: Active,
+    profiles: List<Profile>,
+    onSwitchProfile: (Active) -> Unit,
+    onAddProfile: () -> Unit,
+    onProfileSettings: () -> Unit,
     favoriteShowKeys: Set<String> = emptySet(),
 ) {
     val context = LocalContext.current
@@ -113,6 +126,11 @@ fun HomeScreen(
     val currentModel by rememberUpdatedState(model)
 
     var menuOpen by remember { mutableStateOf(false) }
+    var switcherOpen by remember { mutableStateOf(false) }
+    // A side panel covers Home: the menu or the profile switcher.
+    val panelOpen = menuOpen || switcherOpen
+    // The registry entry of the profile in use; null for the guest.
+    val profile = (active as? Active.User)?.let { user -> profiles.firstOrNull { it.id == user.profile.id } ?: user.profile }
     var contentHasFocus by remember { mutableStateOf(false) }
     // Focus was on the rows: this holds even if the focused card disappears (e.g. it changes row during
     // matching); it is reset only when focus really goes to the bar or the menu.
@@ -123,6 +141,7 @@ fun HomeScreen(
     val barFocus = remember { FocusRequester() }
     val entryFocus = remember { FocusRequester() }
     val restoreFocus = remember { FocusRequester() }
+    val avatarFocus = remember { FocusRequester() }
     val rowsState = rememberLazyListState()
 
     LaunchedEffect(section) {
@@ -146,7 +165,7 @@ fun HomeScreen(
 
     HeroRotation(
         rotator = rotator,
-        active = HeroRotator.shouldRotate(resumed, menuOpen, homeVisible, focusInRows),
+        active = HeroRotator.shouldRotate(resumed, panelOpen, homeVisible, focusInRows),
         // The followed backdrop stays until the rotation moves on to the next one.
         // Reads the current state, not the value captured at composition: with focus in the rows
         // the followed item (the focused card) must stay.
@@ -202,7 +221,7 @@ fun HomeScreen(
         delay(ENTRY_FOCUS_DELAY_MS)
         // Saved card; if it is gone, the first card of the first row ([HomeLogic.relocate]).
         val target = HomeLogic.relocate(currentModel, entryKey)
-        val wanted = { shownSection == Section.HOME && !menuOpen && !contentHasFocus }
+        val wanted = { shownSection == Section.HOME && !menuOpen && !switcherOpen && !contentHasFocus }
         if (target == null || !focusCard(target, wanted)) {
             if (!wanted()) {
                 entryFocusDone = true
@@ -229,12 +248,12 @@ fun HomeScreen(
     // The "Continue watching" cards are not in `rows`: their keys go into the effect's key.
     val continueKeys = remember(model) { model.continueWatching.map { it.itemKey } }
     LaunchedEffect(rows, continueKeys, resumed) {
-        if (!resumed || !entryFocusDone || shownSection != Section.HOME || menuOpen || !wasInRows) return@LaunchedEffect
+        if (!resumed || !entryFocusDone || shownSection != Section.HOME || menuOpen || switcherOpen || !wasInRows) return@LaunchedEffect
         // Removed cards disappear at measure time: focus is checked on the next frame.
         withFrameNanos { }
-        if (contentHasFocus || !wasInRows || menuOpen) return@LaunchedEffect
+        if (contentHasFocus || !wasInRows || menuOpen || switcherOpen) return@LaunchedEffect
         val target = HomeLogic.relocate(currentModel, homeFocusKey) ?: return@LaunchedEffect
-        val wanted = { wasInRows && !menuOpen && !contentHasFocus && shownSection == Section.HOME }
+        val wanted = { wasInRows && !menuOpen && !switcherOpen && !contentHasFocus && shownSection == Section.HOME }
         if (focusCard(target, wanted)) {
             homeFocusKey = target
         } else if (wanted()) {
@@ -259,15 +278,29 @@ fun HomeScreen(
         }
     }
 
+    fun openSwitcher() {
+        wasInRows = false
+        switcherOpen = true
+    }
+
+    /** Back to the avatar, the button of the switcher. */
+    fun closeSwitcher() {
+        switcherOpen = false
+        scope.launch {
+            withFrameNanos { }
+            if (!avatarFocus.tryFocus()) selectedTabFocus.tryFocus()
+        }
+    }
+
     // --- Back ----------------------------------------------------------------------------
     // From the rows: to the tab, and rows back to the top.
-    BackHandler(enabled = !menuOpen && section == Section.HOME && focusInRows) {
+    BackHandler(enabled = !panelOpen && section == Section.HOME && focusInRows) {
         selectedTabFocus.tryFocus()
         scope.launch { rowsState.scrollToItem(0) }
     }
     // MOVIES/TV SHOWS section: from the content to the tab (if the catalog does not already handle it), from the tab to HOME.
     // In HOME with focus on the bar no handler is active: Back closes the app.
-    BackHandler(enabled = !menuOpen && section != Section.HOME) {
+    BackHandler(enabled = !panelOpen && section != Section.HOME) {
         if (contentHasFocus) {
             selectedTabFocus.tryFocus()
         } else {
@@ -339,6 +372,13 @@ fun HomeScreen(
                     .onFocusChanged { if (it.hasFocus) wasInRows = false }
                     .padding(horizontal = 48.dp),
                 status = { LibraryStatusLine(status = status, tmdb = tmdb, compact = true) },
+                profile = { barModifier ->
+                    ProfileButton(
+                        profile = profile,
+                        onClick = ::openSwitcher,
+                        modifier = barModifier.focusRequester(avatarFocus),
+                    )
+                },
             )
             // The bar is [ChromeHeight] (36) tall inside the 44 dp band: keeps the content below at y 71.
             Spacer(Modifier.height(TopBandHeight - ChromeHeight))
@@ -379,7 +419,7 @@ fun HomeScreen(
                             onOpen = onOpen,
                             onResume = onResume,
                             onMoveVertical = { key ->
-                                focusCard(key, stillWanted = { shownSection == Section.HOME && !menuOpen && wasInRows })
+                                focusCard(key, stillWanted = { shownSection == Section.HOME && !menuOpen && !switcherOpen && wasInRows })
                             },
                             modifier = Modifier.fillMaxWidth().height(250.dp),
                         )
@@ -412,12 +452,63 @@ fun HomeScreen(
         }
         SideMenu(
             visible = menuOpen,
+            profile = profile,
             onDismiss = { closeMenu() },
             onAction = { action ->
-                closeMenu()
-                onMenuAction(action)
+                if (action == MenuAction.PROFILE) {
+                    // Not closeMenu(): its focus on the bar would compete with the switcher's.
+                    menuOpen = false
+                    openSwitcher()
+                } else {
+                    closeMenu()
+                    onMenuAction(action)
+                }
             },
         )
+        ProfileSwitcher(
+            visible = switcherOpen,
+            profiles = profiles,
+            active = active,
+            onDismiss = { closeSwitcher() },
+            onProfile = {
+                if (it.id == active.key) {
+                    closeSwitcher()
+                } else {
+                    switcherOpen = false
+                    onSwitchProfile(Active.User(it))
+                }
+            },
+            onGuest = {
+                if (active == Active.Guest) {
+                    closeSwitcher()
+                } else {
+                    switcherOpen = false
+                    onSwitchProfile(Active.Guest)
+                }
+            },
+            onAdd = {
+                switcherOpen = false
+                onAddProfile()
+            },
+            onSettings = {
+                switcherOpen = false
+                onProfileSettings()
+            },
+        )
+    }
+}
+
+/** The avatar at the right of the top bar; [TopBar] sets where the arrows go from it. */
+@Composable
+private fun ProfileButton(profile: Profile?, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val name = profile?.name ?: stringResource(R.string.profiles_guest)
+    FocusableCircle(
+        size = ChromeHeight,
+        onClick = onClick,
+        modifier = modifier.semantics { contentDescription = name },
+        focusedScale = 1.05f,
+    ) {
+        ActiveAvatar(profile, ChromeHeight)
     }
 }
 

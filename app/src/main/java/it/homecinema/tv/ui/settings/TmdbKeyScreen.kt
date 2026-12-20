@@ -59,6 +59,8 @@ fun TmdbKeyScreen(
     workScope: CoroutineScope,
     metaLanguage: MetadataLanguageSetting,
     onMetaLanguage: () -> Unit,
+    /** The guest cannot change the metadata language (the key stays usable: it is shared). */
+    metaLanguageLocked: Boolean = false,
 ) {
     val effective by keys.state.collectAsState()
     var status by remember { mutableStateOf(KeyStatus.UNKNOWN) }
@@ -206,6 +208,8 @@ fun TmdbKeyScreen(
             onClick = onMetaLanguage,
             value = MetadataLanguage.SUPPORTED.firstOrNull { it.tag == languageChoice }?.nativeName
                 ?: stringResource(R.string.tmdb_meta_language_system_with, systemName),
+            supporting = if (metaLanguageLocked) stringResource(R.string.profiles_guest_locked) else null,
+            enabled = !metaLanguageLocked,
         )
         message?.let {
             Spacer(Modifier.height(12.dp))

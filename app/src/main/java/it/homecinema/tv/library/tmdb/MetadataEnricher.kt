@@ -1,6 +1,7 @@
 package it.homecinema.tv.library.tmdb
 
 import it.homecinema.tv.library.model.CachedSearch
+import it.homecinema.tv.library.model.EpisodeItem
 import it.homecinema.tv.library.model.EpisodeMeta
 import it.homecinema.tv.library.model.Library
 import it.homecinema.tv.library.model.MatchState
@@ -12,6 +13,7 @@ import it.homecinema.tv.library.model.ShowItem
 import it.homecinema.tv.library.model.ShowMeta
 import it.homecinema.tv.library.model.TitleFold
 import it.homecinema.tv.library.model.TmdbAvailability
+import it.homecinema.tv.library.store.MetaCacheStorage
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.async
@@ -37,6 +39,8 @@ class MetadataEnricher(
     private val searchFallback: (String) -> String? = { null },
     /** The api for a language. When null, [apiProvider] is used (whatever the language). Null result = no key. */
     private val apiForLanguage: (suspend (String) -> TmdbApi?)? = null,
+    /** Metadata of the other languages, so that going back to one downloads nothing (docs/PROFILES_PLAN.md §2). */
+    private val metaCache: MetaCacheStorage? = null,
 ) {
     /** Fixed api (or null = no key). */
     constructor(api: TmdbApi?, clock: () -> Long, parallelism: Int = 3) : this({ api }, clock, parallelism)
@@ -50,12 +54,59 @@ class MetadataEnricher(
         onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
         onUpdate: suspend (Library) -> Unit = {},
     ): Result {
+        // Read once: the cache swap, the calls and the labels of this run all use this language.
         val language = languageProvider()
+        // Cached text applies at once, with or without a key.
+        val local = localize(library, language)
+        if (local != library) onUpdate(local)
         val forLanguage = apiForLanguage
         val api = (if (forLanguage != null) forLanguage(language) else apiProvider())
-            ?: return Result(markNoKey(library), TmdbAvailability.NO_KEY)
-        return Run(api, language, library, force, onProgress, onUpdate).execute()
+            ?: return Result(markNoKey(local), TmdbAvailability.NO_KEY)
+        val result = Run(api, language, local, force, onProgress, onUpdate).execute()
+        if (result.availability == TmdbAvailability.AVAILABLE) remember(result.library, language)
+        return result
     }
+
+    // ---- per-language cache ----
+
+    /** [library] in the current language as far as the cache allows. No network calls. */
+    suspend fun localize(library: Library): Library =
+        if (metaCache == null) library else localize(library, languageProvider())
+
+    /** Deletes the cached metadata of every language. */
+    suspend fun clearCache() {
+        guarded { metaCache?.clear() }
+    }
+
+    private suspend fun localize(library: Library, language: String): Library {
+        val store = metaCache ?: return library
+        val present = MetaLanguageCache.languages(library)
+        if (present.all { it == language }) return library
+        // What is about to be replaced (or was never cached) is kept first.
+        present.forEach { remember(library, it) }
+        val cache = guarded { store.load(language) } ?: return library
+        return MetaLanguageCache.swap(library, cache)
+    }
+
+    private suspend fun remember(library: Library, language: String) {
+        val store = metaCache ?: return
+        guarded {
+            val new = MetaLanguageCache.snapshot(library, language)
+            if (new.movies.isNotEmpty() || new.shows.isNotEmpty()) {
+                store.update(language) { old -> MetaLanguageCache.merge(old, new, library) }
+            }
+        }
+    }
+
+    /** A cache that cannot be read or written must never fail the matching. */
+    private suspend fun <T> guarded(block: suspend () -> T): T? =
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
 
     // ---- no key ----
 
@@ -257,9 +308,26 @@ class MetadataEnricher(
         }
 
         // The metadata always carries the language it was fetched in (also for apis that do not stamp it).
-        private fun MovieMeta.stamped(): MovieMeta = copy(metaLanguage = language)
+        private fun MovieMeta.stamped(): MovieMeta = copy(metaLanguage = metaLanguage ?: language)
 
-        private fun ShowDetails.stamped(): ShowDetails = copy(meta = meta.copy(metaLanguage = language))
+        private fun ShowDetails.stamped(): ShowDetails =
+            copy(meta = meta.copy(metaLanguage = meta.metaLanguage ?: language))
+
+        /**
+         * The episodes of [item] with the text of [found]. One that is not there keeps what it has, unless that
+         * is in another language than this run's: it would pass for this one.
+         */
+        private fun episodesWith(item: ShowItem, found: Map<Pair<Int, Int>, EpisodeMeta>): List<EpisodeItem> {
+            val foreign = item.meta != null && MetaLanguageCache.languageOf(item.meta.metaLanguage) != language
+            return item.episodes.map { ep ->
+                val text = ep.episode?.let { found[ep.season to it] }
+                when {
+                    text != null -> ep.copy(meta = text)
+                    foreign -> ep.copy(meta = null)
+                    else -> ep
+                }
+            }
+        }
 
         // ---- details only ----
 
@@ -287,18 +355,21 @@ class MetadataEnricher(
         private suspend fun refreshShow(item: ShowItem, now: Long): ShowItem {
             val id = item.meta?.tmdbId ?: return item
             try {
-                val seasons = item.episodes.map { it.season }.toSet()
-                val details = call { api.show(id, seasons, now).stamped() }
-                val fresh = details.episodes.associateBy { it.season to it.episode }
-                lock.withLock {
-                    val prev = knownShows[id]
-                    knownShows[id] = KnownShow(details.meta, (prev?.episodes ?: emptyMap()) + fresh)
+                // Another item of the same show may already have everything this one needs.
+                val known = lock.withLock { knownShows[id] }?.takeIf { k ->
+                    item.episodes.all { ep -> ep.episode == null || (ep.season to ep.episode) in k.episodes }
                 }
-                val episodes = item.episodes.map { ep ->
-                    val found = ep.episode?.let { fresh[ep.season to it] }
-                    if (found != null) ep.copy(meta = found) else ep
+                val show = known ?: run {
+                    val seasons = item.episodes.map { it.season }.toSet()
+                    val details = call { api.show(id, seasons, now).stamped() }
+                    val fresh = details.episodes.associateBy { it.season to it.episode }
+                    lock.withLock {
+                        val prev = knownShows[id]
+                        knownShows[id] = KnownShow(details.meta, (prev?.episodes ?: emptyMap()) + fresh)
+                    }
+                    KnownShow(details.meta, fresh)
                 }
-                return item.copy(meta = details.meta, episodes = episodes)
+                return item.copy(meta = show.meta, episodes = episodesWith(item, show.episodes))
             } catch (e: TmdbException.Unauthorized) {
                 throw e
             } catch (e: CancellationException) {
@@ -343,10 +414,7 @@ class MetadataEnricher(
                     KnownShow(details.meta, details.episodes.associateBy { it.season to it.episode })
                         .also { k -> lock.withLock { knownShows[resolution.id] = k } }
                 }
-                val episodes = item.episodes.map { ep ->
-                    val found = ep.episode?.let { show.episodes[ep.season to it] }
-                    if (found != null) ep.copy(meta = found) else ep
-                }
+                val episodes = episodesWith(item, show.episodes)
                 return item.copy(meta = show.meta, episodes = episodes, match = matched(item.match, resolution, now))
             } catch (e: TmdbException.Unauthorized) {
                 throw e
@@ -488,7 +556,12 @@ class MetadataEnricher(
                 val rest = g.drop(1).map { items[it] }
                 val k = items[keep]
                 out[keep] = k.copy(
-                    episodes = (k.episodes + rest.flatMap { it.episodes }).distinctBy { it.file.path },
+                    // Text in another language (a failed refresh) must not end up under the kept show's language.
+                    episodes = (k.episodes + rest.flatMap { r ->
+                        val same = MetaLanguageCache.languageOf(r.meta?.metaLanguage) ==
+                            MetaLanguageCache.languageOf(k.meta?.metaLanguage)
+                        if (same) r.episodes else r.episodes.map { it.copy(meta = null) }
+                    }).distinctBy { it.file.path },
                     altTitles = mergeTitles(k.localTitle, k.altTitles, rest.map { it.localTitle to it.altTitles }),
                     addedMs = minOf(k.addedMs, rest.minOf { it.addedMs }),
                     year = k.year ?: rest.firstNotNullOfOrNull { it.year },

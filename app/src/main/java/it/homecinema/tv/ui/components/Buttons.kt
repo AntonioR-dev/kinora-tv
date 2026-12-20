@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -58,6 +59,9 @@ fun PillButton(
     modifier: Modifier = Modifier,
     primary: Boolean = true,
     supporting: String? = null,
+    enabled: Boolean = true,
+    /** Non-primary only: text color (e.g. a destructive action), with a [GlassStroke] outline at rest. */
+    accent: Color? = null,
 ) {
     val colors = if (primary) {
         ButtonDefaults.colors(
@@ -67,19 +71,22 @@ fun PillButton(
             focusedContentColor = Dark,
             pressedContainerColor = Light,
             pressedContentColor = Dark,
+            disabledContainerColor = Glass,
+            disabledContentColor = Light.copy(alpha = 0.5f),
         )
     } else {
         ButtonDefaults.colors(
             containerColor = Glass,
-            contentColor = Light,
+            contentColor = accent ?: Light,
             focusedContainerColor = Light,
-            focusedContentColor = Dark,
+            focusedContentColor = accent ?: Dark,
             pressedContainerColor = Light,
-            pressedContentColor = Dark,
+            pressedContentColor = accent ?: Dark,
         )
     }
     Button(
         onClick = onClick,
+        enabled = enabled,
         modifier = modifier.heightIn(min = ActionHeight),
         scale = ButtonDefaults.scale(focusedScale = FOCUSED_BUTTON_SCALE),
         glow = ButtonDefaults.glow(),
@@ -89,9 +96,18 @@ fun PillButton(
             ButtonDefaults.border(
                 border = Border.None,
                 focusedBorder = Border(BorderStroke(2.dp, Light), inset = (-4).dp, shape = CircleShape),
+                // A disabled button can still hold focus: keep it visible.
+                focusedDisabledBorder = Border(BorderStroke(2.dp, Light), inset = (-4).dp, shape = CircleShape),
             )
         } else {
-            ButtonDefaults.border(border = Border.None, focusedBorder = Border.None)
+            ButtonDefaults.border(
+                border = if (accent == null) {
+                    Border.None
+                } else {
+                    Border(BorderStroke(GlassStrokeWidth, GlassStroke), shape = CircleShape)
+                },
+                focusedBorder = Border.None,
+            )
         },
         contentPadding = PaddingValues(horizontal = ActionPaddingH, vertical = 8.dp),
     ) {

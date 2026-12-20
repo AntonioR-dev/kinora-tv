@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="profiles_who">Chi guarda?</string>
+    <string name="profiles_welcome_title">Benvenuto in Kinora</string>
+    <string name="profiles_welcome_body">Crea un profilo per conservare progressi, preferiti e impostazioni, oppure continua come ospite.</string>
+    <string name="profiles_title">Profili</string>
+    <string name="profiles_add">Aggiungi profilo</string>
+    <string name="profiles_create">Crea profilo</string>
+    <string name="profiles_guest">Ospite</string>
+    <string name="profiles_guest_note">Non viene salvato nulla</string>
+    <string name="profiles_guest_locked">Crea un profilo per modificarlo</string>
+    <string name="profiles_new">Nuovo profilo</string>
+    <string name="profiles_edit">Modifica profilo</string>
+    <string name="profiles_name">Nome</string>
+    <string name="profiles_name_dialog">Nome del profilo</string>
+    <string name="profiles_avatar">Avatar</string>
+    <string name="profiles_avatar_initial">Iniziale</string>
+    <string name="profiles_color">Colore</string>
+    <string name="profiles_save">Salva</string>
+    <string name="profiles_error_empty">Inserisci un nome</string>
+    <string name="profiles_error_taken">Esiste già un profilo con questo nome</string>
+    <string name="profiles_error_save">Impossibile salvare il profilo</string>
+    <string name="profiles_max">Fino a %1$d profili</string>
+    <string name="profiles_current">Profilo in uso</string>
+    <string name="profiles_others">Altri profili</string>
+    <string name="profiles_settings">Impostazioni profili</string>
+    <string name="profiles_in_use">In uso</string>
+    <string name="profiles_delete">Elimina profilo</string>
+    <string name="profiles_delete_title">Eliminare “%1$s”?</string>
+    <string name="profiles_delete_body">Titoli visti, Continua a guardare, preferiti e impostazioni di questo profilo verranno eliminati. Non si può annullare.</string>
+    <string name="profiles_delete_confirm">Elimina</string>
+    <string name="profiles_error_delete">Impossibile eliminare il profilo</string>
+</resources>

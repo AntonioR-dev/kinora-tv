@@ -1,5 +1,10 @@
 package it.homecinema.tv.library
 
+import it.homecinema.tv.library.model.MetaSchema
+import it.homecinema.tv.library.model.MetaCacheFile
+import it.homecinema.tv.library.model.MatchState
+import it.homecinema.tv.library.store.MetaCacheStorage
+import it.homecinema.tv.library.tmdb.MetaLanguageCache
 import it.homecinema.tv.R
 import it.homecinema.tv.data.smb.SmbServer
 import it.homecinema.tv.library.model.FileRef
@@ -218,6 +223,46 @@ class LibraryRepositoryTest {
         // After the clear it is possible to start again with a new folder.
         val again = e.repo.refresh(server)
         assertFalse(again.isCompleted)
+    }
+
+    @Test
+    fun `cached text of the profile's language shows even when the folder is unreachable, and clear drops it`() = runTest {
+        fun matrix(language: String) = MovieItem(
+            key = "m:matrix:1999", localTitle = "Matrix", year = 1999,
+            files = listOf(FileRef("Movies\\Matrix (1999).mkv", 1, 1)), addedMs = 1,
+            meta = MovieMeta(603, "Title $language", null, null, null, null, emptyList(), null, null, emptyList(),
+                null, 1, metaSchema = MetaSchema.CURRENT, metaLanguage = language),
+            match = MatchState(MatchStatus.MATCHED, 1, 1),
+        )
+        val italian = Library(sourceId = sourceIdOf(server), movies = listOf(matrix("it-IT")))
+        val english = Library(sourceId = sourceIdOf(server), movies = listOf(matrix("en-US")))
+        var cleared = false
+        val cache = object : MetaCacheStorage {
+            override suspend fun load(language: String) =
+                if (language == "it-IT") MetaLanguageCache.snapshot(italian, "it-IT") else null
+            override suspend fun update(language: String, transform: (MetaCacheFile?) -> MetaCacheFile) = Unit
+            override suspend fun clear() {
+                cleared = true
+            }
+        }
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val repo = LibraryRepository(
+            store = FakeStore(english),
+            listerFor = { FakeLister(emptyList(), failRoot = true) },
+            enricher = MetadataEnricher({ null }, { 1L }, languageProvider = { "it-IT" }, metaCache = cache),
+            scope = CoroutineScope(dispatcher),
+            currentYear = { 2026 },
+            ioDispatcher = dispatcher,
+            defaultDispatcher = dispatcher,
+        )
+        repo.start(server)
+        advanceUntilIdle()
+        assertTrue(repo.status.value is ScanStatus.Offline)
+        assertEquals("Title it-IT", repo.library.value!!.movies.single().meta!!.title)
+
+        repo.clear()
+        advanceUntilIdle()
+        assertTrue(cleared)
     }
 
     @Test

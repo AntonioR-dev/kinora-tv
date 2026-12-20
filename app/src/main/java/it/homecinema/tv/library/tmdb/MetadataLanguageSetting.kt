@@ -1,21 +1,23 @@
 package it.homecinema.tv.library.tmdb
 
+import it.homecinema.tv.profile.ProfileKeys
 import java.util.Locale
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-/** Persistence of the metadata language choice. */
+/** Persistence of the metadata language choice of each profile. */
 interface MetadataLanguageStorage {
-    suspend fun load(): String?
-    suspend fun save(value: String)
+    suspend fun load(profileId: String): String?
+    suspend fun save(profileId: String, value: String)
 }
 
 /**
- * The "Metadata language" setting: either [MetadataLanguage.SYSTEM] (same as the interface, the default)
- * or a supported tag. No Android classes here.
+ * The "Metadata language" setting of the profile in use: either [MetadataLanguage.SYSTEM] (same as the
+ * interface, the default) or a supported tag. No Android classes here.
  */
 class MetadataLanguageSetting(
     private val storage: MetadataLanguageStorage,
@@ -26,9 +28,17 @@ class MetadataLanguageSetting(
      * Used once, when no choice was ever saved, to keep that language instead of silently re-downloading everything.
      */
     private val hasLegacyLibrary: suspend () -> Boolean = { false },
+    /** Whose choice applies until [reloadFor] is called. */
+    private val initialProfile: () -> String = { ProfileKeys.DEFAULT_ID },
+    /** False once the "default" profile has been deleted: its legacy decision is not taken (nor saved) again. */
+    private val legacyDataAlive: suspend () -> Boolean = { true },
 ) {
     private val mutex = Mutex()
-    private var loaded = false
+    private var loaded = false // under mutex
+    private var profile: String? = null // under mutex
+
+    /** The guest is in use: the choice shown is the last profile's and nothing is written. */
+    @Volatile var readOnly = false
     private val _choice = MutableStateFlow(MetadataLanguage.SYSTEM)
 
     /** The saved choice. Before [load] completes it is [MetadataLanguage.SYSTEM]. */
@@ -36,54 +46,86 @@ class MetadataLanguageSetting(
 
     /**
      * Reads the saved choice. Idempotent once a read succeeds; a failed read leaves the default and is retried
-     * by the next call. When no choice was ever saved: an existing library from before the setting (metadata
-     * without a language) keeps [MetadataLanguage.LEGACY], otherwise [MetadataLanguage.SYSTEM] is saved, so the
-     * decision is taken only once.
+     * by the next call. When the "default" profile (the data saved before profiles) never saved a choice: an
+     * existing library from before the setting (metadata without a language) keeps [MetadataLanguage.LEGACY],
+     * otherwise [MetadataLanguage.SYSTEM] is saved, so the decision is taken only once. Other profiles start
+     * from [MetadataLanguage.SYSTEM] and nothing is written for them.
      */
     suspend fun load() {
+        mutex.withLock { if (!loaded) read() }
+    }
+
+    /** Switches to the choice of [profileId] and reads it. */
+    suspend fun reloadFor(profileId: String) {
         mutex.withLock {
-            if (loaded) return
-            val saved = try {
-                storage.load()
-            } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+            profile = profileId
+            loaded = false
+            read()
+        }
+    }
+
+    /** No profile is left (the last one was deleted): the default, without reading or writing anything. */
+    suspend fun reset() {
+        mutex.withLock {
+            profile = null
+            _choice.value = MetadataLanguage.SYSTEM
+            loaded = true
+        }
+    }
+
+    private fun current(): String = profile ?: initialProfile()
+
+    /** Under [mutex]. */
+    private suspend fun read() {
+        val id = current()
+        val saved = try {
+            storage.load(id)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            _choice.value = MetadataLanguage.SYSTEM // never another profile's choice
+            return // not read: nothing is decided, the next call tries again
+        }
+        if (MetadataLanguage.isSupported(saved)) {
+            _choice.value = saved!!
+        } else if (saved == null && id == ProfileKeys.DEFAULT_ID && legacyDataAlive()) {
+            val legacy = try {
+                hasLegacyLibrary()
+            } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                return // not read: nothing is decided, the next call tries again
+                false
             }
-            if (MetadataLanguage.isSupported(saved)) {
-                _choice.value = saved!!
-            } else if (saved == null) {
-                val legacy = try {
-                    hasLegacyLibrary()
-                } catch (e: kotlin.coroutines.cancellation.CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    false
-                }
-                val initial = if (legacy) MetadataLanguage.LEGACY else MetadataLanguage.SYSTEM
-                _choice.value = initial
+            val initial = if (legacy) MetadataLanguage.LEGACY else MetadataLanguage.SYSTEM
+            _choice.value = initial
+            if (!readOnly) {
                 try {
-                    storage.save(initial)
-                } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+                    storage.save(id, initial)
+                } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     // Not saved: the choice holds for now, the decision is taken again by the next load().
                     return
                 }
             }
-            loaded = true
+        } else {
+            _choice.value = MetadataLanguage.SYSTEM
         }
+        loaded = true
     }
 
-    /** Saves a new choice (a supported tag or [MetadataLanguage.SYSTEM]). False if unchanged or not saved. */
+    /**
+     * Saves a new choice (a supported tag or [MetadataLanguage.SYSTEM]). False if unchanged, not saved, or
+     * [readOnly].
+     */
     suspend fun set(value: String): Boolean {
         load()
         val v = if (MetadataLanguage.isSupported(value)) value else MetadataLanguage.SYSTEM
         return mutex.withLock {
-            if (v == _choice.value) return@withLock false
+            if (readOnly || v == _choice.value) return@withLock false
             try {
-                storage.save(v)
-            } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+                storage.save(current(), v)
+            } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 return@withLock false

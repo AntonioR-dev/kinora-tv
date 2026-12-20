@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="profiles_who">Wer schaut zu?</string>
+    <string name="profiles_welcome_title">Willkommen bei Kinora</string>
+    <string name="profiles_welcome_body">Erstelle ein Profil, um Fortschritt, Favoriten und Einstellungen zu speichern, oder fahre als Gast fort.</string>
+    <string name="profiles_title">Profile</string>
+    <string name="profiles_add">Profil hinzufügen</string>
+    <string name="profiles_create">Profil erstellen</string>
+    <string name="profiles_guest">Gast</string>
+    <string name="profiles_guest_note">Es wird nichts gespeichert</string>
+    <string name="profiles_guest_locked">Erstelle ein Profil, um dies zu ändern</string>
+    <string name="profiles_new">Neues Profil</string>
+    <string name="profiles_edit">Profil bearbeiten</string>
+    <string name="profiles_name">Name</string>
+    <string name="profiles_name_dialog">Profilname</string>
+    <string name="profiles_avatar">Avatar</string>
+    <string name="profiles_avatar_initial">Initiale</string>
+    <string name="profiles_color">Farbe</string>
+    <string name="profiles_save">Speichern</string>
+    <string name="profiles_error_empty">Gib einen Namen ein</string>
+    <string name="profiles_error_taken">Es gibt bereits ein Profil mit diesem Namen</string>
+    <string name="profiles_error_save">Das Profil konnte nicht gespeichert werden</string>
+    <string name="profiles_max">Bis zu %1$d Profile</string>
+    <string name="profiles_current">Aktuelles Profil</string>
+    <string name="profiles_others">Weitere Profile</string>
+    <string name="profiles_settings">Profileinstellungen</string>
+    <string name="profiles_in_use">Aktiv</string>
+    <string name="profiles_delete">Profil löschen</string>
+    <string name="profiles_delete_title">“%1$s” löschen?</string>
+    <string name="profiles_delete_body">Gesehene Titel, Weiterschauen, Favoriten und Einstellungen dieses Profils werden gelöscht. Dies kann nicht rückgängig gemacht werden.</string>
+    <string name="profiles_delete_confirm">Löschen</string>
+    <string name="profiles_error_delete">Das Profil konnte nicht gelöscht werden</string>
+</resources>

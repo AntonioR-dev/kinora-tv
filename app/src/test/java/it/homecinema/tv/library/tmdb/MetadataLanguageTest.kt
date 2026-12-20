@@ -92,12 +92,12 @@ class MetadataLanguageTest {
 
     private class MemoryStorage(var value: String? = null, var failLoads: Int = 0, var failSave: Boolean = false) : MetadataLanguageStorage {
         var loads = 0
-        override suspend fun load(): String? {
+        override suspend fun load(profileId: String): String? {
             loads++
             if (failLoads > 0) { failLoads--; throw java.io.IOException("read failed") }
             return value
         }
-        override suspend fun save(value: String) {
+        override suspend fun save(profileId: String, value: String) {
             if (failSave) throw java.io.IOException("write failed")
             this.value = value
         }
@@ -160,6 +160,13 @@ class MetadataLanguageTest {
         assertEquals(MetadataLanguage.SYSTEM, storage.value)
         // default constructor (no library check) behaves the same
         assertEquals("fr-FR", MetadataLanguageSetting(MemoryStorage(), { Locale.FRENCH }).effective())
+    }
+
+    @Test fun noLegacyDecisionOnceTheDefaultProfileIsGone() = runTest {
+        val storage = MemoryStorage()
+        val s = MetadataLanguageSetting(storage, { Locale.GERMAN }, hasLegacyLibrary = { true }, legacyDataAlive = { false })
+        assertEquals("de-DE", s.effective())
+        assertEquals(null, storage.value)
     }
 
     @Test fun savedChoiceWinsOverTheLegacyLibrary() = runTest {

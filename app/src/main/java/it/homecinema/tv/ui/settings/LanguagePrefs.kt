@@ -3,6 +3,9 @@ package it.homecinema.tv.ui.settings
 import android.content.Context
 import android.content.res.Configuration
 import it.homecinema.tv.BuildConfig
+import it.homecinema.tv.profile.ActiveProfilePrefs
+import it.homecinema.tv.profile.GuestMode
+import it.homecinema.tv.profile.ProfileKeys
 import java.util.Locale
 
 /**
@@ -16,17 +19,33 @@ object LanguagePrefs {
     /** Set just before recreating the activity from Settings, so Settings is reopened afterwards. */
     @Volatile private var reopenSettings = false
 
-    fun get(context: Context): String =
-        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getString(KEY, null) ?: AppLanguages.SYSTEM
+    /** The saved language of [profileId], by default the profile in use. */
+    fun get(context: Context, profileId: String = ActiveProfilePrefs.ownerOrDefault(context)): String =
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .getString(ProfileKeys.key(KEY, profileId), null) ?: AppLanguages.SYSTEM
 
+    /** Nothing is written for the guest. */
     fun save(context: Context, value: String) {
+        if (GuestMode.active) return
+        val key = ProfileKeys.key(KEY, ActiveProfilePrefs.ownerOrDefault(context))
         // commit(): the activity is recreated right after and must read the new value.
-        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putString(KEY, value).commit()
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putString(key, value).commit()
+    }
+
+    fun has(context: Context, profileId: String): Boolean =
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).contains(ProfileKeys.key(KEY, profileId))
+
+    fun keys(context: Context): List<String> =
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).all.keys.toList()
+
+    /** For a deleted profile. */
+    fun remove(context: Context, profileId: String) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().remove(ProfileKeys.key(KEY, profileId)).commit()
     }
 
     /** The locale of the language the interface really shows (see [AppLanguages.effectiveLocale]); never the raw device locale. */
-    fun effectiveLocale(context: Context): Locale = AppLanguages.effectiveLocale(
-        saved = get(context),
+    fun effectiveLocale(context: Context, profileId: String = ActiveProfilePrefs.ownerOrDefault(context)): Locale = AppLanguages.effectiveLocale(
+        saved = get(context, profileId),
         systemLocale = android.content.res.Resources.getSystem().configuration.locales.get(0),
         languages = AppLanguages.available(BuildConfig.DEBUG),
     )

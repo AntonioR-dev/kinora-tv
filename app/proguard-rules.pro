@@ -14,12 +14,14 @@
 # BouncyCastle (MD4/HMAC/AES-CMAC for NTLM and SMB signing): the JCE provider registers classes by name.
 -keep class org.bouncycastle.** { *; }
 
-# Models saved as JSON (library and user state): the kotlinx.serialization rules already keep the generated
+# Models saved as JSON (library, user state and profiles): the kotlinx.serialization rules already keep the generated
 # serializers (JSON key names are strings inside them); this is just an extra guarantee.
 -keep,includedescriptorclasses class it.homecinema.tv.library.model.**$$serializer { *; }
 -keep,includedescriptorclasses class it.homecinema.tv.user.model.**$$serializer { *; }
+-keep,includedescriptorclasses class it.homecinema.tv.profile.**$$serializer { *; }
 -keepclassmembers class it.homecinema.tv.library.model.** { *** Companion; }
 -keepclassmembers class it.homecinema.tv.user.model.** { *** Companion; }
+-keepclassmembers class it.homecinema.tv.profile.** { *** Companion; }
 
 # Desktop JVM classes that Android lacks, referenced from code paths the app does not use
 # (mbassador EL filters, smbj Kerberos/GSS authentication). From R8's missing_rules.txt.

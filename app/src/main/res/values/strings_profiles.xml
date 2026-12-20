@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="profiles_who">Who’s watching?</string>
+    <string name="profiles_welcome_title">Welcome to Kinora</string>
+    <string name="profiles_welcome_body">Create a profile to keep your progress, favorites and settings, or continue as a guest.</string>
+    <string name="profiles_title">Profiles</string>
+    <string name="profiles_add">Add Profile</string>
+    <string name="profiles_create">Create Profile</string>
+    <string name="profiles_guest">Guest</string>
+    <string name="profiles_guest_note">Nothing is saved</string>
+    <string name="profiles_guest_locked">Create a profile to change this</string>
+    <string name="profiles_new">New Profile</string>
+    <string name="profiles_edit">Edit Profile</string>
+    <string name="profiles_name">Name</string>
+    <string name="profiles_name_dialog">Profile name</string>
+    <string name="profiles_avatar">Avatar</string>
+    <string name="profiles_avatar_initial">Initial</string>
+    <string name="profiles_color">Color</string>
+    <string name="profiles_save">Save</string>
+    <string name="profiles_error_empty">Enter a name</string>
+    <string name="profiles_error_taken">A profile with this name already exists</string>
+    <string name="profiles_error_save">The profile could not be saved</string>
+    <string name="profiles_max">Up to %1$d profiles</string>
+    <string name="profiles_current">Current profile</string>
+    <string name="profiles_others">Other profiles</string>
+    <string name="profiles_settings">Profile Settings</string>
+    <string name="profiles_in_use">In use</string>
+    <string name="profiles_delete">Delete Profile</string>
+    <string name="profiles_delete_title">Delete “%1$s”?</string>
+    <string name="profiles_delete_body">Watched titles, Continue watching, favorites and settings of this profile will be deleted. This can’t be undone.</string>
+    <string name="profiles_delete_confirm">Delete</string>
+    <string name="profiles_error_delete">The profile could not be deleted</string>
+</resources>

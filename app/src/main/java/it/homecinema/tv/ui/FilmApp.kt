@@ -1,17 +1,23 @@
 package it.homecinema.tv.ui
 
-import androidx.activity.compose.LocalActivity
+import android.content.res.Resources
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalContext
 import it.homecinema.tv.data.smb.SmbBrowser
 import it.homecinema.tv.data.smb.SmbEntry
@@ -27,6 +33,9 @@ import it.homecinema.tv.library.tmdb.KeyCheck
 import it.homecinema.tv.library.tmdb.KeySource
 import it.homecinema.tv.library.tmdb.MetadataLanguage
 import it.homecinema.tv.library.sourceIdOf
+import it.homecinema.tv.profile.Active
+import it.homecinema.tv.profile.GuestMode
+import it.homecinema.tv.profile.ProfileGraph
 import it.homecinema.tv.ui.browser.BrowserScreen
 import it.homecinema.tv.ui.settings.ExternalDatabasesScreen
 import it.homecinema.tv.ui.settings.LanguagePrefs
@@ -51,6 +60,11 @@ import it.homecinema.tv.ui.player.PlaybackInfo
 import it.homecinema.tv.ui.player.PlayerEpisodes
 import it.homecinema.tv.ui.player.PlayerScreen
 import it.homecinema.tv.ui.player.SpeedTestScreen
+import it.homecinema.tv.ui.profile.ProfileCreator
+import it.homecinema.tv.ui.profile.ProfileEditor
+import it.homecinema.tv.ui.profile.ProfileGate
+import it.homecinema.tv.ui.profile.ProfilesScreen
+import it.homecinema.tv.ui.profile.key
 import it.homecinema.tv.ui.settings.LoginFields
 import it.homecinema.tv.ui.settings.NetworkExplorerScreen
 import it.homecinema.tv.ui.settings.NetworkLoginScreen
@@ -62,7 +76,6 @@ import it.homecinema.tv.ui.settings.SettingsScreen
 import it.homecinema.tv.ui.settings.SubtitlesScreen
 import it.homecinema.tv.ui.settings.TheIntroDbScreen
 import it.homecinema.tv.ui.settings.TmdbKeyScreen
-import it.homecinema.tv.user.UserGraph
 import it.homecinema.tv.user.UserStateIndex
 import it.homecinema.tv.user.UserStateRepository
 import it.homecinema.tv.user.identity
@@ -77,6 +90,10 @@ import kotlinx.coroutines.withContext
 
 private sealed interface Screen {
     data object Home : Screen
+    data object Profiles : Screen
+    data object ProfileCreate : Screen
+    /** Always the profile in use: the only one that can be edited. */
+    data object ProfileEdit : Screen
     data object Settings : Screen
     data object Network : Screen
     data object ExternalDatabases : Screen
@@ -110,6 +127,9 @@ private sealed interface Screen {
 /** Key of a screen's saved state (rememberSaveable) in the [androidx.compose.runtime.saveable.SaveableStateHolder]. */
 private fun screenKeyOf(screen: Screen): String = when (screen) {
     Screen.Home -> "home"
+    Screen.Profiles -> "profiles"
+    Screen.ProfileCreate -> "profileCreate"
+    Screen.ProfileEdit -> "profileEdit"
     Screen.Settings -> "settings"
     Screen.Network -> "network"
     Screen.ExternalDatabases -> "externalDatabases"
@@ -140,6 +160,10 @@ fun FilmApp(prefill: NetworkPrefill) {
     val store = remember { SmbStore(context) }
     var server by remember { mutableStateOf<SmbServer?>(null) }
     var loaded by remember { mutableStateOf(false) }
+    // The key and the metadata language have been read: the library can be started.
+    var ready by remember { mutableStateOf(false) }
+    // A profile switch is in progress (it may end with a recreation).
+    var switching by remember { mutableStateOf(false) }
     // Sign-in values and the explorer's connection live here (not saveable: they hold the password): they
     // outlive the sign-in screen while the explorer is on top and are dropped when the sign-in is left.
     var loginFields by remember { mutableStateOf<LoginFields?>(null) }
@@ -149,20 +173,26 @@ fun FilmApp(prefill: NetworkPrefill) {
     var saveFailed by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val activity = LocalActivity.current
+    val session = remember { ProfileGraph.session(context) }
+    val sessionRepo by session.userRepo.collectAsState()
+    val active by session.active.collectAsState()
+    val epoch by session.epoch.collectAsState()
+    val registry by session.profiles.collectAsState()
+    // Everything about navigation belongs to one access of one profile: after a switch nothing of the previous
+    // one (screens, section, focused cards, scroll, catalog view) is left.
+    val navKey = "${active?.key}#$epoch"
     // After a language change the activity is recreated: come back to Settings instead of Home.
-    val stack = remember {
+    val stack = remember(navKey) {
         mutableStateListOf<Screen>(Screen.Home).also { if (LanguagePrefs.consumeReopenSettings()) it.add(Screen.Settings) }
     }
-    val holder = rememberSaveableStateHolder()
+    val holder = key(navKey) { rememberSaveableStateHolder() }
     val repo = remember { LibraryGraph.repository(context) }
     val keys = remember { LibraryGraph.tmdbKeys(context) }
     val metaLanguage = remember { LibraryGraph.metadataLanguage(context) }
-    val userRepo = remember { UserGraph.repository(context).also { it.start() } }
     val fmt = rememberFormatStrings()
     val lib by repo.library.collectAsState()
     val scanStatus by repo.status.collectAsState()
     val tmdb by repo.tmdb.collectAsState()
-    val user by userRepo.state.collectAsState()
     val movies = remember(lib) { CatalogMapper.movies(lib) }
 
     LaunchedEffect(Unit) {
@@ -178,8 +208,60 @@ fun FilmApp(prefill: NetworkPrefill) {
                 if (keys.state.value.source == KeySource.NONE) TmdbAvailability.NO_KEY else TmdbAvailability.AVAILABLE,
             )
         }
+        ready = true
+    }
+
+    // Only once a profile is chosen, so that the first refresh uses its language.
+    val selected = sessionRepo != null && !switching
+    LaunchedEffect(ready, selected) {
         // Publish the saved library right away, then refresh (if there is a folder).
-        repo.start(server)
+        if (ready && selected) repo.start(server)
+    }
+
+    /** Switches to [target]; the activity is recreated if its interface language differs. */
+    fun pick(target: Active) {
+        if (switching) return
+        switching = true
+        scope.launch {
+            val outcome = session.select(target)
+            // Before any recreation, which cancels this scope. Not started yet: start() reads the new language.
+            if (outcome.metadataChanged && repo.isStarted) repo.rematch(cancelRunning = true)
+            if (outcome.needsRecreate && activity != null) {
+                activity.recreate()
+            } else {
+                // Same interface language: only the default locale may differ ("System" or an explicit choice).
+                activity?.let { LanguagePrefs.applyDefaultLocale(it, Resources.getSystem().configuration.locales.get(0)) }
+                switching = false
+            }
+        }
+    }
+
+    // The deletion of the profile in use: it outlives the screen that asked for it, which it closes.
+    var deleting by remember { mutableStateOf(false) }
+    var deleteFailed by remember { mutableStateOf(false) }
+
+    fun deleteProfile() {
+        if (deleting || switching) return
+        deleting = true
+        deleteFailed = false
+        scope.launch {
+            val outcome = try {
+                session.deleteActive()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                deleteFailed = true // nothing was changed: the dialog says so
+                null
+            }
+            deleting = false
+            if (outcome == null || activity == null) return@launch
+            if (outcome.needsRecreate) {
+                switching = true
+                activity.recreate()
+            } else {
+                LanguagePrefs.applyDefaultLocale(activity, Resources.getSystem().configuration.locales.get(0))
+            }
+        }
     }
 
     fun open(screen: Screen) {
@@ -274,244 +356,297 @@ fun FilmApp(prefill: NetworkPrefill) {
     // take precedence and close the panels first.
     BackHandler(enabled = stack.size > 1) { pop() }
 
-    val screen = stack.last()
-    holder.SaveableStateProvider(screenKeyOf(screen)) {
-        when (screen) {
-            Screen.Home -> {
-                val model = remember(lib, user, fmt) { CatalogMapper.home(lib, user, System.currentTimeMillis(), fmt) }
-                val shows = remember(lib) { CatalogMapper.shows(lib) }
-                val favShows = remember(shows, user) { CatalogMapper.favoriteShowKeys(shows, user) }
-                HomeScreen(
-                    model = model,
-                    movies = movies,
-                    shows = shows,
-                    favoriteShowKeys = favShows,
-                    status = scanStatus,
-                    tmdb = tmdb,
-                    hasFolder = server != null,
-                    onOpen = { item ->
-                        open(
-                            if (item.type == MediaType.MOVIE) Screen.MovieDetail(item.key) else Screen.ShowDetail(item.key),
+    // Nobody selected: the profile picker. The app is composed only with a profile's state, so no change
+    // can be made without it.
+    val userRepo = sessionRepo
+    // During a switch the content stays on screen but takes no input: it must not write to the new profile.
+    Box(Modifier.fillMaxSize().onPreviewKeyEvent { switching }) {
+        if (userRepo == null) {
+            ProfileGate(session, onPick = ::pick)
+            return@Box
+        }
+        val who = active ?: return@Box
+        key(navKey) {
+            // Inside the key: outside it, the first frame after a switch would still hold the previous profile's state.
+            val user by userRepo.state.collectAsState()
+            val screen = stack.last()
+            holder.SaveableStateProvider(screenKeyOf(screen)) {
+                when (screen) {
+                    Screen.Home -> {
+                        val model = remember(lib, user, fmt) { CatalogMapper.home(lib, user, System.currentTimeMillis(), fmt) }
+                        val shows = remember(lib) { CatalogMapper.shows(lib) }
+                        val favShows = remember(shows, user) { CatalogMapper.favoriteShowKeys(shows, user) }
+                        HomeScreen(
+                            active = who,
+                            profiles = registry.profiles,
+                            onSwitchProfile = ::pick,
+                            onAddProfile = { open(Screen.ProfileCreate) },
+                            onProfileSettings = { open(Screen.Profiles) },
+                            model = model,
+                            movies = movies,
+                            shows = shows,
+                            favoriteShowKeys = favShows,
+                            status = scanStatus,
+                            tmdb = tmdb,
+                            hasFolder = server != null,
+                            onOpen = { item ->
+                                open(
+                                    if (item.type == MediaType.MOVIE) Screen.MovieDetail(item.key) else Screen.ShowDetail(item.key),
+                                )
+                            },
+                            onOpenCollection = { open(Screen.CollectionGrid(it)) },
+                            onResume = { c -> resume(c, lib, user, fmt, ::open, ::play) },
+                            onMenuAction = { action ->
+                                when (action) {
+                                    MenuAction.REFRESH -> server?.let { repo.refresh(it, force = true) }
+                                    MenuAction.NETWORK -> open(Screen.Network)
+                                    MenuAction.SETTINGS -> open(Screen.Settings)
+                                    // The profile entry opens the switcher inside Home.
+                                    MenuAction.PROFILE, MenuAction.ABOUT -> Unit // About: in F7
+                                }
+                            },
                         )
-                    },
-                    onOpenCollection = { open(Screen.CollectionGrid(it)) },
-                    onResume = { c -> resume(c, lib, user, fmt, ::open, ::play) },
-                    onMenuAction = { action ->
-                        when (action) {
-                            MenuAction.REFRESH -> server?.let { repo.refresh(it, force = true) }
-                            MenuAction.NETWORK -> open(Screen.Network)
-                            MenuAction.SETTINGS -> open(Screen.Settings)
-                            MenuAction.PROFILE, MenuAction.ABOUT -> Unit // in F7
-                        }
-                    },
-                )
-            }
-            is Screen.MovieDetail -> {
-                val model = remember(lib, user, screen.key) { CatalogMapper.movieDetail(lib, screen.key, user) }
-                MovieDetailScreen(
-                    model = model,
-                    onPlay = { file, startMs -> play(file, model?.ref, startMs, model?.let { PlaybackInfo.movie(it, fmt) }) },
-                    onToggleFavorite = { model?.let { userRepo.toggleFavorite(it.ref) } },
-                    onSetWatched = { watched -> model?.let { userRepo.setWatched(listOf(it.ref), watched) } },
-                    onClearProgress = { model?.let { clearProgress(userRepo, it.ref) } },
-                )
-            }
-            is Screen.ShowDetail -> {
-                val model = remember(lib, user, screen.key, fmt) { CatalogMapper.showDetail(lib, screen.key, user, fmt) }
-                ShowDetailScreen(
-                    model = model,
-                    onPlayEpisode = { ep, startMs ->
-                        play(ep.file, ep.ref, startMs, model?.let { PlaybackInfo.episode(it.item, ep, fmt) })
-                    },
-                    onToggleFavorite = { model?.let { userRepo.toggleFavorite(it.ref) } },
-                    onSetWatched = { refs, watched -> userRepo.setWatched(refs, watched) },
-                )
-            }
-            is Screen.CollectionGrid -> {
-                val entry = remember(movies, screen.collectionId) {
-                    CollectionGrouper.group(movies)
-                        .filterIsInstance<GridEntry.Collection>()
-                        .firstOrNull { it.ref.id == screen.collectionId }
-                }
-                if (entry != null) {
-                    CollectionGridScreen(entry = entry, onOpen = { open(Screen.MovieDetail(it.key)) })
-                } else {
-                    // Collection gone (library changed): go back, outside the composition.
-                    LaunchedEffect(screen) { if (stack.lastOrNull() == screen) pop() }
-                }
-            }
-            Screen.Settings -> SettingsScreen(
-                onNetwork = { open(Screen.Network) },
-                onExternal = { open(Screen.ExternalDatabases) },
-                onLanguage = { open(Screen.Language) },
-                onSubtitles = { open(Screen.Subtitles) },
-            )
-            Screen.ExternalDatabases -> ExternalDatabasesScreen(
-                onTmdb = { open(Screen.Tmdb) },
-                onTheIntroDb = { open(Screen.TheIntroDb) },
-                tmdb = tmdb,
-            )
-            Screen.TheIntroDb -> TheIntroDbScreen()
-            Screen.Subtitles -> SubtitlesScreen()
-            Screen.Language -> LanguageScreen(
-                onChosen = { value ->
-                    if (value == LanguagePrefs.get(context)) {
-                        pop()
-                    } else {
-                        scope.launch {
-                            // "Same as the interface" metadata follow the interface language: if the change moves
-                            // the effective metadata language, they are downloaded again (a single rematch). The
-                            // effective language is computed from the saved UI choice, so it is already the new one
-                            // here; no need to wait for the activity to be recreated.
-                            val before = metaLanguage.effective()
-                            LanguagePrefs.save(context, value)
-                            if (metaLanguage.choice.value == MetadataLanguage.SYSTEM && metaLanguage.effective() != before) {
-                                repo.rematch(cancelRunning = true)
-                            }
-                            // Without an activity nothing is recreated: do not leave the flag set for a later start.
-                            activity?.let {
-                                LanguagePrefs.requestReopenSettings()
-                                it.recreate()
-                            }
-                        }
                     }
-                },
-            )
-            Screen.MetadataLanguage -> MetadataLanguageScreen(
-                setting = metaLanguage,
-                onChosen = { value ->
-                    scope.launch {
-                        // A real change re-fetches all the metadata (rematch: the "Metadata x/y" status line); never on a repeat pick.
-                        // It replaces a rematch already running, which would finish with the old language.
-                        if (metaLanguage.set(value)) repo.rematch(cancelRunning = true)
-                        if (stack.lastOrNull() == Screen.MetadataLanguage) pop()
-                    }
-                },
-            )
-            Screen.Tmdb -> TmdbKeyScreen(
-                keys = keys,
-                workScope = scope,
-                metaLanguage = metaLanguage,
-                onMetaLanguage = { open(Screen.MetadataLanguage) },
-                onKeySaved = { check ->
-                    repo.setTmdbAvailability(if (check == KeyCheck.VALID) TmdbAvailability.AVAILABLE else TmdbAvailability.UNREACHABLE)
-                    repo.rematch()
-                },
-                onKeyRemoved = {
-                    val none = keys.state.value.source == KeySource.NONE
-                    repo.setTmdbAvailability(if (none) TmdbAvailability.NO_KEY else TmdbAvailability.AVAILABLE)
-                    // The build key (test builds only) took over: match what the removed key left unmatched.
-                    if (!none) repo.rematch()
-                },
-                onVerified = { check ->
-                    when (check) {
-                        KeyCheck.VALID -> repo.setTmdbAvailability(TmdbAvailability.AVAILABLE)
-                        KeyCheck.INVALID -> repo.setTmdbAvailability(TmdbAvailability.INVALID_KEY)
-                        KeyCheck.UNREACHABLE -> Unit
-                    }
-                },
-            )
-            Screen.Network -> if (loaded) {
-                NetworkScreen(
-                    saved = server,
-                    scanStatus = scanStatus,
-                    prefillHost = prefill.host,
-                    onOpen = { open(Screen.Browser(it.folder)) },
-                    onAdd = ::startLogin,
-                    onRemove = {
-                        server = null
-                        repo.clear()
-                        scope.launch {
-                            store.clear()
-                            // Off the main thread: reset() may wait for a connection in progress.
-                            withContext(Dispatchers.IO) { SmbManager.reset() }
-                        }
-                    },
-                )
-            }
-            is Screen.NetworkLogin -> loginFields?.let { fields ->
-                NetworkLoginScreen(
-                    fields = fields,
-                    saved = server,
-                    // One connection at a time: the previous one is closed before a new one is made.
-                    newBrowser = {
-                        closeBrowser()
-                        SmbBrowser().also { browser = it }
-                    },
-                    onSignedIn = {
-                        signedIn = it
-                        open(Screen.NetworkExplorer(fields.host))
-                    },
-                )
-            }
-            is Screen.NetworkExplorer -> {
-                val fields = loginFields
-                val login = signedIn
-                val connection = browser
-                if (fields != null && login != null && connection != null) {
-                    NetworkExplorerScreen(
-                        fields = fields,
-                        login = login,
-                        browser = connection,
-                        saved = server,
-                        saveFailed = saveFailed,
-                        onUseFolder = ::useFolder,
+                    Screen.Profiles -> ProfilesScreen(
+                        profile = (who as? Active.User)?.let { u -> registry.profiles.firstOrNull { it.id == u.profile.id } ?: u.profile },
+                        profiles = registry.profiles,
+                        onEdit = { open(Screen.ProfileEdit) },
+                        onSwitch = { pick(Active.User(it)) },
+                        onAdd = { open(Screen.ProfileCreate) },
+                        deleteFailed = deleteFailed,
+                        onDelete = ::deleteProfile,
+                        onDeleteDismiss = { deleteFailed = false },
                     )
-                }
-            }
-            is Screen.Browser -> server?.let { current ->
-                BrowserScreen(
-                    server = current,
-                    path = screen.path,
-                    onFolder = { open(Screen.Browser(it)) },
-                    onVideo = { open(Screen.Video(it)) },
-                )
-            }
-            is Screen.Video -> VideoActionsScreen(
-                name = screen.entry.name,
-                onPlay = { open(Screen.Playback(screen.entry)) },
-                onSpeedTest = { open(Screen.SpeedTest(screen.entry)) },
-            )
-            is Screen.Playback -> server?.let {
-                val ref = screen.ref
-                // Show: episodes for the "Episodes" tab and for "Next episode". Recomputed on every
-                // progress save (watched, percentages): it is only a data transformation.
-                val show = remember(lib, user, ref?.itemKey, fmt) {
-                    ref?.takeIf { it.type == UserMediaType.EPISODE }
-                        ?.let { CatalogMapper.showDetail(lib, it.itemKey, user, fmt) }
-                }
-                val episodes = remember(show, ref) {
-                    if (show != null && ref != null) {
-                        PlayerEpisodes.of(show.seasons, ref, show.item.backdropSmallUrl ?: show.item.backdropUrl)
-                    } else {
-                        null
+                    Screen.ProfileEdit -> (who as? Active.User)?.let { user ->
+                        ProfileEditor(
+                            session = session,
+                            profile = user.profile,
+                            onSaved = ::pop,
+                            onCancel = ::pop,
+                            deleteFailed = deleteFailed,
+                            onDelete = ::deleteProfile,
+                            onDeleteDismiss = { deleteFailed = false },
+                        )
                     }
-                }
-                PlayerScreen(
-                    server = it,
-                    path = screen.entry.path,
-                    fileSize = screen.entry.size,
-                    startPositionMs = screen.startMs,
-                    onProgress = ref?.let { r -> { pos, dur -> userRepo.reportPosition(r, pos, dur) } },
-                    savedTracks = ref?.let { r -> user.tracks[r.itemKey] },
-                    onTracksChosen = ref?.let { r -> { choice -> userRepo.setTracks(r.itemKey, choice) } },
-                    info = screen.info,
-                    episodes = episodes,
-                    segmentQuery = ref?.let { r -> SegmentQuery.of(r) },
-                    onPlayEpisode = show?.let { s ->
-                        { ep ->
-                            replaceTop(
-                                Screen.Playback(entryOf(ep.file), ep.ref, DetailLogic.episodeStartMs(ep), PlaybackInfo.episode(s.item, ep, fmt)),
+                    Screen.ProfileCreate -> ProfileCreator(
+                        session = session,
+                        onCreated = { pick(Active.User(it)) },
+                        onCancel = ::pop,
+                    )
+                    is Screen.MovieDetail -> {
+                        val model = remember(lib, user, screen.key) { CatalogMapper.movieDetail(lib, screen.key, user) }
+                        MovieDetailScreen(
+                            model = model,
+                            onPlay = { file, startMs -> play(file, model?.ref, startMs, model?.let { PlaybackInfo.movie(it, fmt) }) },
+                            onToggleFavorite = { model?.let { userRepo.toggleFavorite(it.ref) } },
+                            onSetWatched = { watched -> model?.let { userRepo.setWatched(listOf(it.ref), watched) } },
+                            onClearProgress = { model?.let { clearProgress(userRepo, it.ref) } },
+                        )
+                    }
+                    is Screen.ShowDetail -> {
+                        val model = remember(lib, user, screen.key, fmt) { CatalogMapper.showDetail(lib, screen.key, user, fmt) }
+                        ShowDetailScreen(
+                            model = model,
+                            onPlayEpisode = { ep, startMs ->
+                                play(ep.file, ep.ref, startMs, model?.let { PlaybackInfo.episode(it.item, ep, fmt) })
+                            },
+                            onToggleFavorite = { model?.let { userRepo.toggleFavorite(it.ref) } },
+                            onSetWatched = { refs, watched -> userRepo.setWatched(refs, watched) },
+                        )
+                    }
+                    is Screen.CollectionGrid -> {
+                        val entry = remember(movies, screen.collectionId) {
+                            CollectionGrouper.group(movies)
+                                .filterIsInstance<GridEntry.Collection>()
+                                .firstOrNull { it.ref.id == screen.collectionId }
+                        }
+                        if (entry != null) {
+                            CollectionGridScreen(entry = entry, onOpen = { open(Screen.MovieDetail(it.key)) })
+                        } else {
+                            // Collection gone (library changed): go back, outside the composition.
+                            LaunchedEffect(screen) { if (stack.lastOrNull() == screen) pop() }
+                        }
+                    }
+                    Screen.Settings -> SettingsScreen(
+                        profile = (who as? Active.User)?.let { u -> registry.profiles.firstOrNull { it.id == u.profile.id } ?: u.profile },
+                        onProfiles = { open(Screen.Profiles) },
+                        onNetwork = { open(Screen.Network) },
+                        onExternal = { open(Screen.ExternalDatabases) },
+                        onLanguage = { open(Screen.Language) },
+                        onSubtitles = { open(Screen.Subtitles) },
+                    )
+                    Screen.ExternalDatabases -> ExternalDatabasesScreen(
+                        onTmdb = { open(Screen.Tmdb) },
+                        onTheIntroDb = { open(Screen.TheIntroDb) },
+                        tmdb = tmdb,
+                    )
+                    Screen.TheIntroDb -> TheIntroDbScreen()
+                    Screen.Subtitles -> SubtitlesScreen()
+                    Screen.Language -> LanguageScreen(
+                        onChosen = { value ->
+                            // The guest cannot change it (nothing is saved).
+                            if (GuestMode.active || value == LanguagePrefs.get(context)) {
+                                pop()
+                            } else {
+                                scope.launch {
+                                    // "Same as the interface" metadata follow the interface language: if the change moves
+                                    // the effective metadata language, they are downloaded again (a single rematch). The
+                                    // effective language is computed from the saved UI choice, so it is already the new one
+                                    // here; no need to wait for the activity to be recreated.
+                                    val before = metaLanguage.effective()
+                                    LanguagePrefs.save(context, value)
+                                    if (metaLanguage.choice.value == MetadataLanguage.SYSTEM && metaLanguage.effective() != before) {
+                                        repo.rematch(cancelRunning = true)
+                                    }
+                                    // Without an activity nothing is recreated: do not leave the flag set for a later start.
+                                    activity?.let {
+                                        LanguagePrefs.requestReopenSettings()
+                                        it.recreate()
+                                    }
+                                }
+                            }
+                        },
+                    )
+                    Screen.MetadataLanguage -> MetadataLanguageScreen(
+                        setting = metaLanguage,
+                        onChosen = { value ->
+                            scope.launch {
+                                // A real change re-fetches all the metadata (rematch: the "Metadata x/y" status line); never on a repeat pick.
+                                // It replaces a rematch already running, which would finish with the old language.
+                                if (!GuestMode.active && metaLanguage.set(value)) repo.rematch(cancelRunning = true)
+                                if (stack.lastOrNull() == Screen.MetadataLanguage) pop()
+                            }
+                        },
+                    )
+                    Screen.Tmdb -> TmdbKeyScreen(
+                        keys = keys,
+                        workScope = scope,
+                        metaLanguage = metaLanguage,
+                        onMetaLanguage = { open(Screen.MetadataLanguage) },
+                        metaLanguageLocked = who == Active.Guest,
+                        onKeySaved = { check ->
+                            repo.setTmdbAvailability(if (check == KeyCheck.VALID) TmdbAvailability.AVAILABLE else TmdbAvailability.UNREACHABLE)
+                            repo.rematch()
+                        },
+                        onKeyRemoved = {
+                            val none = keys.state.value.source == KeySource.NONE
+                            repo.setTmdbAvailability(if (none) TmdbAvailability.NO_KEY else TmdbAvailability.AVAILABLE)
+                            // The build key (test builds only) took over: match what the removed key left unmatched.
+                            if (!none) repo.rematch()
+                        },
+                        onVerified = { check ->
+                            when (check) {
+                                KeyCheck.VALID -> repo.setTmdbAvailability(TmdbAvailability.AVAILABLE)
+                                KeyCheck.INVALID -> repo.setTmdbAvailability(TmdbAvailability.INVALID_KEY)
+                                KeyCheck.UNREACHABLE -> Unit
+                            }
+                        },
+                    )
+                    Screen.Network -> if (loaded) {
+                        NetworkScreen(
+                            saved = server,
+                            scanStatus = scanStatus,
+                            prefillHost = prefill.host,
+                            onOpen = { open(Screen.Browser(it.folder)) },
+                            onAdd = ::startLogin,
+                            onRemove = {
+                                server = null
+                                repo.clear()
+                                scope.launch {
+                                    store.clear()
+                                    // Off the main thread: reset() may wait for a connection in progress.
+                                    withContext(Dispatchers.IO) { SmbManager.reset() }
+                                }
+                            },
+                        )
+                    }
+                    is Screen.NetworkLogin -> loginFields?.let { fields ->
+                        NetworkLoginScreen(
+                            fields = fields,
+                            saved = server,
+                            // One connection at a time: the previous one is closed before a new one is made.
+                            newBrowser = {
+                                closeBrowser()
+                                SmbBrowser().also { browser = it }
+                            },
+                            onSignedIn = {
+                                signedIn = it
+                                open(Screen.NetworkExplorer(fields.host))
+                            },
+                        )
+                    }
+                    is Screen.NetworkExplorer -> {
+                        val fields = loginFields
+                        val login = signedIn
+                        val connection = browser
+                        if (fields != null && login != null && connection != null) {
+                            NetworkExplorerScreen(
+                                fields = fields,
+                                login = login,
+                                browser = connection,
+                                saved = server,
+                                saveFailed = saveFailed,
+                                onUseFolder = ::useFolder,
                             )
                         }
-                    },
-                )
-            }
-            is Screen.SpeedTest -> server?.let {
-                SpeedTestScreen(it, screen.entry.path, screen.entry.size)
+                    }
+                    is Screen.Browser -> server?.let { current ->
+                        BrowserScreen(
+                            server = current,
+                            path = screen.path,
+                            onFolder = { open(Screen.Browser(it)) },
+                            onVideo = { open(Screen.Video(it)) },
+                        )
+                    }
+                    is Screen.Video -> VideoActionsScreen(
+                        name = screen.entry.name,
+                        onPlay = { open(Screen.Playback(screen.entry)) },
+                        onSpeedTest = { open(Screen.SpeedTest(screen.entry)) },
+                    )
+                    is Screen.Playback -> server?.let {
+                        val ref = screen.ref
+                        // Show: episodes for the "Episodes" tab and for "Next episode". Recomputed on every
+                        // progress save (watched, percentages): it is only a data transformation.
+                        val show = remember(lib, user, ref?.itemKey, fmt) {
+                            ref?.takeIf { it.type == UserMediaType.EPISODE }
+                                ?.let { CatalogMapper.showDetail(lib, it.itemKey, user, fmt) }
+                        }
+                        val episodes = remember(show, ref) {
+                            if (show != null && ref != null) {
+                                PlayerEpisodes.of(show.seasons, ref, show.item.backdropSmallUrl ?: show.item.backdropUrl)
+                            } else {
+                                null
+                            }
+                        }
+                        PlayerScreen(
+                            server = it,
+                            path = screen.entry.path,
+                            fileSize = screen.entry.size,
+                            startPositionMs = screen.startMs,
+                            onProgress = ref?.let { r -> { pos, dur -> userRepo.reportPosition(r, pos, dur) } },
+                            savedTracks = ref?.let { r -> user.tracks[r.itemKey] },
+                            onTracksChosen = ref?.let { r -> { choice -> userRepo.setTracks(r.itemKey, choice) } },
+                            info = screen.info,
+                            episodes = episodes,
+                            segmentQuery = ref?.let { r -> SegmentQuery.of(r) },
+                            onPlayEpisode = show?.let { s ->
+                                { ep ->
+                                    replaceTop(
+                                        Screen.Playback(entryOf(ep.file), ep.ref, DetailLogic.episodeStartMs(ep), PlaybackInfo.episode(s.item, ep, fmt)),
+                                    )
+                                }
+                            },
+                        )
+                    }
+                    is Screen.SpeedTest -> server?.let {
+                        SpeedTestScreen(it, screen.entry.path, screen.entry.size)
+                    }
+                }
             }
         }
     }
+    // Composed only while switching, so it is registered after (and wins over) every handler of the content.
+    if (switching) BackHandler {}
 }
 
 /**

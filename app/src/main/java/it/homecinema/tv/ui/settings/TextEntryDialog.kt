@@ -60,6 +60,12 @@ fun TextEntryDialog(
     onDismiss: () -> Unit,
     /** With [secret], adds a Show/Hide button so a typo can be spotted. Starts masked; the choice is not saved. */
     revealable: Boolean = false,
+    /** null: a password keyboard with [secret], otherwise the address keyboard. */
+    keyboardType: KeyboardType? = null,
+    capitalization: KeyboardCapitalization = KeyboardCapitalization.None,
+    /** Longer input is cut. */
+    maxLength: Int? = null,
+    imeAction: ImeAction = ImeAction.Done,
 ) {
     // remember and not rememberSaveable: the password must not go into the saved state.
     var value by remember { mutableStateOf(TextFieldValue(initial, TextRange(initial.length))) }
@@ -79,7 +85,7 @@ fun TextEntryDialog(
             Text(label, style = MaterialTheme.typography.titleLarge, color = Color.White)
             BasicTextField(
                 value = value,
-                onValueChange = { value = it },
+                onValueChange = { value = if (maxLength == null) it else it.limitedTo(maxLength) },
                 singleLine = true,
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = Color.White),
                 cursorBrush = SolidColor(Color.White),
@@ -89,10 +95,10 @@ fun TextEntryDialog(
                     VisualTransformation.None
                 },
                 keyboardOptions = KeyboardOptions(
-                    capitalization = KeyboardCapitalization.None,
+                    capitalization = capitalization,
                     autoCorrectEnabled = false,
-                    keyboardType = if (secret) KeyboardType.Password else KeyboardType.Uri,
-                    imeAction = ImeAction.Done,
+                    keyboardType = keyboardType ?: if (secret) KeyboardType.Password else KeyboardType.Uri,
+                    imeAction = imeAction,
                 ),
                 keyboardActions = KeyboardActions(onDone = { onConfirm(value.text) }),
                 modifier = Modifier
@@ -122,4 +128,11 @@ fun TextEntryDialog(
         }
         LaunchedEffect(Unit) { fieldFocus.requestFocus() }
     }
+}
+
+/** At most [max] UTF-16 units, without splitting a surrogate pair. */
+private fun TextFieldValue.limitedTo(max: Int): TextFieldValue {
+    if (text.length <= max) return this
+    val cut = text.take(max).let { if (it.last().isHighSurrogate()) it.dropLast(1) else it }
+    return TextFieldValue(cut, TextRange(selection.end.coerceAtMost(cut.length)))
 }

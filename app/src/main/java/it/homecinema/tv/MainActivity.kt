@@ -17,6 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.lifecycleScope
 import it.homecinema.tv.library.LibraryGraph
+import it.homecinema.tv.profile.ProfileGraph
 import it.homecinema.tv.ui.FilmApp
 import it.homecinema.tv.ui.launch.LaunchIntroGate
 import it.homecinema.tv.ui.launch.LaunchOverlay
@@ -26,7 +27,6 @@ import it.homecinema.tv.ui.settings.LanguagePrefs
 import it.homecinema.tv.ui.settings.NetworkPrefill
 import it.homecinema.tv.ui.settings.UiPrefs
 import it.homecinema.tv.ui.theme.FilmTheme
-import it.homecinema.tv.user.UserGraph
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -57,6 +57,11 @@ class MainActivity : ComponentActivity() {
         )
         LaunchIntroGate.shownThisProcess = true
         LaunchIntroGate.active = playIntro
+        // A new access (not a recreate or a restored instance): ask again who is watching. Done here rather than
+        // when the previous activity finishes, whose onStop may run after this one has already been shown.
+        if (savedInstanceState == null) {
+            ProfileGraph.session(this).signOut()?.let { previous -> lifecycleScope.launch { previous.flush() } }
+        }
         setContent {
             FilmTheme {
                 var intro by remember { mutableStateOf(playIntro) }
@@ -101,7 +106,7 @@ class MainActivity : ComponentActivity() {
         // lifecycleScope runs on Main.immediate: flush() starts immediately, the actual save runs on IO and is
         // not interrupted (NonCancellable) even if the activity is destroyed. No runBlocking: it would block
         // the main thread waiting for any save already in progress (ANR risk).
-        lifecycleScope.launch { UserGraph.repository(this@MainActivity).flush() }
+        lifecycleScope.launch { ProfileGraph.session(this@MainActivity).userRepo.value?.flush() }
     }
 
     /**

@@ -41,12 +41,14 @@ interface PlaybackStateStore {
 class UserStateRepository(
     private val store: UserStateStore,
     private val scope: CoroutineScope,
+    /** Written in the state of a profile that has no file yet. */
+    private val profileId: String = JsonUserStateStore.DEFAULT_PROFILE,
     private val clock: () -> Long = System::currentTimeMillis,
 ) : PlaybackStateStore {
     private enum class Phase { LOADING, READY, READ_ONLY }
 
     private val lock = Any()
-    private val _state = MutableStateFlow(UserState())
+    private val _state = MutableStateFlow(UserState(profileId = profileId))
     val state: StateFlow<UserState> = _state.asStateFlow()
 
     private val started = AtomicBoolean(false)
@@ -54,6 +56,7 @@ class UserStateRepository(
     private val pending = ArrayList<(UserState) -> UserState>() // under lock, only in LOADING
     private var changeCount = 0L // under lock
     private var saveJob: Job? = null // under lock
+    private var closed = false // under lock
 
     private val writeMutex = Mutex()
     private var savedCount = 0L // under writeMutex
@@ -63,14 +66,14 @@ class UserStateRepository(
         if (!started.compareAndSet(false, true)) return
         scope.launch {
             val loaded = try {
-                store.load() ?: UserState()
+                store.load() ?: UserState(profileId = profileId)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
                 null // outside the contract: no writes, so as not to overwrite a file that may be good
             }
             val needsSave = synchronized(lock) {
-                val base = loaded ?: UserState()
+                val base = loaded ?: UserState(profileId = profileId)
                 _state.value = pending.fold(base) { s, op -> op(s) }
                 pending.clear()
                 phase = if (loaded == null) Phase.READ_ONLY else Phase.READY
@@ -128,6 +131,19 @@ class UserStateRepository(
         withContext(NonCancellable) { writeNow() }
     }
 
+    /**
+     * Drops the pending save without writing it and stops all later writes, then waits for a write already
+     * in progress: afterwards the state file can be deleted. For a deleted profile.
+     */
+    suspend fun close() {
+        synchronized(lock) {
+            closed = true
+            saveJob?.cancel()
+            saveJob = null
+        }
+        writeMutex.withLock { }
+    }
+
     override fun progressOf(mediaKey: String): Progress? = _state.value.progress[mediaKey]
 
     override fun reportPosition(ref: MediaRef, positionMs: Long, durationMs: Long) {
@@ -179,7 +195,7 @@ class UserStateRepository(
 
     private fun scheduleSave() {
         synchronized(lock) {
-            if (saveJob?.isActive == true) return
+            if (closed || saveJob?.isActive == true) return
             saveJob = scope.launch {
                 delay(SAVE_DELAY_MS)
                 try {
@@ -196,7 +212,7 @@ class UserStateRepository(
     private suspend fun writeNow() {
         writeMutex.withLock {
             val (snapshot, count) = synchronized(lock) {
-                if (phase != Phase.READY) return
+                if (closed || phase != Phase.READY) return
                 _state.value to changeCount
             }
             if (count == savedCount) return

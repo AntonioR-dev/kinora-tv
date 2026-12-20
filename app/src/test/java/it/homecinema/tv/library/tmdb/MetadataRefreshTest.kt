@@ -7,6 +7,7 @@ import it.homecinema.tv.library.model.Library
 import it.homecinema.tv.library.model.LibraryKeys
 import it.homecinema.tv.library.model.MatchState
 import it.homecinema.tv.library.model.MatchStatus
+import it.homecinema.tv.library.model.MetaCacheFile
 import it.homecinema.tv.library.model.MetaSchema
 import it.homecinema.tv.library.model.MovieItem
 import it.homecinema.tv.library.model.MovieMeta
@@ -14,8 +15,10 @@ import it.homecinema.tv.library.model.SeasonMeta
 import it.homecinema.tv.library.model.ShowItem
 import it.homecinema.tv.library.model.ShowMeta
 import it.homecinema.tv.library.model.TmdbAvailability
+import it.homecinema.tv.library.store.MetaCacheStorage
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -28,6 +31,10 @@ class MetadataRefreshTest {
         var movieSearch: (String, Int?) -> List<TmdbCandidate> = { _, _ -> emptyList() }
         var movieError: (() -> Exception)? = null
         var showError: (() -> Exception)? = null
+        /** Language written into the texts, and episodes per season. */
+        var tag = "New"
+        var episodesPerSeason = 2
+        var onMovie: () -> Unit = {}
         val searches = mutableListOf<String>()
         val movieCalls = mutableListOf<Int>()
         val showCalls = mutableListOf<Pair<Int, Set<Int>>>()
@@ -47,15 +54,16 @@ class MetadataRefreshTest {
         override suspend fun movie(id: Int, nowMs: Long): MovieMeta {
             movieCalls += id
             movieError?.let { throw it() }
-            return movieMeta(id, "New $id", nowMs, MetaSchema.CURRENT).copy(textlessBackdropPath = "/t$id.jpg")
+            onMovie()
+            return movieMeta(id, "$tag $id", nowMs, MetaSchema.CURRENT).copy(textlessBackdropPath = "/t$id.jpg")
         }
 
         override suspend fun show(id: Int, seasons: Set<Int>, nowMs: Long): ShowDetails {
             showCalls += id to seasons
             showError?.let { throw it() }
-            val eps = seasons.flatMap { s -> (1..2).map { e -> EpisodeMeta(s, e, "New S${s}E$e", null, null, null) } }
+            val eps = seasons.flatMap { s -> (1..episodesPerSeason).map { e -> EpisodeMeta(s, e, "$tag S${s}E$e", null, null, null) } }
             return ShowDetails(
-                showMeta(id, "New $id", nowMs, MetaSchema.CURRENT, seasons).copy(textlessBackdropPath = "/t$id.jpg"),
+                showMeta(id, "$tag $id", nowMs, MetaSchema.CURRENT, seasons).copy(textlessBackdropPath = "/t$id.jpg"),
                 eps,
             )
         }
@@ -290,5 +298,120 @@ class MetadataRefreshTest {
         assertEquals(6 to 6, progress.last())
         assertEquals(1, updates)
         assertTrue(r.library.movies.all { it.meta?.metaSchema == MetaSchema.CURRENT })
+    }
+
+    // ---- per-language cache (docs/PROFILES_PLAN.md §2) ----
+
+    private class MemoryCache(var fail: Boolean = false) : MetaCacheStorage {
+        val files = HashMap<String, MetaCacheFile>()
+        override suspend fun load(language: String): MetaCacheFile? {
+            if (fail) throw java.io.IOException("disk")
+            return files[language]
+        }
+        override suspend fun update(language: String, transform: (MetaCacheFile?) -> MetaCacheFile) {
+            if (fail) throw java.io.IOException("disk")
+            files[language] = transform(files[language])
+        }
+        override suspend fun clear() = files.clear()
+    }
+
+    private var language = "it-IT"
+
+    private fun cached(api: TmdbApi?, cache: MetaCacheStorage, parallelism: Int = 1) = MetadataEnricher(
+        { api }, { now }, parallelism, languageProvider = { language }, metaCache = cache,
+    )
+
+    private fun library() = lib(
+        movies = listOf(oldMovie("Contact", 10, schema = MetaSchema.CURRENT)),
+        shows = listOf(oldShow("Silo", 5, listOf(1), withMeta = setOf(1), schema = MetaSchema.CURRENT, fetched = now)),
+    )
+
+    private fun texts(library: Library) =
+        library.movies.map { it.meta?.title } + library.shows.flatMap { s ->
+            listOf(s.meta?.title) + s.episodes.map { it.meta?.title }
+        }
+
+    @Test fun goingBackToALanguageMakesNoCalls() = runTest {
+        val cache = MemoryCache()
+        val api = FakeApi().apply { tag = "En" }
+        val italian = library()
+
+        language = "en-US"
+        val english = cached(api, cache).enrich(italian).library
+        assertEquals(listOf("En 10", "En 5", "En S1E1", "En S1E2"), texts(english))
+        val calls = api.calls
+
+        language = "it-IT"
+        var updates = 0
+        val back = cached(api, cache).enrich(english, onUpdate = { updates++ }).library
+        assertEquals(calls, api.calls)
+        assertEquals(1, updates)
+        assertEquals(texts(italian), texts(back))
+        assertEquals(italian.movies.map { it.match }, back.movies.map { it.match })
+        assertEquals(italian.shows.map { it.match }, back.shows.map { it.match })
+
+        language = "en-US"
+        assertEquals(texts(english), texts(cached(api, cache).enrich(back).library))
+        assertEquals(calls, api.calls)
+    }
+
+    // TMDb has 2 episodes, the folder 3: the third must not keep the other language's text, nor cost a call later.
+    @Test fun episodeMissingInTheNewLanguageShowsNoTextAndCostsNothingLater() = runTest {
+        val cache = MemoryCache()
+        val api = FakeApi().apply { tag = "En" }
+        val base = library()
+        val third = EpisodeItem(FileRef("/Silo/s1/e3.mkv", 1, 1), 1, 3, null, EpisodeMeta(1, 3, "Old S1E3", null, null, null))
+        val italian = base.copy(shows = listOf(base.shows.single().let { it.copy(episodes = it.episodes + third) }))
+
+        language = "en-US"
+        val english = cached(api, cache).enrich(italian).library
+        assertNull(english.shows.single().episodes.single { it.episode == 3 }.meta)
+        val calls = api.calls
+        language = "it-IT"
+        val back = cached(api, cache).enrich(english).library
+        assertEquals(texts(italian), texts(back))
+        language = "en-US"
+        assertEquals(texts(english), texts(cached(api, cache).enrich(back).library))
+        assertEquals(calls, api.calls)
+    }
+
+    @Test fun cachedTextAppliesWithoutAKey() = runTest {
+        val cache = MemoryCache()
+        language = "en-US"
+        val english = cached(FakeApi().apply { tag = "En" }, cache).enrich(library()).library
+        language = "it-IT"
+        val r = cached(null, cache).enrich(english)
+        assertEquals(TmdbAvailability.NO_KEY, r.availability)
+        assertEquals(texts(library()), texts(r.library))
+    }
+
+    @Test fun cacheThatCannotBeUsedNeverFailsTheRun() = runTest {
+        language = "en-US"
+        val r = cached(FakeApi().apply { tag = "En" }, MemoryCache(fail = true)).enrich(library())
+        assertEquals(listOf("En 10", "En 5", "En S1E1", "En S1E2"), texts(r.library))
+    }
+
+    // The profile is switched while a rematch is running: that run stays in the language it started with.
+    @Test fun languageChangingMidRunNeverMixesTexts() = runTest {
+        val cache = MemoryCache()
+        val api = FakeApi().apply {
+            tag = "En"
+            onMovie = { language = "fr-FR" }
+        }
+        language = "en-US"
+        val r = cached(api, cache).enrich(library()).library
+        assertEquals(setOf("en-US"), MetaLanguageCache.languages(r))
+        assertEquals("En 5", cache.files["en-US"]!!.shows[5]!!.meta.title)
+        assertNull(cache.files["fr-FR"])
+        assertEquals("Old 5", cache.files["it-IT"]!!.shows[5]!!.meta.title)
+    }
+
+    @Test fun refreshedShowReusesTheKnownOne() = runTest {
+        val api = FakeApi()
+        val current = oldShow("Silo", 5, listOf(1), withMeta = setOf(1), schema = MetaSchema.CURRENT, fetched = now)
+        val stale = oldShow("Silo (2023)", 5, listOf(1), withMeta = setOf(1), schema = 1, fetched = now)
+        val r = enricher(api, parallelism = 1).enrich(lib(shows = listOf(stale, current)))
+        assertEquals(0, api.calls)
+        assertTrue(r.library.shows.all { it.meta?.metaSchema == MetaSchema.CURRENT })
     }
 }

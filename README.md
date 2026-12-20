@@ -55,6 +55,13 @@ logos come from [TMDB](https://www.themoviedb.org/) and belong to their respecti
   episodes or whole seasons.
 - Library data is cached on the device, so the app opens instantly even when the PC is asleep.
 
+**Profiles for the whole household**
+- Up to **8 profiles**, each with a name and an avatar, chosen at launch and switched from the round avatar on
+  the Home screen. The data saved before profiles goes to the first one you create.
+- Each profile keeps its own watched state, resume points, favorites, interface and metadata language, subtitle
+  style and view choices. The server, the library and the TMDB key are shared.
+- **Continue as Guest** and nothing is saved. There is no PIN: profiles separate preferences, they do not protect them.
+
 **A player built for the living room**
 - Media3 / ExoPlayer with **4K HEVC and HDR10**, tested on a Fire TV Stick 4K Max.
 - **Dolby Digital / Digital Plus pass-through** and a software FFmpeg decoder for **DTS** and other
@@ -78,12 +85,12 @@ logos come from [TMDB](https://www.themoviedb.org/) and belong to their respecti
 
 This is a beta. Known gaps, all planned:
 
-- **Settings** menu is unfinished: it has *Network*, *Subtitles*, *External databases* (*TMDb*: API key and metadata language;
+- **Settings** menu is unfinished: it has *Profiles*, *Network*, *Subtitles*, *External databases* (*TMDb*: API key and metadata language;
   *TheIntroDB*: skip intro / recap on or off), *Language / Lingua* and *Launch animation*, with very few options.
 - **Network**: one saved library folder, chosen in the built-in explorer. The explorer lists disk shares and
   folders only (no files, no hidden or administrative shares) and shows at most 1000 folders per location.
   Changing the folder re-signs in and rescans; watched status and progress are kept for the titles that are recognised again (they are stored by title, not by folder).
-- **Single share, single profile.** Multiple profiles and multiple sources are not supported yet.
+- **Single share.** Multiple sources are not supported yet.
 - **SMB only**: no NFS, WebDAV, UPnP/DLNA, Jellyfin or Plex sources.
 - **No external subtitle files** (`.srt`, `.ass`) yet; only subtitles embedded in the video file.
 - **No automatic refresh-rate switching** (24 Hz / 50 Hz); 24p content plays on whatever mode the
@@ -92,12 +99,13 @@ This is a beta. Known gaps, all planned:
 - **Languages:** the interface is available in English (default), Italiano, Español, Deutsch and Français.
   The Spanish, German and French translations are machine-generated drafts awaiting review by native speakers.
   You can pick *System* or any of these languages in Settings > *Language / Lingua* (this changes the interface and, if the metadata
-  language is *Same as the interface*, also the metadata, which are then downloaded again).
+  language is *Same as the interface*, also the metadata, which are downloaded the first time a language is used).
   The language of the metadata fetched from TMDB (titles, overviews, genres, logos, age ratings) is a separate
   setting: *Settings > External databases > TMDb > Metadata language*. The default is *Same as the interface* (the interface language
   really shown, not the device language: a device in German with the English interface gets English metadata); you can also pick
-  Italiano, English, Español, Deutsch or Français. Changing it downloads all the metadata again (progress
-  is shown as "Metadata x/y"). If a title is not found, or only with low confidence, in the chosen language,
+  Italiano, English, Español, Deutsch or Français. It is per profile. The first use of a language downloads all
+  the metadata again (progress is shown as "Metadata x/y"); they are kept on the device, so going back to a
+  language, for example by switching profile, only downloads what is missing. If a title is not found, or only with low confidence, in the chosen language,
   the search is retried once in the interface language (only when it differs from the chosen one).
   An existing library from an older version keeps Italian metadata until you choose another language.
 - Title recognition works best with common naming conventions (`Movie Name (2019)`,
@@ -129,6 +137,8 @@ adb install -r kinora-0.7.0-beta.apk
 ```
 
 ### 3. Add your TMDB key
+On first launch, create a profile (or continue as Guest).
+
 Kinora does not ship with a TMDB key. Create a free account at <https://www.themoviedb.org>, request an
 API key (*Settings → API*), then in Kinora open **Menu → Settings → External databases → TMDb → Enter key** and paste the
 **API Key (v3)**. Without a key the library still works, but without posters and metadata.
@@ -158,7 +168,7 @@ Next steps, in rough order:
 2. **Network screen:** better diagnostics.
 3. **Settings:** many more options.
 
-Further ideas: external subtitle files, vertical position and font of the subtitles, automatic refresh-rate matching, multiple profiles, more source
+Further ideas: external subtitle files, vertical position and font of the subtitles, automatic refresh-rate matching, more source
 types, trailers.
 
 ## Credits and third-party software

@@ -34,7 +34,7 @@ private const val PANEL_SLIDE_MS = 200
 /**
  * Side panel over the screen (Home menu on the left, "…" of the detail pages on the right).
  * It slides in over 200 ms (only `graphicsLayer`: panel translation and scrim alpha).
- * When open: focus enters the panel (first element) and cannot leave it with the arrow keys; Back
+ * When open: focus enters the panel (first element, or [initialFocus] inside [content]) and cannot leave it with the arrow keys; Back
  * calls [onDismiss]. Giving focus back to the element that opened it is up to the caller, after
  * setting [visible] to false. It must be placed as the last child of a full-screen Box.
  */
@@ -45,6 +45,7 @@ fun SidePanel(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     width: Dp = 360.dp,
+    initialFocus: FocusRequester? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val progress by animateFloatAsState(
@@ -55,7 +56,7 @@ fun SidePanel(
     val isVisible by rememberUpdatedState(visible)
     val focus = remember { FocusRequester() }
     BackHandler(enabled = visible) { onDismiss() }
-    InitialFocus(focus, key = visible, enabled = visible)
+    InitialFocus(initialFocus ?: focus, key = visible, enabled = visible)
     if (!visible && progress == 0f) return
 
     Box(Modifier.fillMaxSize()) {

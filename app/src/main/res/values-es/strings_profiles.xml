@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="profiles_who">¿Quién está viendo?</string>
+    <string name="profiles_welcome_title">Te damos la bienvenida a Kinora</string>
+    <string name="profiles_welcome_body">Crea un perfil para guardar tu progreso, favoritos y ajustes, o continúa como invitado.</string>
+    <string name="profiles_title">Perfiles</string>
+    <string name="profiles_add">Añadir perfil</string>
+    <string name="profiles_create">Crear perfil</string>
+    <string name="profiles_guest">Invitado</string>
+    <string name="profiles_guest_note">No se guarda nada</string>
+    <string name="profiles_guest_locked">Crea un perfil para cambiarlo</string>
+    <string name="profiles_new">Nuevo perfil</string>
+    <string name="profiles_edit">Editar perfil</string>
+    <string name="profiles_name">Nombre</string>
+    <string name="profiles_name_dialog">Nombre del perfil</string>
+    <string name="profiles_avatar">Avatar</string>
+    <string name="profiles_avatar_initial">Inicial</string>
+    <string name="profiles_color">Color</string>
+    <string name="profiles_save">Guardar</string>
+    <string name="profiles_error_empty">Introduce un nombre</string>
+    <string name="profiles_error_taken">Ya existe un perfil con este nombre</string>
+    <string name="profiles_error_save">No se ha podido guardar el perfil</string>
+    <string name="profiles_max">Hasta %1$d perfiles</string>
+    <string name="profiles_current">Perfil actual</string>
+    <string name="profiles_others">Otros perfiles</string>
+    <string name="profiles_settings">Ajustes de perfiles</string>
+    <string name="profiles_in_use">En uso</string>
+    <string name="profiles_delete">Eliminar perfil</string>
+    <string name="profiles_delete_title">¿Eliminar “%1$s”?</string>
+    <string name="profiles_delete_body">Se eliminarán los títulos vistos, Continuar viendo, los favoritos y los ajustes de este perfil. No se puede deshacer.</string>
+    <string name="profiles_delete_confirm">Eliminar</string>
+    <string name="profiles_error_delete">No se ha podido eliminar el perfil</string>
+</resources>

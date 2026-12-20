@@ -9,6 +9,7 @@ import it.homecinema.tv.data.tmdb.TmdbKeyStore
 import it.homecinema.tv.library.model.TmdbAvailability
 import it.homecinema.tv.library.scan.SmbRemoteLister
 import it.homecinema.tv.library.store.JsonLibraryStore
+import it.homecinema.tv.library.store.JsonMetaCacheStore
 import it.homecinema.tv.library.tmdb.MetadataEnricher
 import it.homecinema.tv.library.tmdb.MetadataLanguageSetting
 import it.homecinema.tv.library.tmdb.OkHttpTransport
@@ -18,6 +19,8 @@ import it.homecinema.tv.library.tmdb.TmdbCredential
 import it.homecinema.tv.library.tmdb.TmdbHttpApi
 import it.homecinema.tv.library.tmdb.TmdbKeyManager
 import it.homecinema.tv.library.tmdb.TmdbKeyRules
+import it.homecinema.tv.profile.ActiveProfilePrefs
+import it.homecinema.tv.profile.ProfileGraph
 import it.homecinema.tv.ui.settings.LanguagePrefs
 import java.io.File
 import java.util.Calendar
@@ -82,6 +85,9 @@ object LibraryGraph {
                             lib.shows.any { it.meta != null && it.meta.metaLanguage == null }
                     } ?: false
                 },
+                initialProfile = { ActiveProfilePrefs.ownerOrDefault(app) },
+                // Resolved at call time: ProfileGraph itself is built on this setting.
+                legacyDataAlive = { ProfileGraph.session(app).legacyDataAlive() },
             ).also { metaLanguage = it }
         }
 
@@ -109,6 +115,7 @@ object LibraryGraph {
                 languageProvider = { language.effective() },
                 searchFallback = language::searchFallback,
                 apiForLanguage = { lang -> keys.awaitLoaded().credential?.let { apiFor(it, lang) } },
+                metaCache = JsonMetaCacheStore(File(app.filesDir, "library")),
             ),
             scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
             clock = clock,

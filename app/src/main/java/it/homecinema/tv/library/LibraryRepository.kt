@@ -107,7 +107,9 @@ class LibraryRepository(
                 null
             }
             // A library from another folder is not shown: the refresh will replace it.
+            // In the profile's language even if the folder cannot be reached later.
             val usable = saved?.takeIf { server == null || it.sourceId == sourceIdOf(server) }
+                ?.let { enricher.localize(it) }
             if (usable != null) {
                 stateLock.withLock {
                     if (epochNow() == myEpoch && _library.value == null) _library.value = usable
@@ -199,6 +201,7 @@ class LibraryRepository(
             stateLock.withLock {
                 try {
                     store.clear()
+                    enricher.clearCache()
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -293,6 +296,14 @@ class LibraryRepository(
             // Another folder: the old library must no longer be shown (the merger starts from scratch).
             stateLock.withLock { if (epochNow() == myEpoch) _library.value = null }
             previous = null
+        }
+        // Cached text of the current language applies before the walk: it must not depend on the folder.
+        previous?.let { old ->
+            val local = enricher.localize(old)
+            if (local != old) {
+                if (!publishLibrary(myEpoch, local)) return
+                previous = local
+            }
         }
 
         // 1) SMB walk. If the root cannot be read, the saved library stays as it is.

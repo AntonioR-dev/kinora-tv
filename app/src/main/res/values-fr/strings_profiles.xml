@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="profiles_who">Qui regarde ?</string>
+    <string name="profiles_welcome_title">Bienvenue dans Kinora</string>
+    <string name="profiles_welcome_body">Créez un profil pour conserver votre progression, vos favoris et vos réglages, ou continuez en tant qu’invité.</string>
+    <string name="profiles_title">Profils</string>
+    <string name="profiles_add">Ajouter un profil</string>
+    <string name="profiles_create">Créer un profil</string>
+    <string name="profiles_guest">Invité</string>
+    <string name="profiles_guest_note">Rien n’est enregistré</string>
+    <string name="profiles_guest_locked">Créez un profil pour modifier ce réglage</string>
+    <string name="profiles_new">Nouveau profil</string>
+    <string name="profiles_edit">Modifier le profil</string>
+    <string name="profiles_name">Nom</string>
+    <string name="profiles_name_dialog">Nom du profil</string>
+    <string name="profiles_avatar">Avatar</string>
+    <string name="profiles_avatar_initial">Initiale</string>
+    <string name="profiles_color">Couleur</string>
+    <string name="profiles_save">Enregistrer</string>
+    <string name="profiles_error_empty">Saisissez un nom</string>
+    <string name="profiles_error_taken">Un profil porte déjà ce nom</string>
+    <string name="profiles_error_save">Impossible d’enregistrer le profil</string>
+    <string name="profiles_max">Jusqu’à %1$d profils</string>
+    <string name="profiles_current">Profil actuel</string>
+    <string name="profiles_others">Autres profils</string>
+    <string name="profiles_settings">Réglages des profils</string>
+    <string name="profiles_in_use">Actif</string>
+    <string name="profiles_delete">Supprimer le profil</string>
+    <string name="profiles_delete_title">Supprimer « %1$s » ?</string>
+    <string name="profiles_delete_body">Les titres vus, Reprendre la lecture, les favoris et les réglages de ce profil seront supprimés. Cette action est irréversible.</string>
+    <string name="profiles_delete_confirm">Supprimer</string>
+    <string name="profiles_error_delete">Impossible de supprimer le profil</string>
+</resources>

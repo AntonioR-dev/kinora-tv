@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -79,7 +80,8 @@ fun SecondaryText(text: String, modifier: Modifier = Modifier, overflow: TextOve
 
 /**
  * Row selectable with the remote. [leadingIcon]: small icon before the label; [trailingContent]: custom
- * trailing element (replaces [value]).
+ * trailing element (replaces [value]). [leadingContent]: custom leading element (replaces [leadingIcon]).
+ * [supporting]: second line. A row that is not [enabled] does nothing when selected.
  */
 @Composable
 fun MenuRow(
@@ -89,13 +91,19 @@ fun MenuRow(
     value: String? = null,
     @DrawableRes leadingIcon: Int? = null,
     trailingContent: (@Composable () -> Unit)? = null,
+    leadingContent: (@Composable () -> Unit)? = null,
+    supporting: String? = null,
+    enabled: Boolean = true,
 ) {
     ListItem(
         selected = false,
         onClick = onClick,
-        modifier = modifier.padding(vertical = 2.dp),
+        // tv-material keeps a disabled item focusable, with a focus that can hardly be seen.
+        modifier = modifier.focusProperties { canFocus = enabled }.padding(vertical = 2.dp),
+        enabled = enabled,
         headlineContent = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        leadingContent = leadingIcon?.let {
+        supportingContent = supporting?.let { { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
+        leadingContent = leadingContent?.let { content -> { content() } } ?: leadingIcon?.let {
             { Icon(painterResource(it), contentDescription = null, modifier = Modifier.size(24.dp)) }
         },
         trailingContent = trailingContent ?: value?.let { { Text(it, maxLines = 1) } },
