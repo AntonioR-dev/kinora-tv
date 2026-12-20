@@ -1,0 +1,133 @@
+@file:OptIn(ExperimentalTvMaterial3Api::class)
+
+package it.homecinema.tv.ui.settings
+
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.tv.material3.ExperimentalTvMaterial3Api
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Text
+import it.homecinema.tv.R
+import it.homecinema.tv.library.model.ScanStatus
+import it.homecinema.tv.ui.components.InitialFocus
+import it.homecinema.tv.ui.components.MenuRow
+import it.homecinema.tv.ui.components.ProgressBar
+import it.homecinema.tv.ui.components.ScreenScaffold
+import it.homecinema.tv.ui.theme.Light
+
+private const val UPDATE_ROW = 0
+private const val NETWORK_ROW = 1
+private const val EXTERNAL_ROW = 2
+
+/**
+ * Settings > Library, for every profile and the guest: state of the library, update on demand, network folder
+ * and external databases. [serverName] null = no saved folder.
+ */
+@Composable
+fun LibraryScreen(
+    serverName: String?,
+    status: ScanStatus,
+    lastScanMs: Long?,
+    movies: Int,
+    shows: Int,
+    onUpdate: () -> Unit,
+    onNetwork: () -> Unit,
+    onExternal: () -> Unit,
+) {
+    val requesters = remember { List(3) { FocusRequester() } }
+    // The row that had the last OK: Back from its screen returns to it.
+    var opened by rememberSaveable { mutableIntStateOf(UPDATE_ROW) }
+    val hasFolder = serverName != null
+    val running = status is ScanStatus.Scanning || status is ScanStatus.Matching
+    val inset = Modifier.padding(horizontal = 16.dp)
+
+    ScreenScaffold(stringResource(R.string.settings_library)) {
+        Text(
+            if (!hasFolder) {
+                stringResource(R.string.library_no_folder_hint)
+            } else {
+                stringResource(
+                    R.string.library_last_update,
+                    lastScanMs?.let { libraryDateText(it) } ?: stringResource(R.string.library_never),
+                )
+            },
+            modifier = inset,
+            style = MaterialTheme.typography.bodyLarge,
+            color = Light,
+        )
+        if (hasFolder) {
+            Text(
+                if (status is ScanStatus.Offline) {
+                    stringResource(R.string.status_offline, stringResource(status.message))
+                } else {
+                    stringResource(
+                        R.string.library_counts,
+                        pluralStringResource(R.plurals.catalog_movies, movies, movies),
+                        pluralStringResource(R.plurals.catalog_shows, shows, shows),
+                    )
+                },
+                modifier = inset.padding(top = 2.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = Light.copy(alpha = 0.6f),
+                maxLines = 2,
+            )
+        }
+        val progress = when (status) {
+            is ScanStatus.Scanning -> stringResource(R.string.library_folders_read, status.folders)
+            is ScanStatus.Matching -> stringResource(R.string.status_matching, status.done, status.total)
+            else -> null
+        }
+        if (progress != null) {
+            Spacer(Modifier.height(10.dp))
+            Text(progress, modifier = inset, style = MaterialTheme.typography.labelLarge, color = Light.copy(alpha = 0.8f))
+            if (status is ScanStatus.Matching && status.total > 0) {
+                Spacer(Modifier.height(6.dp))
+                ProgressBar(status.done.toFloat() / status.total)
+            }
+        }
+        Spacer(Modifier.height(20.dp))
+        MenuRow(
+            stringResource(R.string.library_update_now),
+            {
+                opened = UPDATE_ROW
+                // Stays focusable while running, so that the focus does not move by itself.
+                if (!running) onUpdate()
+            },
+            Modifier.focusRequester(requesters[UPDATE_ROW]),
+            value = if (running) stringResource(R.string.library_running) else null,
+            enabled = hasFolder,
+        )
+        MenuRow(
+            stringResource(R.string.network),
+            {
+                opened = NETWORK_ROW
+                onNetwork()
+            },
+            Modifier.focusRequester(requesters[NETWORK_ROW]),
+            value = serverName,
+        )
+        MenuRow(
+            stringResource(R.string.settings_external_title),
+            {
+                opened = EXTERNAL_ROW
+                onExternal()
+            },
+            Modifier.focusRequester(requesters[EXTERNAL_ROW]),
+        )
+    }
+    // A disabled row takes no focus.
+    InitialFocus(requesters[if (opened == UPDATE_ROW && !hasFolder) NETWORK_ROW else opened])
+}

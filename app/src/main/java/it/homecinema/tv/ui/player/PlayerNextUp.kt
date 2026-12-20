@@ -1,5 +1,6 @@
 package it.homecinema.tv.ui.player
 
+import android.os.SystemClock
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -19,7 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -40,6 +41,8 @@ import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import it.homecinema.tv.R
+import it.homecinema.tv.segments.CreditsRules
+import it.homecinema.tv.segments.EndCredits
 import it.homecinema.tv.ui.catalog.rememberFormatStrings
 import it.homecinema.tv.ui.catalog.EpisodeUi
 import it.homecinema.tv.ui.detail.DetailLogic
@@ -61,26 +64,136 @@ private val STILL_WIDTH = 160.dp
 private val STILL_HEIGHT = 90.dp
 
 /**
- * When the "Next episode" card appears: in the last [LEAD_MS] of the file, or in the last tenth if
- * the file is shorter than 400 s. Pure functions over the player's position and duration in milliseconds.
+ * When the "Next episode" card appears: shortly after the end credits start ([armedAt]); if they are not known,
+ * in the last `leadMs` of the file (the profile's countdown, [LEAD_MS]
+ * by default), or in the last tenth if that is shorter. Pure functions over the player's position and duration in milliseconds.
  */
 internal object NextUpRules {
     const val LEAD_MS = 40_000L
 
     /** How far ahead of the end the card appears on a file [durationMs] long. */
-    fun lead(durationMs: Long): Long = min(LEAD_MS, durationMs / 10)
+    fun lead(durationMs: Long, leadMs: Long = LEAD_MS): Long = min(leadMs, durationMs / 10)
 
     /** Unknown ([C.TIME_UNSET]) or zero duration: never. */
-    fun armed(positionMs: Long, durationMs: Long): Boolean =
-        durationMs > 0 && durationMs != C.TIME_UNSET && durationMs - positionMs <= lead(durationMs)
+    fun armed(positionMs: Long, durationMs: Long, leadMs: Long = LEAD_MS): Boolean =
+        durationMs > 0 && durationMs != C.TIME_UNSET && durationMs - positionMs <= lead(durationMs, leadMs)
+
+    /** Whether the card is due: shortly after the credits start, or, if they are not known, as [armed]. */
+    fun armedAt(positionMs: Long, durationMs: Long, leadMs: Long = LEAD_MS, credits: EndCredits? = null): Boolean =
+        if (credits != null && durationMs > 0) {
+            positionMs >= credits.startMs + CreditsRules.CARD_DELAY_MS
+        } else {
+            armed(positionMs, durationMs, leadMs)
+        }
 
     /** Seconds left until the end, rounded up (never negative). */
     fun secondsLeft(positionMs: Long, durationMs: Long): Int =
         if (durationMs <= 0) 0 else ((durationMs - positionMs + 999) / 1000).coerceAtLeast(0).toInt()
 }
 
+/** Countdown of the card during the credits, fed with real time: it only moves while [tick] is told to count. */
+internal class NextUpCountdown(private val totalMs: Long) {
+    private var elapsedMs = 0L
+    private var fired = false
+
+    /** Whole seconds still to go, rounded up. */
+    val secondsRemaining: Int get() = ((totalMs - elapsedMs + 999) / 1000).coerceAtLeast(0).toInt()
+
+    /**
+     * Adds [deltaRealtimeMs] if [counting]; a gap over [MAX_STEP_MS] (the app was suspended) is ignored.
+     * True only on the call that makes the countdown run out.
+     */
+    fun tick(deltaRealtimeMs: Long, counting: Boolean): Boolean {
+        if (!counting || fired || deltaRealtimeMs <= 0 || deltaRealtimeMs > MAX_STEP_MS) return false
+        elapsedMs += deltaRealtimeMs
+        fired = elapsedMs >= totalMs
+        return fired
+    }
+
+    fun reset() {
+        elapsedMs = 0L
+        fired = false
+    }
+
+    private companion object {
+        const val MAX_STEP_MS = 2_000L
+    }
+}
+
 /**
- * Checks every 500 ms whether the file is in its last seconds ([PlayerUiState.updateNextUp]); it stops (and
+ * When the card is due, whether it was dismissed, its countdown and the early switch. It knows nothing about the
+ * player or the controls: PlayerUiState says what is on screen.
+ */
+internal class NextUpState(private val leadMs: Long, private val autoplay: Boolean) {
+    /** End credits of the episode, set once they are known (they may arrive while the card is already up). */
+    var credits: EndCredits? = null
+
+    var armed by mutableStateOf(false)
+        private set
+
+    /** Dismissed with Back: no automatic switch until the position goes back before the card. */
+    var dismissed by mutableStateOf(false)
+
+    /** Seconds on the card; null = no countdown line (the end of the file is waited for and is still far). */
+    var seconds by mutableStateOf<Int?>(null)
+        private set
+
+    private val countdown = NextUpCountdown(leadMs)
+
+    /**
+     * [deltaRealtimeMs] after the previous call. [unobstructed]: no controls, seek or error in the way of the
+     * card. True once, when the countdown of an early switch runs out: the next episode is due.
+     */
+    fun update(positionMs: Long, durationMs: Long, deltaRealtimeMs: Long, isPlaying: Boolean, unobstructed: Boolean): Boolean {
+        // Read before arming: the time just gone by only counts if the card was already there.
+        val wasShown = armed && !dismissed
+        armed = NextUpRules.armedAt(positionMs, durationMs, leadMs, credits)
+        if (!armed) {
+            // Going back within the file the card can reappear, with a full countdown.
+            dismissed = false
+            countdown.reset()
+        }
+        val left = NextUpRules.secondsLeft(positionMs, durationMs)
+        if (credits?.switchEarly != true) {
+            seconds = left.takeIf { NextUpRules.armed(positionMs, durationMs, leadMs) }
+            return false
+        }
+        val counting = wasShown && armed && !dismissed && unobstructed && isPlaying && autoplay
+        val expired = countdown.tick(deltaRealtimeMs, counting)
+        seconds = minOf(countdown.secondsRemaining, left)
+        return expired
+    }
+}
+
+/** What to do when the file ends. */
+internal enum class EndAction {
+    /** The next episode starts by itself. */
+    PLAY_NEXT,
+
+    /** Autoplay off: the "Next episode" card stays, so that OK starts it. */
+    OFFER_NEXT,
+    SHOW_CONTROLS,
+    ;
+
+    companion object {
+        fun of(
+            hasNext: Boolean,
+            autoplay: Boolean,
+            dismissed: Boolean,
+            panelOpen: Boolean,
+            delayAdjusting: Boolean,
+            error: Boolean,
+        ): EndAction = when {
+            !hasNext || dismissed || panelOpen || error -> SHOW_CONTROLS
+            !autoplay -> OFFER_NEXT
+            delayAdjusting -> SHOW_CONTROLS
+            else -> PLAY_NEXT
+        }
+    }
+}
+
+/**
+ * Checks every 500 ms whether the card is due and moves its countdown ([PlayerUiState.updateNextUp]); it stops (and
  * resets) when there is no next episode ([enabled] false: movie, last episode).
  */
 @Composable
@@ -90,20 +203,24 @@ internal fun NextUpTicker(player: Player, ui: PlayerUiState, enabled: Boolean) {
             ui.updateNextUp(0L, C.TIME_UNSET)
             return@LaunchedEffect
         }
+        var last = SystemClock.elapsedRealtime()
         while (true) {
-            ui.updateNextUp(player.currentPosition, player.duration)
+            val now = SystemClock.elapsedRealtime()
+            ui.updateNextUp(player.currentPosition, player.duration, now - last, player.isPlaying)
+            last = now
             delay(TICK_MS)
         }
     }
 }
 
 /**
- * "Next episode" card at the bottom right with a countdown, visible with the controls hidden
+ * "Next episode" card at the bottom right (with a countdown if the next episode starts by itself), visible with the controls hidden
  * ([PlayerUiState.nextUpShown]). OK starts the episode right away, Back removes the card and stops the
- * automatic switch (see [PlayerInput]); while paused the countdown stays still.
+ * automatic switch (see [PlayerInput]); while paused the countdown stays still. The seconds come from
+ * [PlayerUiState.nextUpSeconds].
  */
 @Composable
-internal fun NextUpCard(ui: PlayerUiState, player: Player, modifier: Modifier = Modifier) {
+internal fun NextUpCard(ui: PlayerUiState, modifier: Modifier = Modifier) {
     val fmt = rememberFormatStrings()
     // During the closing fade the last proposed episode is still needed.
     val last = remember { arrayOfNulls<EpisodeUi>(1) }
@@ -116,13 +233,6 @@ internal fun NextUpCard(ui: PlayerUiState, player: Player, modifier: Modifier = 
         modifier = modifier,
     ) {
         val next = episodes?.next ?: last[0] ?: return@AnimatedVisibility
-        var seconds by remember { mutableIntStateOf(NextUpRules.secondsLeft(player.currentPosition, player.duration)) }
-        LaunchedEffect(player) {
-            while (true) {
-                seconds = NextUpRules.secondsLeft(player.currentPosition, player.duration)
-                delay(TICK_MS)
-            }
-        }
         val shape = RoundedCornerShape(18.dp)
         Row(
             Modifier
@@ -146,12 +256,15 @@ internal fun NextUpCard(ui: PlayerUiState, player: Player, modifier: Modifier = 
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Text(
-                    stringResource(R.string.player_next_countdown, seconds),
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, fontFeatureSettings = "tnum"),
-                    color = Light.copy(alpha = 0.8f),
-                    maxLines = 1,
-                )
+                val seconds = ui.nextUpSeconds
+                if (ui.autoplayNext && seconds != null) {
+                    Text(
+                        stringResource(R.string.player_next_countdown, seconds),
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, fontFeatureSettings = "tnum"),
+                        color = Light.copy(alpha = 0.8f),
+                        maxLines = 1,
+                    )
+                }
                 Spacer(Modifier.weight(1f))
                 // Shows that OK starts the episode: the pill is not a button, the focus stays virtual.
                 Box(

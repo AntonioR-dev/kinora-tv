@@ -6,10 +6,10 @@ import kotlinx.coroutines.CancellationException
 import okhttp3.HttpUrl.Companion.toHttpUrl
 
 /**
- * Looks up intro/recap ranges on TheIntroDB. Only the show's TMDb id, season and episode go out: no
+ * Looks up intro, recap and end credits on TheIntroDB. Only the show's TMDb id, season and episode go out: no
  * duration, no auth header. Nothing here logs, and the URL or ids never appear in any message.
  *
- * Failures (429, 5xx, network, other statuses) return an empty list and are NOT cached, so the next
+ * Failures (429, 5xx, network, other statuses) return empty [Segments] and are NOT cached, so the next
  * play tries again; a clean 404/400 or a decodable answer without segments is cached as a negative result. An undecodable
  * 200 body (HTML, schema change) is not cached.
  */
@@ -20,9 +20,9 @@ class TheIntroDbClient(
 ) {
     suspend fun clearCache() = cache.clear()
 
-    suspend fun lookup(q: SegmentQuery): List<SkipRange> {
+    suspend fun lookup(q: SegmentQuery): Segments {
         val key = "tv:${q.tmdbId}:${q.season}:${q.episode}"
-        cache.get(key, clock())?.let { return it.ranges }
+        cache.get(key, clock())?.let { return it.segments }
         val url = BASE.toHttpUrl().newBuilder()
             .addQueryParameter("tmdb_id", q.tmdbId.toString())
             .addQueryParameter("season", q.season.toString())
@@ -33,14 +33,14 @@ class TheIntroDbClient(
         } catch (e: CancellationException) {
             throw e
         } catch (_: IOException) {
-            return emptyList()
+            return Segments()
         } catch (_: RuntimeException) {
-            return emptyList()
+            return Segments()
         }
         return when (result.code) {
-            200 -> TheIntroDbParser.parse(result.body)?.also { cache.put(key, it, clock()) } ?: emptyList()
-            404, 400 -> emptyList<SkipRange>().also { cache.put(key, it, clock()) }
-            else -> emptyList()
+            200 -> TheIntroDbParser.parse(result.body)?.also { cache.put(key, it, clock()) } ?: Segments()
+            404, 400 -> Segments().also { cache.put(key, it, clock()) }
+            else -> Segments()
         }
     }
 

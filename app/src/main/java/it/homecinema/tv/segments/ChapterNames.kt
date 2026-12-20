@@ -3,7 +3,7 @@ package it.homecinema.tv.segments
 import java.text.Normalizer
 import java.util.regex.Pattern
 
-/** Tells intro and recap chapters apart by their title, in English, Italian, French, German and Spanish. */
+/** Tells intro, recap and ending chapters apart by their title, in English, Italian, French, German and Spanish. */
 object ChapterNames {
     private fun words(vararg terms: String): Pattern {
         val alternatives = terms.joinToString("|") { Pattern.quote(it) }
@@ -30,6 +30,29 @@ object ChapterNames {
         "finale", "fin", "ending", "outro", "closing", "end credits", "abspann", "créditos finales",
         "creditos finales", "cierre", "chiusura", "clôture", "cloture",
     )
+
+    /** Titles that can only mean the end credits. */
+    private val CREDITS = words(
+        "end credits", "credits", "titoli di coda", "crediti", "sigla finale", "générique de fin", "generique de fin",
+        "abspann", "nachspann", "créditos finales", "creditos finales", "ending", "outro",
+    )
+
+    /** Titles that may also name the last scene of the story. */
+    private val CREDITS_WEAK = words("finale", "fin", "closing", "chiusura", "cierre", "clôture", "cloture")
+
+    private const val WEAK_MAX_MS = 180_000L
+
+    /**
+     * True if the chapter is named like end credits. An ambiguous title only counts for the file's last chapter
+     * ([isLast]) when it lasts at most 3 minutes.
+     */
+    fun isEnding(name: String?, isLast: Boolean, lengthMs: Long): Boolean {
+        // "Opening Credits" is an intro.
+        if (name.isNullOrBlank() || kindOf(name) != null) return false
+        val text = Normalizer.normalize(name.trim(), Normalizer.Form.NFC)
+        if (CREDITS.matcher(text).find()) return true
+        return isLast && lengthMs <= WEAK_MAX_MS && CREDITS_WEAK.matcher(text).find()
+    }
 
     fun kindOf(name: String?): SkipKind? {
         if (name.isNullOrBlank()) return null

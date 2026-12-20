@@ -37,9 +37,14 @@ import it.homecinema.tv.profile.Active
 import it.homecinema.tv.profile.GuestMode
 import it.homecinema.tv.profile.ProfileGraph
 import it.homecinema.tv.ui.browser.BrowserScreen
+import it.homecinema.tv.ui.settings.AudioLanguageScreen
+import it.homecinema.tv.ui.settings.AudioSubtitlesScreen
+import it.homecinema.tv.ui.settings.SubtitleLanguageScreen
 import it.homecinema.tv.ui.settings.ExternalDatabasesScreen
 import it.homecinema.tv.ui.settings.LanguagePrefs
 import it.homecinema.tv.ui.settings.LanguageScreen
+import it.homecinema.tv.ui.settings.LibraryScreen
+import it.homecinema.tv.ui.settings.PlaybackSettingsScreen
 import it.homecinema.tv.ui.settings.MetadataLanguageScreen
 import it.homecinema.tv.ui.browser.VideoActionsScreen
 import it.homecinema.tv.ui.catalog.CatalogMapper
@@ -100,7 +105,12 @@ private sealed interface Screen {
     data object TheIntroDb : Screen
     data object Tmdb : Screen
     data object Language : Screen
+    data object AudioSubtitles : Screen
+    data object AudioLanguage : Screen
+    data object SubtitleLanguage : Screen
     data object Subtitles : Screen
+    data object LibrarySettings : Screen
+    data object PlaybackSettings : Screen
     data object MetadataLanguage : Screen
     data class NetworkLogin(val host: String) : Screen
     data class NetworkExplorer(val host: String) : Screen
@@ -136,7 +146,12 @@ private fun screenKeyOf(screen: Screen): String = when (screen) {
     Screen.TheIntroDb -> "theIntroDb"
     Screen.Tmdb -> "tmdb"
     Screen.Language -> "language"
+    Screen.AudioSubtitles -> "audioSubtitles"
+    Screen.AudioLanguage -> "audioLanguage"
+    Screen.SubtitleLanguage -> "subtitleLanguage"
     Screen.Subtitles -> "subtitles"
+    Screen.LibrarySettings -> "librarySettings"
+    Screen.PlaybackSettings -> "playbackSettings"
     Screen.MetadataLanguage -> "metadataLanguage"
     is Screen.NetworkLogin -> "networkLogin:${screen.host}"
     is Screen.NetworkExplorer -> "networkExplorer:${screen.host}"
@@ -469,18 +484,42 @@ fun FilmApp(prefill: NetworkPrefill) {
                     }
                     Screen.Settings -> SettingsScreen(
                         profile = (who as? Active.User)?.let { u -> registry.profiles.firstOrNull { it.id == u.profile.id } ?: u.profile },
+                        hasFolder = server != null,
+                        status = scanStatus,
+                        lastScanMs = lib?.lastScanMs,
                         onProfiles = { open(Screen.Profiles) },
-                        onNetwork = { open(Screen.Network) },
-                        onExternal = { open(Screen.ExternalDatabases) },
+                        onAudioSubtitles = { open(Screen.AudioSubtitles) },
+                        onPlayback = { open(Screen.PlaybackSettings) },
                         onLanguage = { open(Screen.Language) },
-                        onSubtitles = { open(Screen.Subtitles) },
+                        onLibrary = { open(Screen.LibrarySettings) },
                     )
+                    Screen.LibrarySettings -> {
+                        val shows = remember(lib) { CatalogMapper.shows(lib) }
+                        LibraryScreen(
+                            serverName = server?.host,
+                            status = scanStatus,
+                            lastScanMs = lib?.lastScanMs,
+                            movies = movies.size,
+                            shows = shows.size,
+                            onUpdate = { server?.let { repo.refresh(it, force = true) } },
+                            onNetwork = { open(Screen.Network) },
+                            onExternal = { open(Screen.ExternalDatabases) },
+                        )
+                    }
+                    Screen.PlaybackSettings -> PlaybackSettingsScreen()
                     Screen.ExternalDatabases -> ExternalDatabasesScreen(
                         onTmdb = { open(Screen.Tmdb) },
                         onTheIntroDb = { open(Screen.TheIntroDb) },
                         tmdb = tmdb,
                     )
                     Screen.TheIntroDb -> TheIntroDbScreen()
+                    Screen.AudioSubtitles -> AudioSubtitlesScreen(
+                        onAudioLanguage = { open(Screen.AudioLanguage) },
+                        onSubtitleLanguage = { open(Screen.SubtitleLanguage) },
+                        onStyle = { open(Screen.Subtitles) },
+                    )
+                    Screen.AudioLanguage -> AudioLanguageScreen(onDone = ::pop)
+                    Screen.SubtitleLanguage -> SubtitleLanguageScreen(onDone = ::pop)
                     Screen.Subtitles -> SubtitlesScreen()
                     Screen.Language -> LanguageScreen(
                         onChosen = { value ->
@@ -618,8 +657,19 @@ fun FilmApp(prefill: NetworkPrefill) {
                                 null
                             }
                         }
+                        // For the "Original" audio preference; unknown for files from the Browser.
+                        val originalLanguage = remember(lib, ref?.itemKey) {
+                            ref?.let { r ->
+                                if (r.type == UserMediaType.MOVIE) {
+                                    lib?.movies?.firstOrNull { m -> m.key == r.itemKey }?.meta?.originalLanguage
+                                } else {
+                                    lib?.shows?.firstOrNull { s -> s.key == r.itemKey }?.meta?.originalLanguage
+                                }
+                            }
+                        }
                         PlayerScreen(
                             server = it,
+                            originalLanguage = originalLanguage,
                             path = screen.entry.path,
                             fileSize = screen.entry.size,
                             startPositionMs = screen.startMs,

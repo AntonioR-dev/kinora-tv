@@ -20,13 +20,16 @@ import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
+import androidx.media3.common.C
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
+import it.homecinema.tv.segments.EndCredits
 import it.homecinema.tv.segments.SkipRange
+import it.homecinema.tv.ui.settings.PlaybackSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -47,7 +50,14 @@ private const val SPEED_NOTICE_MS = 4_000L
  * the menu choices. Create it with [rememberPlayerUiState].
  */
 @Stable
-class PlayerUiState(private val player: Player, private val scope: CoroutineScope) {
+class PlayerUiState(
+    private val player: Player,
+    private val scope: CoroutineScope,
+    private val settings: PlaybackSettings = PlaybackSettings(),
+) {
+    /** The next episode starts by itself (the card then shows a countdown). */
+    internal val autoplayNext: Boolean get() = settings.autoplay
+
     /** What has the virtual focus ([PlayerFocus.Hidden] = controls hidden). */
     var focus: PlayerFocus by mutableStateOf(PlayerFocus.Hidden)
         private set
@@ -74,21 +84,40 @@ class PlayerUiState(private val player: Player, private val scope: CoroutineScop
     internal var tabs: List<PlayerTab> by mutableStateOf(emptyList())
     internal var episodes: PlayerEpisodes? by mutableStateOf(null)
 
+    /** Called after a pick in the audio or subtitles menu, with the track type. */
+    internal var onTrackPicked: (Int) -> Unit = {}
+
     /** Called by OK on a panel episode (positions in the list) and from the next-episode card. */
     internal var onPlayEpisode: (season: Int, episode: Int) -> Unit = { _, _ -> }
     internal var onPlayNext: () -> Unit = {}
 
-    /** The file is in its last seconds and there is a next episode (see [NextUpRules]); updated by [updateNextUp]. */
-    internal var nextUpArmed by mutableStateOf(false)
-        private set
+    private val nextUp = NextUpState(settings.leadMs, settings.autoplay)
 
-    /** The user dismissed the card with Back: no automatic switch until the position goes back within the file. */
-    var nextUpDismissed by mutableStateOf(false)
-        private set
+    /** End credits of the episode, filled in by PlayerScreen once they are known. */
+    internal var credits: EndCredits?
+        get() = nextUp.credits
+        set(value) {
+            nextUp.credits = value
+        }
+
+    /** The countdown of the card ran out during the credits: the next episode is due. */
+    internal var onAutoNext: () -> Unit = {}
+
+    /** Seconds shown on the card, null = none. */
+    internal val nextUpSeconds: Int? get() = nextUp.seconds
+
+    /** The card is due and there is a next episode (see [NextUpRules.armedAt]); updated by [updateNextUp]. */
+    internal val nextUpArmed: Boolean get() = nextUp.armed
+
+    /** The user dismissed the card with Back: no automatic switch until the position goes back before the card. */
+    val nextUpDismissed: Boolean get() = nextUp.dismissed
+
+    /** Nothing in the way of the card and of the skip pill. */
+    private val unobstructed: Boolean get() = focus == PlayerFocus.Hidden && scrubTargetMs == null && !hasError
 
     /** "Next episode" card visible: only with the controls hidden and no pending seek. */
     val nextUpShown: Boolean
-        get() = nextUpArmed && !nextUpDismissed && focus == PlayerFocus.Hidden && scrubTargetMs == null && !hasError
+        get() = nextUpArmed && !nextUpDismissed && unobstructed
 
     /** Skippable ranges of the episode (intro, recap), filled in by PlayerScreen once they are known. */
     internal var skipRanges: List<SkipRange> by mutableStateOf(emptyList())
@@ -100,7 +129,7 @@ class PlayerUiState(private val player: Player, private val scope: CoroutineScop
 
     /** Skip pill visible: same conditions as the "Next episode" card, which takes precedence. */
     val skipShown: Boolean
-        get() = skipActive != null && !nextUpArmed && focus == PlayerFocus.Hidden && scrubTargetMs == null && !hasError
+        get() = skipActive != null && !nextUpArmed && unobstructed
 
     // Player state read by the UI: updated from the listener (see rememberPlayerUiState).
     internal var tracks: Tracks by mutableStateOf(player.currentTracks)
@@ -154,7 +183,11 @@ class PlayerUiState(private val player: Player, private val scope: CoroutineScop
     /** Called when the seek is confirmed, with the target point (in ms). */
     internal var onSeekCommit: (Long) -> Unit = { player.seekTo(it) }
 
-    private val scrubber = SeekScrubber(scope, onCommit = ::scrubCommitted)
+    private val scrubber = SeekScrubber(
+        scope,
+        onCommit = ::scrubCommitted,
+        seek = SeekAccumulator(settings.seekStep.backMs, settings.seekStep.forwardMs),
+    )
     private var lastButton = PlayerButton.SUBTITLES
     private var hideJob: Job? = null
     private var speedJob: Job? = null
@@ -205,6 +238,14 @@ class PlayerUiState(private val player: Player, private val scope: CoroutineScop
         restartHideTimer()
     }
 
+    /** Removes bar and buttons, which would hide the "Next episode" card. */
+    internal fun yieldToNextUp() {
+        if (focus == PlayerFocus.Bar || focus is PlayerFocus.Button) {
+            focus = PlayerFocus.Hidden
+            hideJob?.cancel()
+        }
+    }
+
     internal fun menuSize(b: PlayerButton): Int = when (b) {
         PlayerButton.SPEED -> SpeedMenu.SPEEDS.size
         // None, the tracks and the "Delay" row.
@@ -221,19 +262,17 @@ class PlayerUiState(private val player: Player, private val scope: CoroutineScop
     }
 
     /**
-     * Position and duration from PlayerScreen's ticker (only if there is a next episode). It only computes the
-     * signals: the switch to the next episode is done by PlayerScreen at the end of the file.
+     * Position and duration from PlayerScreen's ticker (only if there is a next episode), [deltaRealtimeMs] after
+     * the previous call. During the credits the countdown moves only while the card is on screen and the video
+     * [isPlaying]; when it runs out [onAutoNext] is called. Otherwise the switch happens at the end of the file.
      */
-    internal fun updateNextUp(positionMs: Long, durationMs: Long) {
-        val armed = NextUpRules.armed(positionMs, durationMs)
-        if (armed == nextUpArmed) return
-        nextUpArmed = armed
-        if (armed) {
+    internal fun updateNextUp(positionMs: Long, durationMs: Long, deltaRealtimeMs: Long = 0L, isPlaying: Boolean = false) {
+        val wasArmed = nextUpArmed
+        val expired = nextUp.update(positionMs, durationMs, deltaRealtimeMs, isPlaying, unobstructed)
+        if (nextUpArmed && !wasArmed) {
             Log.i(TAG, "nextup armed left=${NextUpRules.secondsLeft(positionMs, durationMs)}s next=${episodes?.next?.let { PlayerEpisodes.logCode(it) }}")
-        } else {
-            // Going back within the file the card can reappear.
-            nextUpDismissed = false
         }
+        if (expired) onAutoNext()
     }
 
     /** Position from PlayerScreen's skip ticker. */
@@ -347,7 +386,7 @@ class PlayerUiState(private val player: Player, private val scope: CoroutineScop
                 is PlayerEffect.PlayEpisode -> onPlayEpisode(effect.season, effect.episode)
                 PlayerEffect.PlayNext -> onPlayNext()
                 PlayerEffect.DismissNextUp -> {
-                    nextUpDismissed = true
+                    nextUp.dismissed = true
                     Log.i(TAG, "nextup dismissed")
                 }
                 PlayerEffect.SkipSegment -> skipActive?.let {
@@ -409,12 +448,19 @@ class PlayerUiState(private val player: Player, private val scope: CoroutineScop
     private fun select(b: PlayerButton, index: Int) {
         when (b) {
             PlayerButton.SPEED -> SpeedMenu.SPEEDS.getOrNull(index)?.let(::selectSpeed)
-            PlayerButton.SUBTITLES -> if (index == 0) {
-                selectTextOff(player)
-            } else {
-                text.getOrNull(index - 1)?.let { selectText(player, it.override) }
+            PlayerButton.SUBTITLES -> {
+                if (index == 0) {
+                    selectTextOff(player)
+                } else {
+                    val option = text.getOrNull(index - 1) ?: return
+                    selectText(player, option.override)
+                }
+                onTrackPicked(C.TRACK_TYPE_TEXT)
             }
-            PlayerButton.AUDIO -> audio.getOrNull(index)?.let { selectAudio(player, it.override) }
+            PlayerButton.AUDIO -> audio.getOrNull(index)?.let {
+                selectAudio(player, it.override)
+                onTrackPicked(C.TRACK_TYPE_AUDIO)
+            }
             PlayerButton.ZOOM -> ZoomMode.entries.getOrNull(index)?.let { zoom = it }
         }
     }
@@ -464,10 +510,11 @@ class PlayerUiState(private val player: Player, private val scope: CoroutineScop
 @Composable
 fun rememberPlayerUiState(
     player: Player,
+    settings: PlaybackSettings = PlaybackSettings(),
     onSeekCommit: (Long) -> Unit = { player.seekTo(it) },
 ): PlayerUiState {
     val scope = rememberCoroutineScope()
-    val state = remember(player) { PlayerUiState(player, scope) }
+    val state = remember(player) { PlayerUiState(player, scope, settings) }
     val latestCommit by rememberUpdatedState(onSeekCommit)
     DisposableEffect(state) {
         state.onSeekCommit = { latestCommit(it) }

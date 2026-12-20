@@ -33,9 +33,12 @@ object TrackMatcher {
         return score
     }
 
-    /** Media3 already normalizes codes ("ita" → "it"); here it is enough to ignore case and "und". */
-    private fun normalize(language: String?): String? =
-        language?.lowercase(Locale.ROOT)?.takeUnless { it.isBlank() || it == "und" }
+    /** Two and three letters are one language ([LanguageCodes]); the region, if any, still counts. */
+    private fun normalize(language: String?): String? {
+        val primary = LanguageCodes.normalize(language) ?: return null
+        val region = language.orEmpty().substringAfter('-', "").lowercase(Locale.ROOT)
+        return if (region.isEmpty()) primary else "$primary-$region"
+    }
 }
 
 /**

@@ -49,7 +49,7 @@ import it.homecinema.tv.ui.theme.Light
 private val PreviewSky = Color(0xFF6F8FB5)
 private val PreviewGround = Color(0xFF1E1A16)
 
-/** Settings > Subtitles: five rows (OK = next value, saved at once) and a live preview of the look. */
+/** Settings > Audio & Subtitles > Style: five rows (OK = next value, saved at once) and a live preview of the look. */
 @Composable
 fun SubtitlesScreen() {
     val focus = remember { FocusRequester() }
@@ -59,7 +59,7 @@ fun SubtitlesScreen() {
         style = next
         SubtitlePrefs.save(ctx, next)
     }
-    ScreenScaffold(stringResource(R.string.settings_subtitles)) {
+    ScreenScaffold(stringResource(R.string.settings_subtitle_style_title)) {
         Row {
             Column(Modifier.width(420.dp)) {
                 MenuRow(

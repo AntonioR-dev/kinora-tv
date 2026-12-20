@@ -138,6 +138,7 @@ class TmdbHttpApi(
             },
             metaSchema = MetaSchema.CURRENT,
             metaLanguage = language,
+            originalLanguage = originalLanguageOf(d.originalLanguage),
         )
     }
 
@@ -221,6 +222,7 @@ class TmdbHttpApi(
             numberOfSeasons = d.numberOfSeasons?.takeIf { it >= 0 },
             metaSchema = MetaSchema.CURRENT,
             metaLanguage = language,
+            originalLanguage = originalLanguageOf(d.originalLanguage),
         )
         return ShowDetails(meta, episodes)
     }
@@ -309,6 +311,9 @@ class TmdbHttpApi(
         popularity = popularity,
         originCountries = originCountry,
     )
+
+    /** TMDb answers "xx" for titles with no language. */
+    private fun originalLanguageOf(code: String?): String? = code.blankToNull()?.takeUnless { it == "xx" }
 
     private fun logoOf(images: ImagesDto?): String? =
         LogoPicker.pick(

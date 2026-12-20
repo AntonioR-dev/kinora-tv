@@ -31,6 +31,7 @@ import it.homecinema.tv.profile.ProfileRules
 import it.homecinema.tv.ui.components.InitialFocus
 import it.homecinema.tv.ui.components.MenuRow
 import it.homecinema.tv.ui.components.ScreenScaffold
+import it.homecinema.tv.ui.components.SectionHeader
 import it.homecinema.tv.ui.theme.Light
 
 /**
@@ -82,12 +83,7 @@ fun ProfilesScreen(
                 addRow(R.string.profiles_create, if (canAdd) Modifier.focusRequester(firstFocus) else Modifier)
             }
             if (others.isNotEmpty()) {
-                Text(
-                    stringResource(R.string.profiles_others),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = Light.copy(alpha = 0.6f),
-                    modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 8.dp),
-                )
+                SectionHeader(stringResource(R.string.profiles_others))
                 others.forEachIndexed { index, other ->
                     // A guest who cannot create starts on the first profile.
                     val first = profile == null && !canAdd && index == 0

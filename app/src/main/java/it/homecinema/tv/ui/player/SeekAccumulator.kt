@@ -7,7 +7,7 @@ package it.homecinema.tv.ui.player
  * One step on the first press, then one every 3 repeats of the held key. Within the
  * same press the steps grow: 1-4 are [backMs]/[fwdMs], 5-12 are triple, from the 13th on sextuple.
  * A new press (repeat 0) or a change of direction restarts from step 1: single taps
- * stay predictable (-10 s / +30 s each). The target stays within [0, duration − 1 s].
+ * stay predictable ([backMs] / [fwdMs] each). The target stays within [0, duration − 1 s].
  * Pure class: the 700 ms confirmation timing is handled by whoever uses it.
  */
 class SeekAccumulator(private val backMs: Long = 10_000, private val fwdMs: Long = 30_000) {

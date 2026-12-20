@@ -190,7 +190,7 @@ fun PlayerOverlay(
                     PlayerMenuLayer(ui, Modifier.align(Alignment.BottomEnd))
                 }
             }
-            NextUpCard(ui, player, Modifier.align(Alignment.BottomEnd).padding(end = SIDE_MARGIN, bottom = 48.dp))
+            NextUpCard(ui, Modifier.align(Alignment.BottomEnd).padding(end = SIDE_MARGIN, bottom = 48.dp))
             // Never together with "Next episode": skipShown is off while the card is armed.
             SkipCard(ui, Modifier.align(Alignment.BottomEnd).padding(end = SIDE_MARGIN, bottom = 48.dp))
             BufferingRing(ui, show = error == null, modifier = Modifier.align(Alignment.Center))

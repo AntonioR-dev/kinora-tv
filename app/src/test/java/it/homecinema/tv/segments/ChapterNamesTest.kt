@@ -1,7 +1,9 @@
 package it.homecinema.tv.segments
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ChapterNamesTest {
@@ -33,6 +35,27 @@ class ChapterNamesTest {
             "Sigla finale", "Générique de fin", "Generique de fin", "Closing credits", "Ending", "Outro",
             "End credits", "Créditos finales", "Abspann",
         ).forEach { assertNull(it, ChapterNames.kindOf(it)) }
+    }
+
+    @Test fun strongEndingNamesCountAnywhere() {
+        listOf(
+            "End Credits", "Credits", "Titoli di coda", "Crediti", "Sigla finale", "Générique de fin", "Abspann",
+            "Nachspann", "Créditos finales", "Creditos finales", "Ending", "Outro",
+        ).forEach { assertTrue(it, ChapterNames.isEnding(it, isLast = false, lengthMs = 250_000)) }
+    }
+
+    @Test fun weakEndingNamesNeedAShortLastChapter() {
+        listOf("Finale", "Fin", "Closing", "Chiusura", "Cierre", "Clôture").forEach {
+            assertTrue(it, ChapterNames.isEnding(it, isLast = true, lengthMs = 180_000))
+            assertFalse(it, ChapterNames.isEnding(it, isLast = false, lengthMs = 60_000))
+            assertFalse(it, ChapterNames.isEnding(it, isLast = true, lengthMs = 180_001))
+        }
+    }
+
+    @Test fun otherNamesAreNotEndings() {
+        listOf(null, "", "Chapter 12", "Intro", "Opening Credits", "Recap", "Finley", "Final battle").forEach {
+            assertFalse("$it", ChapterNames.isEnding(it, isLast = true, lengthMs = 60_000))
+        }
     }
 
     @Test fun recapWinsWhenBothMatch() = assertEquals(SkipKind.RECAP, ChapterNames.kindOf("Intro / Recap"))

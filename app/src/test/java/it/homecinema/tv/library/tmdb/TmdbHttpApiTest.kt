@@ -107,7 +107,17 @@ class TmdbHttpApiTest {
         assertNull(m.collection)
         assertNull(m.textlessBackdropPath)
         assertNull(m.textlessPosterPath)
+        assertNull(m.originalLanguage) // not in this response: unknown
         assertEquals(MetaSchema.CURRENT, m.metaSchema)
+    }
+
+    @Test
+    fun originalLanguageIsKept() = runTest {
+        fun respond(body: String) = FakeTransport { _, _ -> ok(body) }
+        assertEquals("ja", api(respond("""{"id":1,"original_language":"ja"}""")).movie(1, 0).originalLanguage)
+        assertNull(api(respond("""{"id":1,"original_language":"xx"}""")).movie(1, 0).originalLanguage)
+        val show = api(respond("""{"id":2,"original_language":"de"}""")).show(2, emptySet(), 0)
+        assertEquals("de", show.meta.originalLanguage)
     }
 
     @Test

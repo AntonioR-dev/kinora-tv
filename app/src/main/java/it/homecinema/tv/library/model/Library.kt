@@ -8,12 +8,13 @@ object MetaSchema {
      * 1 = phase F2 metadata (no logo, certification, collection); 2 = F4/F5; 3 = backdrop without text
      * ([MovieMeta.textlessBackdropPath], [ShowMeta.textlessBackdropPath]); 4 = nearly square logos
      * (aspect ratio >= 0.90, see `LogoPicker`); 5 = poster without text
-     * ([MovieMeta.textlessPosterPath], [ShowMeta.textlessPosterPath]) for the tiles cropped from the poster.
+     * ([MovieMeta.textlessPosterPath], [ShowMeta.textlessPosterPath]) for the tiles cropped from the poster;
+     * 6 = original language ([MovieMeta.originalLanguage], [ShowMeta.originalLanguage]).
      *
      * Raising the number triggers a single detail call for every already matched title,
      * with no searches (see `MetadataEnricher.needsRefresh`).
      */
-    const val CURRENT = 5
+    const val CURRENT = 6
 }
 
 @Serializable
@@ -69,6 +70,8 @@ data class MovieMeta(
     val textlessPosterPath: String? = null,
     // Language the metadata was fetched in (BCP-47, e.g. "en-US"). null = saved before the setting existed = "it-IT".
     val metaLanguage: String? = null,
+    // TMDb `original_language` (ISO 639-1); null = unknown (mandatory default, like the fields above).
+    val originalLanguage: String? = null,
 )
 
 /** TMDb collection (`belongs_to_collection`). */
@@ -140,6 +143,8 @@ data class ShowMeta(
     val textlessPosterPath: String? = null,
     // Language of the metadata (see MovieMeta).
     val metaLanguage: String? = null,
+    // Original language of the show (see MovieMeta).
+    val originalLanguage: String? = null,
 )
 
 @Serializable

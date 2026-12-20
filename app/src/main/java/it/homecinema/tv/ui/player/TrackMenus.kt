@@ -45,7 +45,7 @@ object TrackLabels {
     )
 
     /** From three letters to two ("ita" → "it"); MKV files and saved choices can have the former. */
-    private val ISO3_TO_ISO2: Map<String, String> by lazy {
+    internal val ISO3_TO_ISO2: Map<String, String> by lazy {
         val map = HashMap<String, String>()
         for (code in Locale.getISOLanguages()) {
             val iso3 = runCatching { Locale.forLanguageTag(code).isO3Language }.getOrNull()
@@ -159,7 +159,7 @@ private fun options(tracks: Tracks, type: Int): List<TrackOption> =
     }
 
 // Choice parameters: the same shapes as the Media3 menu (PlayerControlView), which chosenAudio,
-// chosenText and applyTrackChoice already read. They are always applied by assigning player.trackSelectionParameters,
+// chosenText and applyTracks already read. They are always applied by assigning player.trackSelectionParameters,
 // so that onTrackSelectionParametersChanged fires and the choice is saved.
 
 internal fun audioParams(params: TrackSelectionParameters, o: TrackSelectionOverride): TrackSelectionParameters =

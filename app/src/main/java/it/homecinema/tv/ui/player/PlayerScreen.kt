@@ -53,12 +53,18 @@ import it.homecinema.tv.R
 import it.homecinema.tv.data.smb.SmbChapterReader
 import it.homecinema.tv.data.smb.SmbDataSource
 import it.homecinema.tv.data.smb.SmbServer
+import it.homecinema.tv.segments.Chapter
 import it.homecinema.tv.segments.ChapterRanges
+import it.homecinema.tv.segments.CreditsMark
+import it.homecinema.tv.segments.CreditsRules
 import it.homecinema.tv.segments.SegmentQuery
+import it.homecinema.tv.segments.Segments
 import it.homecinema.tv.segments.SegmentsGraph
 import it.homecinema.tv.segments.SkipRange
 import it.homecinema.tv.segments.SkipRanges
 import it.homecinema.tv.ui.catalog.EpisodeUi
+import it.homecinema.tv.ui.settings.LanguagePrefs
+import it.homecinema.tv.ui.settings.PlaybackPrefs
 import it.homecinema.tv.ui.settings.PlayerPrefs
 import it.homecinema.tv.ui.settings.SubtitlePrefs
 import it.homecinema.tv.user.model.TrackChoice
@@ -92,7 +98,7 @@ private const val SUBTITLE_LIFT = 0.18f
 /** How often the position is reported during playback. */
 private const val PROGRESS_INTERVAL_MS = 15_000L
 
-/** Limit for each source of skip ranges (chapters over SMB, online lookup). */
+/** Limit for each source of segments (chapters over SMB, online lookup). */
 private const val SEGMENT_TIMEOUT_MS = 5_000L
 
 /**
@@ -106,6 +112,7 @@ private const val SEGMENT_TIMEOUT_MS = 5_000L
  * [episodes]: episodes of the series (null for movies and files from the Browser): "Episodes" tab and "Next
  * episode". [onPlayEpisode]: called to switch to another episode (from the tab or at the end of the file); whoever
  * receives it replaces this screen with a new one for that file, so a new player is created.
+ * [originalLanguage]: the title's original language according to TMDb, null if unknown.
  */
 @Composable
 fun PlayerScreen(
@@ -120,6 +127,7 @@ fun PlayerScreen(
     episodes: PlayerEpisodes? = null,
     onPlayEpisode: ((EpisodeUi) -> Unit)? = null,
     segmentQuery: SegmentQuery? = null,
+    originalLanguage: String? = null,
 ) {
     val context = LocalContext.current
     val activity = LocalActivity.current as ComponentActivity
@@ -139,6 +147,15 @@ fun PlayerScreen(
 
     // Subtitle look: read once per player (changes in Settings apply to the next playback).
     val subtitleStyle = remember(path) { SubtitlePrefs.load(context) }
+
+    // Autoplay, countdown and skip step of the profile: read once per player, like the subtitle look.
+    val playbackSettings = remember(path) { PlaybackPrefs.load(context) }
+
+    // Audio and subtitle preference of the profile, also read once per player.
+    val trackPreference = remember(path) {
+        val settings = PlaybackPrefs.loadTracks(context)
+        TrackPreference(settings, settings.subtitleLanguage(LanguagePrefs.effectiveLocale(context).language))
+    }
 
     // The text renderers are wrapped to shift subtitles in time (see OffsetTextRenderer).
     val renderersFactory = remember(path) {
@@ -189,7 +206,7 @@ fun PlayerScreen(
     }
 
     // Compose controls (virtual focus): the accumulated seek is confirmed with a single seekTo.
-    val ui = rememberPlayerUiState(player) {
+    val ui = rememberPlayerUiState(player, playbackSettings) {
         Log.i(TAG, "seek commit ${player.currentPosition}->$it")
         player.seekTo(it)
     }
@@ -220,9 +237,9 @@ fun PlayerScreen(
         play(next)
     }
 
-    // Skip intro / recap: once the duration is known, ranges come from the file's chapters (read over SMB) and
-    // from the online database. Each source publishes on its own as soon as it answers, so a fast online answer
-    // never waits for a slow SMB read. The (non-interruptible) chapter read has no timeout: a late result is
+    // Skip intro / recap and end credits: once the duration is known, they come from the file's chapters (read over
+    // SMB, once) and from the online database. Each source publishes on its own as soon as it answers, so a fast online
+    // answer never waits for a slow SMB read. The (non-interruptible) chapter read has no timeout: a late result is
     // still merged in while this effect is active; the online lookup is limited to SEGMENT_TIMEOUT_MS.
     LaunchedEffect(player) {
         snapshotFlow { readyOnce }.first { it }
@@ -230,25 +247,40 @@ fun PlayerScreen(
         if (duration <= 0 || duration == C.TIME_UNSET) return@LaunchedEffect
         val online = PlayerPrefs.onlineSegments(context)
         var chapterRanges = emptyList<SkipRange>()
-        var onlineRanges = emptyList<SkipRange>()
+        var chapterCredits: CreditsMark? = null
+        var onlineSegments = Segments()
+        var creditsSource: String? = null
         suspend fun publish() {
             // Ranges must never leak to another episode: only publish while this player's effect is alive.
             if (!currentCoroutineContext().isActive) return
-            val ranges = SkipRanges.merge(chapterRanges, onlineRanges, duration)
+            val ranges = SkipRanges.merge(chapterRanges, onlineSegments.skips, duration)
             ui.skipRanges = ranges
             Log.i(TAG, "skip ranges count=${ranges.size}")
+            val fromDb = CreditsRules.pick(onlineSegments.credits, null, duration)
+            val credits = CreditsRules.pick(onlineSegments.credits, chapterCredits, duration)
+            ui.credits = credits
+            val source = when {
+                fromDb != null -> "db"
+                credits != null -> "chapter"
+                else -> "none"
+            }
+            if (source != creditsSource) {
+                creditsSource = source
+                Log.i(TAG, "credits src=$source")
+            }
         }
         coroutineScope {
             launch {
-                val found = withContext(Dispatchers.IO) {
+                val chapters = withContext(Dispatchers.IO) {
                     try {
-                        ChapterRanges.from(SmbChapterReader.readChapters(server, path), duration)
+                        SmbChapterReader.readChapters(server, path)
                     } catch (e: Exception) {
                         if (e is CancellationException) throw e
-                        emptyList<SkipRange>()
+                        emptyList<Chapter>()
                     }
                 }
-                chapterRanges = found
+                chapterRanges = ChapterRanges.from(chapters, duration)
+                chapterCredits = CreditsRules.fromChapters(chapters, duration)
                 publish()
             }
             if (segmentQuery != null && online) {
@@ -259,11 +291,11 @@ fun PlayerScreen(
                                 SegmentsGraph.client(context).lookup(segmentQuery)
                             } catch (e: Exception) {
                                 if (e is CancellationException) throw e
-                                emptyList<SkipRange>()
+                                Segments()
                             }
-                        }.orEmpty()
+                        } ?: Segments()
                     }
-                    onlineRanges = found
+                    onlineSegments = found
                     publish()
                 }
             }
@@ -282,11 +314,15 @@ fun PlayerScreen(
         // before the old one is closed, so the old player releases decoders and file before the new one opens them.
         Log.i(TAG, "play start=${startPositionMs}ms size=${fileSize / 1_000_000}MB")
         player.setMediaItem(MediaItem.fromUri(SmbDataSource.uriFor(server, path)))
+        // Before any preference: what "as the file does it" means for subtitles.
+        val fileParams = player.trackSelectionParameters
+        val preferred = preferenceParams(fileParams, trackPreference.settings, originalLanguage)
+        if (preferred != player.trackSelectionParameters) player.trackSelectionParameters = preferred
         player.prepare()
         if (startPositionMs > 0) player.seekTo(startPositionMs)
         player.playWhenReady = true
-        // Track choice: the saved one is reapplied on the first known tracks; after that only what the
-        // user changes is saved (parameters different from the ones set here).
+        // Track choice: the saved one and the profile's preference are applied on the first known tracks; after
+        // that only what the user changes is saved (parameters different from the ones set here).
         var tracksRestored = false
         var lastParams = player.trackSelectionParameters
         var choice: TrackChoice? = null
@@ -302,10 +338,8 @@ fun PlayerScreen(
                 if (!tracksRestored && !tracks.isEmpty) {
                     tracksRestored = true
                     choice = latestSavedTracks
-                    choice?.let {
-                        val reselect = applyTrackChoice(player, it)
-                        Log.i(TAG, "tracks restored $it reselect=$reselect")
-                    }
+                    val reselect = applyTracks(player, choice, trackPreference)
+                    Log.i(TAG, "tracks restored $choice reselect=$reselect")
                     // The saved delay carries over to the next episode of the series.
                     val delay = choice?.textDelayMs ?: 0
                     if (delay != 0) {
@@ -335,6 +369,15 @@ fun PlayerScreen(
                     Log.i(TAG, "tracks chosen $next")
                     tracksCallback?.invoke(next)
                 }
+                // With no subtitle choice for the title, the profile's rules follow the new audio language.
+                if (C.TRACK_TYPE_AUDIO in changed && followsAudio(choice)) {
+                    val audio = chosenAudio(parameters) ?: return
+                    subtitlesForAudio(parameters, fileParams, player.currentTracks, audio.language, trackPreference)?.let {
+                        player.trackSelectionParameters = it
+                        // Not the user's doing: it must not be saved.
+                        lastParams = player.trackSelectionParameters
+                    }
+                }
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
@@ -343,14 +386,22 @@ fun PlayerScreen(
                     // The player has recovered (e.g. after a new prepare): the error card must not stay.
                     error = null
                 }
-                // End of file: with a next episode it switches by itself, unless the card was dismissed with Back or the panel is
-                // open; otherwise the controls stay. It never arrives in the background (stop() goes to IDLE).
+                // End of file: with a next episode it switches by itself, unless the card was dismissed with Back or the
+                // panel is open (the controls show); with autoplay off the card is left there for OK. It never arrives in the background (stop() goes to IDLE).
                 if (playbackState == Player.STATE_ENDED) {
                     val next = latestEpisodes?.next
-                    if (next != null && !ui.nextUpDismissed && !ui.panelOpen && !ui.delayAdjusting && error == null) {
-                        switchTo(next, "next episode auto", finished = true)
-                    } else {
-                        ui.show()
+                    val action = EndAction.of(
+                        hasNext = next != null,
+                        autoplay = ui.autoplayNext,
+                        dismissed = ui.nextUpDismissed,
+                        panelOpen = ui.panelOpen,
+                        delayAdjusting = ui.delayAdjusting,
+                        error = error != null,
+                    )
+                    when (action) {
+                        EndAction.PLAY_NEXT -> next?.let { switchTo(it, "next episode auto", finished = true) }
+                        EndAction.OFFER_NEXT -> ui.yieldToNextUp()
+                        EndAction.SHOW_CONTROLS -> ui.show()
                     }
                 }
             }
@@ -411,10 +462,21 @@ fun PlayerScreen(
             Log.i(TAG, "subtitle delay ${"%+d".format(ms)}ms")
             tracksCallback?.invoke(next)
         }
+        // A menu pick is remembered even when it is what the profile had already selected (no parameter changes).
+        ui.onTrackPicked = picked@{ type ->
+            if (!tracksRestored) return@picked
+            val next = pickedChoice(choice, type, player.trackSelectionParameters)
+            if (next == choice) return@picked
+            choice = next
+            Log.i(TAG, "tracks chosen $next")
+            tracksCallback?.invoke(next)
+        }
         ui.onPlayEpisode = { season, episode ->
             latestEpisodes?.episodeAt(season, episode)?.let { switchTo(it, "episode switch tab", finished = false) }
         }
         ui.onPlayNext = { latestEpisodes?.next?.let { switchTo(it, "next episode button", finished = true) } }
+        // The countdown ran out during the credits: the same switch as at the end of the file.
+        ui.onAutoNext = { latestEpisodes?.next?.let { switchTo(it, "next episode auto", finished = true) } }
         PlayerKeyRouter.handler = keyHandler
         player.addListener(listener)
         activity.lifecycle.addObserver(observer)

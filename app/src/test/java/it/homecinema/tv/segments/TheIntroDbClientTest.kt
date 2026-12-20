@@ -27,7 +27,7 @@ class TheIntroDbClientTest {
     }
 
     private val body = """{"intro":[{"start_ms":1000,"end_ms":50000}]}"""
-    private val expected = listOf(SkipRange(SkipKind.INTRO, 1000, 50000))
+    private val expected = Segments(listOf(SkipRange(SkipKind.INTRO, 1000, 50000)))
     private val q = SegmentQuery(1399, 2, 5)
     private val day = 24L * 60 * 60 * 1000
     private var now = 1_000_000L
@@ -48,8 +48,8 @@ class TheIntroDbClientTest {
     @Test fun notFoundIsCachedNegative() = runTest {
         val t = FakeTransport { _, _ -> status(404) }
         val c = client(t)
-        assertTrue(c.lookup(q).isEmpty())
-        assertTrue(c.lookup(q).isEmpty())
+        assertEquals(Segments(), c.lookup(q))
+        assertEquals(Segments(), c.lookup(q))
         assertEquals(1, t.urls.size)
     }
 
@@ -69,18 +69,29 @@ class TheIntroDbClientTest {
         assertEquals(1, t.urls.size)
     }
 
+    @Test fun creditsOnlyAnswerIsCachedAsPositive() = runTest {
+        val t = FakeTransport { _, _ -> status(200, """{"credits":[{"start_ms":2000000,"end_ms":null}]}""") }
+        val c = client(t)
+        val credits = Segments(credits = listOf(CreditsMark(2_000_000, null)))
+        assertEquals(credits, c.lookup(q))
+        // Past the negative lifetime.
+        now += 8 * day
+        assertEquals(credits, c.lookup(q))
+        assertEquals(1, t.urls.size)
+    }
+
     @Test fun undecodableOkBodyIsNotCached() = runTest {
         val t = FakeTransport { _, _ -> status(200, "<html>oops</html>") }
         val c = client(t)
-        assertTrue(c.lookup(q).isEmpty())
-        assertTrue(c.lookup(q).isEmpty())
+        assertEquals(Segments(), c.lookup(q))
+        assertEquals(Segments(), c.lookup(q))
         assertEquals(2, t.urls.size)
     }
 
     @Test fun rateLimitNotCached() = runTest {
         val t = FakeTransport { _, _ -> status(429) }
         val c = client(t)
-        assertTrue(c.lookup(q).isEmpty())
+        assertEquals(Segments(), c.lookup(q))
         c.lookup(q)
         assertEquals(2, t.urls.size)
     }
@@ -88,7 +99,7 @@ class TheIntroDbClientTest {
     @Test fun serverErrorNotCached() = runTest {
         val t = FakeTransport { _, _ -> status(500) }
         val c = client(t)
-        assertTrue(c.lookup(q).isEmpty())
+        assertEquals(Segments(), c.lookup(q))
         c.lookup(q)
         assertEquals(2, t.urls.size)
     }
@@ -106,8 +117,8 @@ class TheIntroDbClientTest {
         for (e in errors) {
             val t = FakeTransport { _, _ -> throw e }
             val c = client(t)
-            assertTrue(c.lookup(q).isEmpty())
-            assertTrue(c.lookup(q).isEmpty())
+            assertEquals(Segments(), c.lookup(q))
+            assertEquals(Segments(), c.lookup(q))
             assertEquals(2, t.urls.size)
         }
     }
