@@ -10,12 +10,12 @@
 </p>
 
 <p align="center">
-  <img alt="version" src="https://img.shields.io/badge/version-0.8.0--beta-yellow">
+  <img alt="version" src="https://img.shields.io/badge/version-0.9.0--beta-yellow">
   <img alt="platform" src="https://img.shields.io/badge/platform-Fire%20OS%207%20%2F%20Android%20TV-blue">
   <img alt="license" src="https://img.shields.io/badge/license-GPL--3.0-green">
 </p>
 
-> **Status: beta (`v0.8.0-beta`).** Kinora already plays and organises a real library every day,
+> **Status: beta (`v0.9.0-beta`).** Kinora already plays and organises a real library every day,
 > but it is an early release: several screens are unfinished and some rough edges remain.
 > See [Current limitations](#current-limitations) and the [Roadmap](#roadmap).
 
@@ -70,13 +70,17 @@ logos come from [TMDB](https://www.themoviedb.org/) and belong to their respecti
   audio and subtitle menus (including **PGS** subtitles), video zoom (Fit / Fill / Zoom).
 - **Info and Episodes tabs** inside the player: plot, technical details of the stream, and a season/episode
   browser to jump to any episode without leaving the player.
-- **Next episode**: a countdown card appears near the end and the next episode starts automatically
-  (Back cancels it); finished episodes are marked as watched.
+- **Next episode**: a card appears when the end credits start (from TheIntroDB or an ending chapter of the file,
+  otherwise near the end) and the next episode starts after the chosen delay (Back cancels it). With a scene after
+  the credits, or when the end of the credits is uncertain, it waits for the end of the file.
 - **Skip intro / Skip recap**: a pill appears at the bottom right when an intro or recap starts, taken from named
   chapters in MKV files and from the community database [TheIntroDB](https://theintrodb.org) (which can be
-  switched off in Settings > External databases > TheIntroDB). OK skips it, Back dismisses it.
-- Audio and subtitle language choices are **remembered per series**.
-- **Subtitle options** in Settings > Subtitles: style presets (Default, Large text, Classic, Outline) and size, text colour, background and edge, with a live preview. The subtitle **delay** is set during playback (±10 s) and remembered per movie and per series.
+  switched off in Settings > Library > External databases > TheIntroDB). OK skips it, Back dismisses it.
+- **Preferences per profile**: audio language (including the title's original one), subtitle mode and language,
+  automatic next episode and its delay, and skip step (Settings > *Audio and subtitles* and *Playback*).
+  Choices made in the player are **remembered per title** and take priority.
+- **Library** screen in Settings with the last update and a manual refresh.
+- **Subtitle style** in Settings > Audio and subtitles: style presets (Default, Large text, Classic, Outline) and size, text colour, background and edge, with a live preview. The subtitle **delay** is set during playback (±10 s) and remembered per movie and per series.
 - Short logo animation at launch (about 4 s, not skippable), can be turned off in Settings.
 - Resilient SMB streaming: tuned read-ahead for high-bitrate files, recovery from dropped connections,
   and the decoder is released when the app goes to the background.
@@ -85,8 +89,7 @@ logos come from [TMDB](https://www.themoviedb.org/) and belong to their respecti
 
 This is a beta. Known gaps, all planned:
 
-- **Settings** menu is unfinished: it has *Profiles*, *Network*, *Subtitles*, *External databases* (*TMDb*: API key and metadata language;
-  *TheIntroDB*: skip intro / recap on or off), *Language / Lingua* and *Launch animation*, with very few options.
+- **Settings** are still basic: no way to hide Home rows, clear the watch history or check for updates.
 - **Network**: one saved library folder, chosen in the built-in explorer. The explorer lists disk shares and
   folders only (no files, no hidden or administrative shares) and shows at most 1000 folders per location.
   Changing the folder re-signs in and rescans; watched status and progress are kept for the titles that are recognised again (they are stored by title, not by folder).
@@ -101,7 +104,7 @@ This is a beta. Known gaps, all planned:
   You can pick *System* or any of these languages in Settings > *Language / Lingua* (this changes the interface and, if the metadata
   language is *Same as the interface*, also the metadata, which are downloaded the first time a language is used).
   The language of the metadata fetched from TMDB (titles, overviews, genres, logos, age ratings) is a separate
-  setting: *Settings > External databases > TMDb > Metadata language*. The default is *Same as the interface* (the interface language
+  setting: *Settings > Library > External databases > TMDb > Metadata language*. The default is *Same as the interface* (the interface language
   really shown, not the device language: a device in German with the English interface gets English metadata); you can also pick
   Italiano, English, Español, Deutsch or Français. It is per profile. The first use of a language downloads all
   the metadata again (progress is shown as "Metadata x/y"); they are kept on the device, so going back to a
@@ -116,7 +119,7 @@ This is a beta. Known gaps, all planned:
 - Some rough edges: poster-cropped tiles can still show the title twice when TMDB has no poster without
   text for that title, and always on collection tiles (TMDB has no textless poster for collections).
 - No telemetry, no accounts, no ads. The only network traffic besides your SMB share is to TMDB
-  (metadata and images) and, unless you turn it off in Settings, to TheIntroDB for skip intro / recap
+  (metadata and images) and, unless you turn it off in Settings, to TheIntroDB for skip intro / recap and end-credits times
   (the request carries the show's TMDB id plus the season and episode number: no duration, no account and no
   TMDB key; as with any HTTPS request, the standard app User-Agent with the app name and version and your
   device's IP address are visible to the service). Turning the setting off also deletes the local cache of
@@ -133,14 +136,14 @@ Download the APK from the [Releases](../../releases) page (when available) or bu
 
 ```bash
 adb connect <stick-ip>:5555
-adb install -r kinora-0.8.0-beta.apk
+adb install -r kinora-0.9.0-beta.apk
 ```
 
 ### 3. Add your TMDB key
 On first launch, create a profile (or continue as Guest).
 
 Kinora does not ship with a TMDB key. Create a free account at <https://www.themoviedb.org>, request an
-API key (*Settings → API*), then in Kinora open **Menu → Settings → External databases → TMDb → Enter key** and paste the
+API key (*Settings → API*), then in Kinora open **Menu → Settings → Library → External databases → TMDb → Enter key** and paste the
 **API Key (v3)**. Without a key the library still works, but without posters and metadata.
 
 ### 4. Connect to your share
