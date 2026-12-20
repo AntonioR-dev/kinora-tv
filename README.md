@@ -98,7 +98,6 @@ This is a beta. Known gaps, all planned:
 - **No external subtitle files** (`.srt`, `.ass`) yet; only subtitles embedded in the video file.
 - **No automatic refresh-rate switching** (24 Hz / 50 Hz); 24p content plays on whatever mode the
   stick outputs.
-- The progress bar is still shown on episodes you have fully watched.
 - **Languages:** the interface is available in English (default), Italiano, Español, Deutsch and Français.
   The Spanish, German and French translations are machine-generated drafts awaiting review by native speakers.
   You can pick *System* or any of these languages in Settings > *Language / Lingua* (this changes the interface and, if the metadata
