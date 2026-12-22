@@ -27,6 +27,8 @@ data class Library(
     val searchCache: Map<String, CachedSearch> = emptyMap(),
     /** The last scan could not read some folders: the source is rescanned the next time it is activated. */
     val partialScan: Boolean = false,
+    /** What the last scan was allowed to read (a `StorageAccess` name); null for sources without access levels. */
+    val scanAccess: String? = null,
 )
 
 @Serializable

@@ -39,9 +39,10 @@ interface SourceChoices {
 
 /**
  * A saved source as the screens list it. [server] carries no password (see [SourceRepository.source] for one that
- * can be used); it is null for an entry this version cannot read, which can still be seen and removed.
+ * can be used); it is null for a local folder, which is [local], and for an entry this version cannot read, which
+ * can still be seen and removed.
  */
-class SavedSource(val id: String, val type: String, val server: SmbServer?) {
+class SavedSource(val id: String, val type: String, val server: SmbServer?, val local: LocalSource? = null) {
     // The server holds host and user names: they must not end up in a log.
     override fun toString() = "SavedSource($type)"
 }
@@ -152,20 +153,40 @@ class SourceRepository(
      * and then nothing has changed.
      */
     suspend fun choose(server: SmbServer): LibrarySource {
+        val source = SmbSource(server)
+        return choose(source) { old -> entryOf(server, source.id, old) }
+    }
+
+    /** As [choose], for a folder of local storage. */
+    suspend fun chooseLocal(source: LocalSource): LibrarySource = choose(source) { old ->
+        SourceEntry(
+            id = source.id,
+            type = SourceEntry.TYPE_LOCAL,
+            fields = mapOf(VOLUME_ID to source.volumeId, VOLUME_LABEL to source.volumeLabel, FOLDER to source.folder),
+            lastScanAccess = old?.lastScanAccess,
+            addedMs = old?.addedMs ?: clock(),
+        )
+    }
+
+    private suspend fun choose(source: LibrarySource, entryFor: suspend (old: SourceEntry?) -> SourceEntry): LibrarySource {
         // Who asked, read before any wait: the profile may change while the registry is being written.
         val owner = profile()
         val guest = isGuest()
-        return mutex.withLock { chooseFor(owner, guest, server) }
+        return mutex.withLock { chooseFor(owner, guest, source, entryFor) }
     }
 
     /** Under [mutex]. */
-    private suspend fun chooseFor(owner: String, guest: Boolean, server: SmbServer): LibrarySource {
+    private suspend fun chooseFor(
+        owner: String,
+        guest: Boolean,
+        source: LibrarySource,
+        entryFor: suspend (old: SourceEntry?) -> SourceEntry,
+    ): LibrarySource {
         val file = load() // never write over a registry that has not been read
-        val source = SmbSource(server)
         val old = file.sources.firstOrNull { it.id == source.id }
         if (!guest || old == null) {
             if (readOnly) throw NewerRegistryException()
-            val entry = entryOf(server, source.id, old)
+            val entry = entryFor(old)
             val sources = if (old == null) {
                 file.sources + entry
             } else {
@@ -311,12 +332,20 @@ class SourceRepository(
 
     /** Null for a type this version does not know. */
     private suspend fun sourceOf(entry: SourceEntry): LibrarySource? {
+        if (entry.type == SourceEntry.TYPE_LOCAL) return localOf(entry)
         // Undecryptable: the folder is kept and an empty password asks to sign in again.
         val password = entry.password?.takeUnless { entry.fields[GUEST] == "true" }?.let { stored ->
             attempt { withContext(ioDispatcher) { box.decrypt(stored) } }
         }
         return serverOf(entry, password.orEmpty())?.let(::SmbSource)
     }
+
+    /** Null for an entry without a volume or a folder. */
+    private fun localOf(entry: SourceEntry): LocalSource? = LocalSource(
+        volumeId = entry.fields[VOLUME_ID] ?: return null,
+        volumeLabel = entry.fields[VOLUME_LABEL].orEmpty(),
+        folder = entry.fields[FOLDER] ?: return null,
+    )
 
     /** Null for a type this version does not know, or an entry without a host or a share. */
     private fun serverOf(entry: SourceEntry, password: String): SmbServer? {
@@ -344,7 +373,8 @@ class SourceRepository(
     private fun adopt(file: SourcesFile) {
         registry = file
         _saved.value = file.sources.map { entry ->
-            SavedSource(entry.id, entry.type, serverOf(entry, password = ""))
+            val local = if (entry.type == SourceEntry.TYPE_LOCAL) localOf(entry) else null
+            SavedSource(entry.id, entry.type, serverOf(entry, password = ""), local)
         }
     }
 
@@ -373,5 +403,7 @@ class SourceRepository(
         const val USERNAME = "username"
         const val DOMAIN = "domain"
         const val GUEST = "guest"
+        const val VOLUME_ID = "volumeId"
+        const val VOLUME_LABEL = "volumeLabel"
     }
 }

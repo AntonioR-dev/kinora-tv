@@ -30,7 +30,7 @@ data class SourceEntry(
     val password: String? = null,
     /** True if its library is the one saved before sources had a folder each. */
     val legacyStore: Boolean = false,
-    /** What the last scan was allowed to read; used by sources on local storage. */
+    /** Not written by this version: what a scan was allowed to read is saved with its library. */
     val lastScanAccess: String? = null,
     val addedMs: Long = 0,
 ) {
@@ -39,6 +39,7 @@ data class SourceEntry(
 
     companion object {
         const val TYPE_SMB = "smb"
+        const val TYPE_LOCAL = "local"
     }
 }
 

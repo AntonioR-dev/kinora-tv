@@ -26,6 +26,20 @@ data class UserState(
      * show): for a show the choice applies to all episodes.
      */
     val tracks: Map<String, TrackChoice> = emptyMap(),
+    /**
+     * Files played outside the library, key = [MediaKeys.file]; never shown on Home. Their track choices are in
+     * [tracks] under the same key. Added without a new [version]: an older build ignores it.
+     */
+    val files: Map<String, FileProgress> = emptyMap(),
+)
+
+/** Where a file outside the library was left. [positionMs] 0 = nothing to resume. */
+@Serializable
+data class FileProgress(
+    val positionMs: Long = 0L,
+    val durationMs: Long = 0L,
+    val updatedMs: Long = 0L,
+    val watched: Boolean = false,
 )
 
 /**
@@ -91,6 +105,11 @@ data class MediaRef(
 object MediaKeys {
     /** A movie uses its library key. */
     fun movie(itemKey: String): String = itemKey
+
+    /** A file outside the library; [path] is relative to the volume. Holds the path: never log it. */
+    fun file(volumeId: String, path: String): String = "$FILE_PREFIX$volumeId:$path"
+
+    const val FILE_PREFIX = "f:"
 
     /**
      * Numbered episode: `"e:<showKey>#<s>:<e>"` (e.g. `"e:s:tmdb:1399#1:3"`).

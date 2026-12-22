@@ -32,6 +32,8 @@ android {
         )
         enable += "UnusedResources"
         warning += "UnusedResources"
+        // Android 14's "selected videos only" choice is a phone feature, not handled. tools:ignore has no effect on it.
+        disable += "SelectedPhotoAccess"
     }
 
     buildFeatures {

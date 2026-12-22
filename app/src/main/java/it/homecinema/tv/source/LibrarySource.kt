@@ -26,12 +26,34 @@ class SmbSource(val server: SmbServer) : LibrarySource {
         other is SmbSource && other.id == id && server.sameAs(other.server)
 }
 
+/**
+ * A folder of a drive or of the internal storage. [volumeId] recognises the volume again; [volumeLabel] is only for
+ * display. [folder] is relative to the volume's root, with "/" ("" is the whole volume).
+ */
+class LocalSource(val volumeId: String, val volumeLabel: String, folder: String) : LibrarySource {
+    val folder: String = folder.split('/').filter { it.isNotEmpty() }.joinToString("/")
+    override val id: String = localIdOf(volumeId, this.folder)
+    override val rootPath: String get() = folder
+
+    override fun sameAccess(other: LibrarySource): Boolean = other is LocalSource && other.id == id
+}
+
 /** Identifies one file of one source: the same path in two sources gives two keys. Holds the path: never log it. */
 fun mediaKeyOf(source: LibrarySource, path: String): String = "${source.id}:$path"
 
 /** SHA-256 of the lowercased "host/share/folder", first 16 hexadecimal characters. Never the user name or the password. */
 fun sourceIdOf(server: SmbServer): String {
     val text = "${server.host}/${server.share}/${server.folder}".lowercase(Locale.ROOT)
+    return shortHash(text)
+}
+
+/** Starts every id of a local source, and no other. */
+const val LOCAL_ID_PREFIX = "l-"
+
+/** "l-" and the first 16 hexadecimal characters of the SHA-256 of "local|volume|folder". */
+fun localIdOf(volumeId: String, folder: String): String = LOCAL_ID_PREFIX + shortHash("local|$volumeId|$folder")
+
+private fun shortHash(text: String): String {
     val digest = MessageDigest.getInstance("SHA-256").digest(text.toByteArray(Charsets.UTF_8))
     val hex = StringBuilder(16)
     for (i in 0 until 8) hex.append("%02x".format(digest[i].toInt() and 0xff))

@@ -3,6 +3,7 @@ package it.homecinema.tv.source
 import com.hierynomus.mssmb2.SMB2MessageCommandCode
 import com.hierynomus.mssmb2.SMBApiException
 import it.homecinema.tv.R
+import it.homecinema.tv.data.local.StorageAccess
 import it.homecinema.tv.data.smb.SmbServer
 import it.homecinema.tv.data.smb.smbErrorMessage
 import it.homecinema.tv.library.model.RemoteLister
@@ -48,7 +49,7 @@ class SmbScanAccessTest {
         val access = SmbScanAccess { asked = it; lister }
         val source = SmbSource(server)
 
-        assertSame(access, SourceBackends(access).scanAccess(source))
+        assertSame(access, SourceBackends(LocalBackend({ emptyList() }, { StorageAccess.ASK }), access).scanAccess(source))
         assertSame(lister, access.lister(source))
         assertSame(server, asked)
     }

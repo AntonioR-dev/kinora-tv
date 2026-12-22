@@ -4,6 +4,9 @@ import java.io.IOException
 
 data class RemoteEntry(val name: String, val path: String, val isFolder: Boolean, val size: Long, val modifiedMs: Long)
 
+/** The source stopped answering: the walk ends and nothing it saw is used. */
+class ListingTimedOut : IOException("listing timed out")
+
 /** Blocking; call it on an IO thread. */
 fun interface RemoteLister {
     @Throws(IOException::class)

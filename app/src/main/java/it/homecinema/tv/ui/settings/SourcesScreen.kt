@@ -30,6 +30,8 @@ import it.homecinema.tv.ui.components.MenuRow
 import it.homecinema.tv.ui.components.ScreenScaffold
 import it.homecinema.tv.ui.components.SecondaryText
 import it.homecinema.tv.ui.components.SectionHeader
+import it.homecinema.tv.ui.explorer.localName
+import it.homecinema.tv.ui.explorer.volumeName
 import it.homecinema.tv.ui.theme.Light
 import kotlinx.coroutines.delay
 
@@ -37,7 +39,8 @@ import kotlinx.coroutines.delay
 private const val FOCUS_DELAY_MS = 150L
 
 /**
- * Settings > Library > Source: every saved source, with a check on the one in use, and "Add network folder".
+ * Settings > Library > Source: every saved source, with a check on the one in use, and "Add local folder" and
+ * "Add network folder".
  * [profileName] null = the guest.
  */
 @Composable
@@ -46,6 +49,7 @@ fun SourcesScreen(
     currentId: String?,
     profileName: String?,
     onSource: (String) -> Unit,
+    onAddLocal: () -> Unit,
     onAddNetwork: () -> Unit,
 ) {
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
@@ -71,10 +75,13 @@ fun SourcesScreen(
             }
             itemsIndexed(sources, key = { _, source -> source.id }) { index, source ->
                 val server = source.server
+                val local = source.local
                 MenuRow(
-                    label = server?.let(::folderName) ?: source.type,
-                    supporting = server?.let(::sourcePath) ?: stringResource(R.string.source_unsupported),
-                    leadingIcon = R.drawable.ic_network,
+                    label = server?.let(::folderName) ?: local?.let { localName(it) } ?: source.type,
+                    supporting = server?.let(::sourcePath)
+                        ?: local?.let { localFolderPath(volumeName(it.volumeId, it.volumeLabel), it.folder) }
+                        ?: stringResource(R.string.source_unsupported),
+                    leadingIcon = if (local != null) R.drawable.ic_folder else R.drawable.ic_network,
                     trailingContent = if (source.id == currentId) {
                         { Icon(painterResource(R.drawable.ic_check), contentDescription = null, Modifier.size(20.dp)) }
                     } else {
@@ -100,13 +107,24 @@ fun SourcesScreen(
             }
             item {
                 MenuRow(
+                    label = stringResource(R.string.source_add_local),
+                    leadingIcon = R.drawable.ic_folder,
+                    onClick = {
+                        opened = ADD_LOCAL
+                        onAddLocal()
+                    },
+                    modifier = if (target == sources.size) Modifier.focusRequester(focus) else Modifier,
+                )
+            }
+            item {
+                MenuRow(
                     label = stringResource(R.string.source_add_network),
                     leadingIcon = R.drawable.ic_network,
                     onClick = {
                         opened = ADD_SOURCE
                         onAddNetwork()
                     },
-                    modifier = if (target == sources.size) Modifier.focusRequester(focus) else Modifier,
+                    modifier = if (target == sources.size + 1) Modifier.focusRequester(focus) else Modifier,
                 )
             }
         }
@@ -114,11 +132,11 @@ fun SourcesScreen(
     LaunchedEffect(sources.map { it.id }) {
         withFrameNanos { }
         delay(FOCUS_DELAY_MS)
-        // The row may be out of view: items before it are the header and, for "Add", the divider.
+        // The row may be out of view: items before it are the header and, for the "Add" rows, the divider.
         val item = when {
-            sources.isEmpty() -> 0
+            sources.isEmpty() -> target
             target < sources.size -> target + 1
-            else -> sources.size + 2
+            else -> target + 2
         }
         if (listState.layoutInfo.visibleItemsInfo.none { it.index == item }) listState.scrollToItem(item)
         withFrameNanos { }

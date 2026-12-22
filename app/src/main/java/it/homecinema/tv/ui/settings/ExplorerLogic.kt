@@ -39,11 +39,12 @@ enum class UseFolderAction {
 /**
  * [candidate]: what saving the folder on screen would store (null on the share list). The very same
  * folder with the very same login ([SmbServer.sameAs]) is "current"; the same folder with a different login is
- * saved without asking (nothing is replaced, only the credentials).
+ * saved without asking (nothing is replaced, only the credentials). [otherSource]: a source that is not a network
+ * folder is in use, so [saved] is null but something is replaced.
  */
-fun useFolderAction(saved: SmbServer?, candidate: SmbServer?): UseFolderAction = when {
+fun useFolderAction(saved: SmbServer?, candidate: SmbServer?, otherSource: Boolean = false): UseFolderAction = when {
     candidate == null -> UseFolderAction.NONE
-    saved == null -> UseFolderAction.SAVE
+    saved == null -> if (otherSource) UseFolderAction.CONFIRM_REPLACE else UseFolderAction.SAVE
     isCurrentSource(saved, candidate.host, candidate.share, candidate.folder) ->
         if (saved.sameAs(candidate)) UseFolderAction.NONE else UseFolderAction.SAVE
     else -> UseFolderAction.CONFIRM_REPLACE

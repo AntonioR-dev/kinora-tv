@@ -34,8 +34,10 @@ class SourceLogicTest {
         assertEquals(1, sourceListFocus(ids, null, "b"))
         assertEquals(1, sourceListFocus(ids, "removed", "b"))
         assertEquals(0, sourceListFocus(ids, null, null))
-        assertEquals(3, sourceListFocus(ids, ADD_SOURCE, "b"))
-        // No source: the only row is "Add", at index 0.
+        assertEquals(3, sourceListFocus(ids, ADD_LOCAL, "b"))
+        assertEquals(4, sourceListFocus(ids, ADD_SOURCE, "b"))
+        assertEquals(1, sourceListFocus(emptyList(), ADD_SOURCE, null))
+        // No source: only the two "Add" rows, the local one first.
         assertEquals(0, sourceListFocus(emptyList(), null, null))
     }
 

@@ -7,10 +7,8 @@ import it.homecinema.tv.segments.MkvChapters
 
 /** Reads the chapter list of a Matroska file on an SMB share. Blocking: call it off the main thread. */
 object SmbChapterReader {
-    private val EXTENSIONS = listOf(".mkv", ".mka", ".webm")
-
     fun readChapters(server: SmbServer, path: String): List<Chapter> {
-        if (EXTENSIONS.none { path.endsWith(it, ignoreCase = true) }) return emptyList()
+        if (!MkvChapters.appliesTo(path)) return emptyList()
         return try {
             val file = SmbManager.openFile(server, path)
             SmbManager.fileOpened()

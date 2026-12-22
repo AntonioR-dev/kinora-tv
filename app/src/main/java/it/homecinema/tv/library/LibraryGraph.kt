@@ -19,6 +19,7 @@ import it.homecinema.tv.library.tmdb.TmdbKeyManager
 import it.homecinema.tv.library.tmdb.TmdbKeyRules
 import it.homecinema.tv.profile.ActiveProfilePrefs
 import it.homecinema.tv.profile.ProfileGraph
+import it.homecinema.tv.source.LocalBackend
 import it.homecinema.tv.source.SourceBackends
 import it.homecinema.tv.ui.settings.LanguagePrefs
 import java.io.File
@@ -122,7 +123,7 @@ object LibraryGraph {
         }
         return LibraryRepository(
             storeFor = stores::storeFor,
-            accessFor = SourceBackends()::scanAccess,
+            accessFor = SourceBackends(LocalBackend(app))::scanAccess,
             enricherFor = ::enricherFor,
             scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
             clock = clock,

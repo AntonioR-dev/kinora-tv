@@ -21,6 +21,7 @@ import androidx.tv.material3.Text
 import it.homecinema.tv.R
 import it.homecinema.tv.library.model.ScanStatus
 import it.homecinema.tv.library.model.TmdbAvailability
+import it.homecinema.tv.source.SourceProblem
 import it.homecinema.tv.ui.theme.BarGlass
 import it.homecinema.tv.ui.theme.ChromeHeight
 import it.homecinema.tv.ui.theme.GlassStroke
@@ -72,7 +73,7 @@ fun LibraryStatusLine(
 sealed interface CompactStatus {
     data object Scanning : CompactStatus
     data class Matching(val done: Int, val total: Int) : CompactStatus
-    data object Offline : CompactStatus
+    data class Offline(val kind: SourceProblem.Kind) : CompactStatus
     data class Tmdb(val availability: TmdbAvailability) : CompactStatus
 
     companion object {
@@ -80,7 +81,7 @@ sealed interface CompactStatus {
         fun of(status: ScanStatus, tmdb: TmdbAvailability): CompactStatus? = when (status) {
             is ScanStatus.Scanning -> Scanning
             is ScanStatus.Matching -> Matching(status.done, status.total)
-            is ScanStatus.Offline -> Offline
+            is ScanStatus.Offline -> Offline(status.kind)
             ScanStatus.Idle, is ScanStatus.Done ->
                 if (tmdb == TmdbAvailability.AVAILABLE) null else Tmdb(tmdb)
         }
@@ -92,7 +93,14 @@ private fun CompactStatusText(status: ScanStatus, tmdb: TmdbAvailability, modifi
     val text = when (val s = CompactStatus.of(status, tmdb) ?: return) {
         CompactStatus.Scanning -> stringResource(R.string.home_status_scanning)
         is CompactStatus.Matching -> stringResource(R.string.home_status_matching, s.done, s.total)
-        CompactStatus.Offline -> stringResource(R.string.home_status_offline)
+        is CompactStatus.Offline -> stringResource(
+            when (s.kind) {
+                SourceProblem.Kind.SERVER -> R.string.home_status_offline
+                SourceProblem.Kind.DRIVE_MISSING -> R.string.home_status_drive
+                SourceProblem.Kind.PERMISSION -> R.string.home_status_no_access
+                SourceProblem.Kind.OTHER -> R.string.home_status_not_updated
+            },
+        )
         is CompactStatus.Tmdb -> when (s.availability) {
             TmdbAvailability.NO_KEY -> stringResource(R.string.home_status_tmdb_no_key)
             TmdbAvailability.INVALID_KEY -> stringResource(R.string.home_status_tmdb_invalid)

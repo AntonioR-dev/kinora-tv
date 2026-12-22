@@ -1,8 +1,10 @@
 package it.homecinema.tv.ui
 
+import android.content.Context
 import android.content.res.Resources
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -18,8 +20,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalContext
+import it.homecinema.tv.data.local.LocalLister
+import it.homecinema.tv.data.local.LocalVolume
+import it.homecinema.tv.data.local.LocalVolumes
+import it.homecinema.tv.data.local.VolumeChange
+import it.homecinema.tv.data.local.VolumeEvents
+import it.homecinema.tv.data.local.currentStorageAccess
 import it.homecinema.tv.data.smb.SmbBrowser
 import it.homecinema.tv.data.smb.SmbEntry
 import it.homecinema.tv.data.smb.SmbManager
@@ -27,6 +36,7 @@ import it.homecinema.tv.data.smb.SmbServer
 import it.homecinema.tv.library.LibraryGraph
 import it.homecinema.tv.library.model.FileRef
 import it.homecinema.tv.library.model.Library
+import it.homecinema.tv.library.model.RemoteEntry
 import it.homecinema.tv.library.model.ScanStatus
 import it.homecinema.tv.library.model.TmdbAvailability
 import it.homecinema.tv.library.tmdb.KeyCheck
@@ -39,9 +49,15 @@ import it.homecinema.tv.profile.ProfileGraph
 import it.homecinema.tv.source.CurrentSource
 import it.homecinema.tv.source.LibrarySource
 import it.homecinema.tv.source.SmbSource
+import it.homecinema.tv.source.LocalBackend
+import it.homecinema.tv.source.LocalSource
+import it.homecinema.tv.source.PlayableMedia
 import it.homecinema.tv.source.SourceBackends
 import it.homecinema.tv.source.SourceGraph
 import it.homecinema.tv.source.SwitchAction
+import it.homecinema.tv.source.driveMissing
+import it.homecinema.tv.source.refreshesLibrary
+import it.homecinema.tv.source.removes
 import it.homecinema.tv.source.mediaKeyOf
 import it.homecinema.tv.source.switchAction
 import it.homecinema.tv.ui.browser.BrowserScreen
@@ -56,6 +72,9 @@ import it.homecinema.tv.ui.settings.PlaybackSettingsScreen
 import it.homecinema.tv.ui.settings.MetadataLanguageScreen
 import it.homecinema.tv.ui.browser.VideoActionsScreen
 import it.homecinema.tv.ui.catalog.CatalogMapper
+import it.homecinema.tv.ui.catalog.EpisodeUi
+import it.homecinema.tv.ui.catalog.Formats
+import it.homecinema.tv.ui.catalog.SeasonUi
 import it.homecinema.tv.ui.catalog.CollectionGrouper
 import it.homecinema.tv.ui.catalog.ContinueItem
 import it.homecinema.tv.ui.catalog.FormatStrings
@@ -65,6 +84,19 @@ import it.homecinema.tv.ui.catalog.MediaType
 import it.homecinema.tv.ui.detail.DetailLogic
 import it.homecinema.tv.ui.detail.MovieDetailScreen
 import it.homecinema.tv.ui.detail.ShowDetailScreen
+import it.homecinema.tv.ui.explorer.DriveNeededDialog
+import it.homecinema.tv.ui.explorer.DriveRemovedScreen
+import it.homecinema.tv.ui.explorer.LibraryHit
+import it.homecinema.tv.ui.explorer.LocalLibraryScreen
+import it.homecinema.tv.ui.explorer.LocalNav
+import it.homecinema.tv.ui.explorer.NextFile
+import it.homecinema.tv.ui.explorer.fileStatus
+import it.homecinema.tv.ui.explorer.libraryRefs
+import it.homecinema.tv.ui.explorer.nextEpisodeFile
+import it.homecinema.tv.ui.explorer.timedRead
+import it.homecinema.tv.ui.explorer.folderPlace
+import it.homecinema.tv.ui.explorer.libraryHit
+import it.homecinema.tv.ui.explorer.sourceName
 import it.homecinema.tv.ui.home.HomeScreen
 import it.homecinema.tv.ui.home.MenuAction
 import it.homecinema.tv.ui.library.CollectionGridScreen
@@ -90,7 +122,6 @@ import it.homecinema.tv.ui.settings.SmbLogin
 import it.homecinema.tv.ui.settings.SettingsScreen
 import it.homecinema.tv.ui.settings.SourceDetailScreen
 import it.homecinema.tv.ui.settings.SourcesScreen
-import it.homecinema.tv.ui.settings.sourceLabel
 import it.homecinema.tv.ui.settings.SubtitlesScreen
 import it.homecinema.tv.ui.settings.TheIntroDbScreen
 import it.homecinema.tv.ui.settings.TmdbKeyScreen
@@ -98,11 +129,14 @@ import it.homecinema.tv.user.UserStateIndex
 import it.homecinema.tv.user.UserStateRepository
 import it.homecinema.tv.user.identity
 import it.homecinema.tv.user.identityOf
+import it.homecinema.tv.user.model.MediaKeys
 import it.homecinema.tv.user.model.MediaRef
 import it.homecinema.tv.user.model.UserMediaType
 import it.homecinema.tv.user.model.UserState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -115,6 +149,8 @@ private sealed interface Screen {
     data object Settings : Screen
     data object Network : Screen
     data object Sources : Screen
+    /** The local library explorer (or the permission for it), opened at [folder] of [volume]; null = the volumes. */
+    data class LocalLibrary(val volume: String? = null, val folder: String = "") : Screen
     /** One saved source; [fromNetwork]: reached from the Network screen, which also offers to open the folder. */
     data class SourceDetail(val id: String, val fromNetwork: Boolean) : Screen
     data object ExternalDatabases : Screen
@@ -137,7 +173,8 @@ private sealed interface Screen {
     data class CollectionGrid(val collectionId: Int) : Screen
 
     /**
-     * [ref] null: file opened from the folder browser, so the position is not saved. [info]: title and logo
+     * [ref] null: file opened from the folder browser, so the position is not saved, or a local file
+     * outside the library, saved under [fileKey]. [info]: title and logo
      * for the player controls; null from the folder browser (the file name is shown). The stack is plain
      * in-memory state and the saved key only uses the source id and the path: no Parcelable.
      */
@@ -147,8 +184,12 @@ private sealed interface Screen {
         val ref: MediaRef? = null,
         val startMs: Long = 0L,
         val info: PlaybackInfo? = null,
+        /** History key of a local file outside the library ([ref] is null then). Holds the path. */
+        val fileKey: String? = null,
     ) : Screen
     data class SpeedTest(val entry: SmbEntry) : Screen
+    /** Where the player was when its drive was taken out; [savedMs] null = no position was saved. */
+    data class DriveRemoved(val savedMs: Long?) : Screen
 }
 
 /** Key of a screen's saved state (rememberSaveable) in the [androidx.compose.runtime.saveable.SaveableStateHolder]. */
@@ -160,6 +201,7 @@ private fun screenKeyOf(screen: Screen): String = when (screen) {
     Screen.Settings -> "settings"
     Screen.Network -> "network"
     Screen.Sources -> "sources"
+    is Screen.LocalLibrary -> "local:${screen.volume.orEmpty()}:${screen.folder}"
     is Screen.SourceDetail -> "source:${screen.id}"
     Screen.ExternalDatabases -> "externalDatabases"
     Screen.TheIntroDb -> "theIntroDb"
@@ -181,6 +223,7 @@ private fun screenKeyOf(screen: Screen): String = when (screen) {
     is Screen.CollectionGrid -> "collection:${screen.collectionId}"
     is Screen.Playback -> "playback:${mediaKeyOf(screen.source, screen.entry.path)}"
     is Screen.SpeedTest -> "speedtest:${screen.entry.path}"
+    is Screen.DriveRemoved -> "driveRemoved"
 }
 
 /**
@@ -194,8 +237,10 @@ fun FilmApp(prefill: NetworkPrefill) {
     val sources = remember { SourceGraph.repository(context) }
     // The folder of who is using the app; null also while the source registry could not be read.
     val currentSource by sources.current.collectAsState()
-    val server = ((currentSource as? CurrentSource.Known)?.source as? SmbSource)?.server
-    val currentId = (currentSource as? CurrentSource.Known)?.source?.id
+    val source = (currentSource as? CurrentSource.Known)?.source
+    // Null also when the source in use is not a network folder.
+    val server = (source as? SmbSource)?.server
+    val currentId = source?.id
     val savedSources by sources.saved.collectAsState()
     var loaded by remember { mutableStateOf(false) }
     // The key and the metadata language have been read: the library can be started.
@@ -232,7 +277,7 @@ fun FilmApp(prefill: NetworkPrefill) {
     var useFailedId by remember(navKey) { mutableStateOf<String?>(null) }
     var removing by remember { mutableStateOf(false) }
     val repo = remember { LibraryGraph.repository(context) }
-    val backends = remember { SourceBackends() }
+    val backends = remember { SourceBackends(LocalBackend(context)) }
     val keys = remember { LibraryGraph.tmdbKeys(context) }
     val metaLanguage = remember { LibraryGraph.metadataLanguage(context) }
     val fmt = rememberFormatStrings()
@@ -264,6 +309,15 @@ fun FilmApp(prefill: NetworkPrefill) {
         if (ready && selected) {
             // Unknown (the registry could not be read) is not "no folder": the library is left as it is.
             (sources.resolve() as? CurrentSource.Known)?.let { repo.activate(it.source) }
+        }
+    }
+
+    // Drives plugged in or pulled out: the library of the source in use is read again, or its scan stopped. The
+    // player and the explorer listen for themselves.
+    LaunchedEffect(Unit) {
+        VolumeEvents.changes(context).collect { change ->
+            repo.activeSource?.takeIf { refreshesLibrary(change, it, repo.status.value) }
+                ?.let { repo.refresh(it, restart = true, mounted = change.kind == VolumeChange.Kind.MOUNTED) }
         }
     }
 
@@ -333,6 +387,8 @@ fun FilmApp(prefill: NetworkPrefill) {
     fun pop() {
         if (stack.size <= 1) return
         val removed = stack.removeAt(stack.lastIndex)
+        // A failed save says so only in the explorer where it happened.
+        if (removed is Screen.LocalLibrary || removed is Screen.NetworkExplorer) saveFailed = false
         if (removed is Screen.SourceDetail) {
             removeFailedId = null
             useFailedId = null
@@ -390,7 +446,7 @@ fun FilmApp(prefill: NetworkPrefill) {
         if (saving || stack.lastOrNull() !is Screen.NetworkExplorer) return
         saving = true
         saveFailed = false
-        val previous = server
+        val previous = source
         scope.launch {
             try {
                 sources.choose(chosen)
@@ -412,12 +468,40 @@ fun FilmApp(prefill: NetworkPrefill) {
             withContext(Dispatchers.IO) { SmbManager.reset() }
             saving = false
             // The reset may have taken long: the profile may have changed, or the folder been removed.
-            val source = SmbSource(chosen)
-            if (sources.stillInUse(source)) repo.choose(source, previous?.let(::SmbSource), busyOrOffline)
+            val chosenSource = SmbSource(chosen)
+            if (sources.stillInUse(chosenSource)) repo.choose(chosenSource, previous, busyOrOffline)
             // Explorer and sign-in off the stack (if the user has not already left), and the page of the source whose
             // folder was changed, which is not the one in use any more: the overview or the source list shows it.
             if (stack.lastOrNull() is Screen.NetworkExplorer) {
                 pop()
+                pop()
+                if (stack.lastOrNull() is Screen.SourceDetail) pop()
+            }
+        }
+    }
+
+    /** As [useFolder], for a folder of local storage picked in its explorer. */
+    fun useLocalFolder(chosen: LocalSource) {
+        if (saving || stack.lastOrNull() !is Screen.LocalLibrary) return
+        saving = true
+        saveFailed = false
+        val previous = source
+        scope.launch {
+            try {
+                sources.chooseLocal(chosen)
+            } catch (e: CancellationException) {
+                saving = false
+                throw e
+            } catch (e: Exception) {
+                saving = false
+                saveFailed = true
+                return@launch
+            }
+            saving = false
+            // No shared connection to reset: a running scan of this same folder keeps going.
+            val offline = repo.status.value is ScanStatus.Offline
+            if (sources.stillInUse(chosen)) repo.choose(chosen, previous, offline)
+            if (stack.lastOrNull() is Screen.LocalLibrary) {
                 pop()
                 if (stack.lastOrNull() is Screen.SourceDetail) pop()
             }
@@ -469,11 +553,83 @@ fun FilmApp(prefill: NetworkPrefill) {
         }
     }
 
+    // A file of a drive that is not connected, waiting in the dialog that asks for the drive.
+    var needsDrive by remember(navKey) { mutableStateOf<Screen.Playback?>(null) }
+    var lookingForDrive by remember(navKey) { mutableStateOf(false) }
+
+    /** Opens the player, or first asks for the drive the file is on. [retry]: asked again from that dialog. */
+    fun openPlayback(screen: Screen.Playback, retry: Boolean = false) {
+        val from = screen.source as? LocalSource ?: return open(screen)
+        // A double OK must not open two players.
+        if (lookingForDrive) return
+        // Without the permission nothing can be read: the local library asks for it.
+        if (!currentStorageAccess(context).canRead) {
+            needsDrive = null
+            return open(Screen.LocalLibrary())
+        }
+        lookingForDrive = true
+        val top = stack.lastOrNull()
+        scope.launch {
+            val mounted = readableVolumeKeys(context)
+            lookingForDrive = false
+            // The user may have gone elsewhere, or closed the dialog, in the meantime.
+            if (stack.lastOrNull() !== top || (retry && needsDrive !== screen)) return@launch
+            if (driveMissing(from, mounted)) {
+                needsDrive = screen
+            } else {
+                needsDrive = null
+                open(screen)
+            }
+        }
+    }
+
     fun play(file: FileRef, ref: MediaRef?, startMs: Long, info: PlaybackInfo?) {
-        val source = server?.let(::SmbSource) ?: return
+        val from = source ?: return
         // The file belongs to the library it was listed in: never opened through another source.
-        if (repo.library.value?.sourceId != source.id) return
-        open(Screen.Playback(source, entryOf(file), ref = ref, startMs = startMs, info = info))
+        if (repo.library.value?.sourceId != from.id) return
+        openPlayback(Screen.Playback(from, entryOf(file), ref = ref, startMs = startMs, info = info))
+    }
+
+    val libRefs = remember(lib) { libraryRefs(lib) }
+
+    /** The title of the active library that the local file [path] of the volume [volumeKey] is; null if none. */
+    fun localRef(volumeKey: String, path: String): MediaRef? {
+        val from = (source as? LocalSource)?.takeIf { it.volumeId == volumeKey } ?: return null
+        return if (lib?.sourceId == from.id) libRefs[path] else null
+    }
+
+    /** Null for a volume that cannot be recognised again: nothing is remembered about its files. */
+    fun localFileKey(volume: LocalVolume, path: String): String? = volume.id?.let { MediaKeys.file(it, path) }
+
+    /**
+     * A local video, from the explorer or as the next episode. One of the active library plays as from its detail
+     * page; any other one has its own history.
+     */
+    fun localPlayback(volume: LocalVolume, entry: RemoteEntry, user: UserState, startOver: Boolean): Screen.Playback {
+        val video = SmbEntry(entry.name, entry.path, false, entry.size, entry.modifiedMs)
+        val active = (source as? LocalSource)?.takeIf { it.volumeId == volume.key }
+        val library = repo.library.value
+        val screen = active?.let { from ->
+            when (val hit = libraryHit(library, from.id, entry.path)) {
+                null -> null
+                is LibraryHit.Movie -> CatalogMapper.movieDetail(library, hit.key, user)?.let {
+                    val start = if (startOver) 0L else DetailLogic.resumeMs(it.progress)
+                    Screen.Playback(from, video, it.ref, start, PlaybackInfo.movie(it, fmt))
+                }
+                is LibraryHit.Episode -> CatalogMapper.showDetail(library, hit.showKey, user, fmt)?.let { show ->
+                    show.seasons.flatMap { it.episodes }.firstOrNull { it.ref.mediaKey == hit.mediaKey }?.let { ep ->
+                        val start = if (startOver) 0L else DetailLogic.episodeStartMs(ep)
+                        Screen.Playback(from, video, ep.ref, start, PlaybackInfo.episode(show.item, ep, fmt))
+                    }
+                }
+            }
+        }
+        if (screen != null) return screen
+        val fileKey = localFileKey(volume, entry.path)
+        val start = if (startOver) 0L else fileKey?.let { user.files[it]?.positionMs } ?: 0L
+        return Screen.Playback(
+            LocalSource(volume.key, volume.label, ""), video, startMs = start, fileKey = fileKey,
+        )
     }
 
     // Composed BEFORE the content: the screens' handlers (side panels, Home) registered afterwards
@@ -523,7 +679,7 @@ fun FilmApp(prefill: NetworkPrefill) {
                             onResume = { c -> resume(c, lib, user, fmt, ::open, ::play) },
                             onMenuAction = { action ->
                                 when (action) {
-                                    MenuAction.REFRESH -> server?.let { repo.refresh(SmbSource(it), force = true) }
+                                    MenuAction.REFRESH -> source?.let { repo.refresh(it, force = true) }
                                     MenuAction.NETWORK -> open(Screen.Network)
                                     MenuAction.SETTINGS -> open(Screen.Settings)
                                     // The profile entry opens the switcher inside Home.
@@ -594,7 +750,7 @@ fun FilmApp(prefill: NetworkPrefill) {
                     }
                     Screen.Settings -> SettingsScreen(
                         profile = (who as? Active.User)?.let { u -> registry.profiles.firstOrNull { it.id == u.profile.id } ?: u.profile },
-                        sourceName = server?.let(::sourceLabel),
+                        sourceName = sourceName(source),
                         onProfiles = { open(Screen.Profiles) },
                         onAudioSubtitles = { open(Screen.AudioSubtitles) },
                         onPlayback = { open(Screen.PlaybackSettings) },
@@ -604,14 +760,17 @@ fun FilmApp(prefill: NetworkPrefill) {
                     Screen.LibrarySettings -> {
                         val shows = remember(lib) { CatalogMapper.shows(lib) }
                         LibraryScreen(
-                            sourceName = server?.let(::sourceLabel),
-                            serverName = server?.host,
+                            sourceName = sourceName(source),
+                            // With a local folder in use, the network still has its saved PCs.
+                            serverName = server?.host
+                                ?: savedSources.firstNotNullOfOrNull { it.server?.host }.takeIf { source is LocalSource },
                             status = scanStatus,
                             lastScanMs = lib?.lastScanMs,
                             movies = movies.size,
                             shows = shows.size,
-                            onUpdate = { server?.let { repo.refresh(SmbSource(it), force = true) } },
+                            onUpdate = { source?.let { repo.refresh(it, force = true) } },
                             onSource = { open(Screen.Sources) },
+                            onLocal = { open(Screen.LocalLibrary()) },
                             onNetwork = { open(Screen.Network) },
                             onExternal = { open(Screen.ExternalDatabases) },
                         )
@@ -707,6 +866,7 @@ fun FilmApp(prefill: NetworkPrefill) {
                             currentId = currentId,
                             profileName = profileName(who, registry.profiles),
                             onSource = { open(Screen.SourceDetail(it, fromNetwork = false)) },
+                            onAddLocal = { open(Screen.LocalLibrary()) },
                             onAddNetwork = { open(Screen.Network) },
                         )
                     }
@@ -741,7 +901,14 @@ fun FilmApp(prefill: NetworkPrefill) {
                                     others.filter { it.id in ids }.map { it.name }
                                 },
                                 onUse = { useSource(saved.id) },
-                                onChangeFolder = { startLogin(it.host, saved.id) },
+                                onChangeFolder = {
+                                    val local = saved.local
+                                    if (local != null) {
+                                        open(Screen.LocalLibrary(local.volumeId, local.folder))
+                                    } else {
+                                        saved.server?.let { startLogin(it.host, saved.id) }
+                                    }
+                                },
                                 onRemove = { removeSource(saved.id) },
                                 // Only the source in use: the browser shares the player's connection.
                                 onOpen = if (screen.fromNetwork && inUse) {
@@ -777,11 +944,33 @@ fun FilmApp(prefill: NetworkPrefill) {
                                 login = login,
                                 browser = connection,
                                 saved = server,
+                                otherCurrent = folderPlace(source).takeIf { server == null },
                                 profileName = profileName(who, registry.profiles),
                                 saveFailed = saveFailed,
                                 onUseFolder = ::useFolder,
                             )
                         }
+                    }
+                    is Screen.LocalLibrary -> if (loaded) {
+                        // Built once: every row of the explorer looks its history up.
+                        val index = remember(user) { UserStateIndex(user) }
+                        LocalLibraryScreen(
+                            start = LocalNav(screen.volume, screen.folder),
+                            current = source,
+                            profileName = profileName(who, registry.profiles),
+                            saveFailed = saveFailed,
+                            onUseFolder = ::useLocalFolder,
+                            statusOf = { volume, entry ->
+                                fileStatus(user, index, localRef(volume.key, entry.path), localFileKey(volume, entry.path))
+                            },
+                            onPlay = { volume, entry, startOver ->
+                                openPlayback(localPlayback(volume, entry, user, startOver))
+                            },
+                            onReadable = {
+                                if (source is LocalSource) repo.refreshIfStale()
+                            },
+                            onLeave = ::pop,
+                        )
                     }
                     is Screen.Browser -> server?.let { current ->
                         BrowserScreen(
@@ -804,8 +993,21 @@ fun FilmApp(prefill: NetworkPrefill) {
                             ref?.takeIf { it.type == UserMediaType.EPISODE && lib?.sourceId == screen.source.id }
                                 ?.let { CatalogMapper.showDetail(lib, it.itemKey, user, fmt) }
                         }
-                        val episodes = remember(show, ref) {
-                            if (show != null && ref != null) {
+                        // A local file outside the library: the next episode is looked for in its folder.
+                        val outside = (screen.source as? LocalSource)?.takeIf { ref == null }
+                        // Kept with the path it was found for: never offered on another file.
+                        val lookedUp by produceState<Pair<String, Pair<LocalVolume, NextFile>?>?>(null, outside, screen.entry.path) {
+                            val path = screen.entry.path
+                            value = outside?.let { from ->
+                                path to timedRead { nextLocalEpisode(context, from.volumeId, path) }?.getOrNull()
+                            }
+                        }
+                        val nextFile = lookedUp?.takeIf { outside != null && it.first == screen.entry.path }?.second
+                        val episodes = remember(show, ref, nextFile) {
+                            val found = nextFile
+                            if (found != null) {
+                                fileEpisodes(screen.entry, found.second, fmt)
+                            } else if (show != null && ref != null) {
                                 PlayerEpisodes.of(show.seasons, ref, show.item.backdropSmallUrl ?: show.item.backdropUrl)
                             } else {
                                 null
@@ -821,23 +1023,53 @@ fun FilmApp(prefill: NetworkPrefill) {
                                 }
                             }
                         }
-                        val media = remember(screen.source, screen.entry.path) {
-                            backends.mediaAccess(screen.source).media(screen.source, screen.entry.path)
+                        // A local file is looked up on the drive, off the main thread; a network one opens nothing.
+                        val media = if (screen.source is LocalSource) {
+                            val found by produceState<PlayableMedia?>(null, screen.source, screen.entry.path) {
+                                value = withContext(Dispatchers.IO) {
+                                    backends.mediaAccess(screen.source).media(screen.source, screen.entry.path)
+                                }
+                            }
+                            found?.takeIf { it.key == mediaKeyOf(screen.source, screen.entry.path) }
+                        } else {
+                            remember(screen.source, screen.entry.path) {
+                                backends.mediaAccess(screen.source).media(screen.source, screen.entry.path)
+                            }
                         }
-                        PlayerScreen(
+                        val onDrive = screen.source as? LocalSource
+                        val removed = remember(onDrive?.volumeId) {
+                            onDrive?.let { from ->
+                                VolumeEvents.changes(context).filter { removes(it, from.volumeId) }.map { }
+                            }
+                        }
+                        if (media == null) Box(Modifier.fillMaxSize().background(Color.Black)) else PlayerScreen(
                             media = media,
                             originalLanguage = originalLanguage,
                             path = screen.entry.path,
                             fileSize = screen.entry.size,
                             startPositionMs = screen.startMs,
-                            onProgress = ref?.let { r -> { pos, dur -> userRepo.reportPosition(r, pos, dur) } },
-                            savedTracks = ref?.let { r -> user.tracks[r.itemKey] },
-                            onTracksChosen = ref?.let { r -> { choice -> userRepo.setTracks(r.itemKey, choice) } },
+                            onProgress = ref?.let { r -> { pos: Long, dur: Long -> userRepo.reportPosition(r, pos, dur) } }
+                                ?: screen.fileKey?.let { k -> { pos: Long, dur: Long -> userRepo.reportFilePosition(k, pos, dur) } },
+                            savedTracks = (ref?.itemKey ?: screen.fileKey)?.let { user.tracks[it] },
+                            onTracksChosen = (ref?.itemKey ?: screen.fileKey)?.let { k ->
+                                { choice -> userRepo.setTracks(k, choice) }
+                            },
                             info = screen.info,
                             episodes = episodes,
                             segmentQuery = ref?.let { r -> SegmentQuery.of(r) },
-                            onPlayEpisode = show?.let { s ->
-                                { ep ->
+                            removed = removed,
+                            isRemoved = onDrive?.let { from ->
+                                suspend { driveMissing(from, readableVolumeKeys(context)) }
+                            },
+                            // Written at once: the system may kill the app along with the drive.
+                            onSaveNow = { scope.launch(Dispatchers.IO) { userRepo.flush() } },
+                            onRemoved = { savedMs ->
+                                if (stack.lastOrNull() == screen) replaceTop(Screen.DriveRemoved(savedMs))
+                            },
+                            onPlayEpisode = nextFile?.let { (volume, next) ->
+                                { _: EpisodeUi -> replaceTop(localPlayback(volume, next.entry, user, startOver = false)) }
+                            } ?: show?.let { s ->
+                                { ep: EpisodeUi ->
                                     replaceTop(
                                         Screen.Playback(screen.source, entryOf(ep.file), ep.ref, DetailLogic.episodeStartMs(ep), PlaybackInfo.episode(s.item, ep, fmt)),
                                     )
@@ -848,12 +1080,29 @@ fun FilmApp(prefill: NetworkPrefill) {
                     is Screen.SpeedTest -> server?.let {
                         SpeedTestScreen(it, screen.entry.path, screen.entry.size)
                     }
+                    is Screen.DriveRemoved -> DriveRemovedScreen(screen.savedMs, onClose = ::pop)
                 }
+            }
+            needsDrive?.let { waiting ->
+                DriveNeededDialog(
+                    type = waiting.ref?.type,
+                    onRetry = { openPlayback(waiting, retry = true) },
+                    onClose = { needsDrive = null },
+                )
             }
         }
     }
     // Composed only while switching, so it is registered after (and wins over) every handler of the content.
     if (switching) BackHandler {}
+}
+
+/**
+ * The keys of the mounted volumes; null if they cannot be told. Without access to the storage a drive may not be
+ * listed although it is connected (before API 30).
+ */
+private suspend fun readableVolumeKeys(context: Context): List<String>? {
+    if (!currentStorageAccess(context).canRead) return null
+    return timedRead { LocalVolumes(context).mounted().map { it.key } }?.getOrNull()
 }
 
 /** Name of the profile in use as the registry has it now; null for the guest. */
@@ -913,3 +1162,31 @@ private fun entryOf(file: FileRef) = SmbEntry(
     size = file.size,
     modifiedMs = file.modifiedMs,
 )
+
+/** Blocking: lists the folder of [path] on the volume [volumeKey] and picks the next episode in it. */
+private fun nextLocalEpisode(context: Context, volumeKey: String, path: String): Pair<LocalVolume, NextFile>? {
+    val volume = LocalVolumes(context).mounted().firstOrNull { it.key == volumeKey } ?: return null
+    val folder = LocalLister(volume.root).list(path.substringBeforeLast('/', ""))
+    return nextEpisodeFile(path.substringAfterLast('/'), folder)?.let { volume to it }
+}
+
+/**
+ * What the player needs for "Next episode" outside the library: the file on screen and the next one. Their
+ * references are placeholders that never reach the history: the switch goes through the file itself.
+ */
+private fun fileEpisodes(current: SmbEntry, next: NextFile, fmt: FormatStrings): PlayerEpisodes {
+    fun episode(season: Int, number: Int?, file: FileRef) = EpisodeUi(
+        ref = MediaRef("", "", UserMediaType.EPISODE),
+        season = season, episode = number, code = Formats.code(season, number, fmt),
+        title = null, overview = null, stillUrl = null, file = file, fraction = null, watched = false,
+    )
+    val playing = episode(next.season, null, FileRef(current.path, current.size, current.modifiedMs))
+    val following = episode(next.season, next.episode, FileRef(next.entry.path, next.entry.size, next.entry.modifiedMs))
+    return PlayerEpisodes(
+        seasons = listOf(SeasonUi(next.season, null, listOf(playing, following))),
+        seasonIndex = 0,
+        episodeIndex = 0,
+        next = following,
+        fallbackImageUrl = null,
+    )
+}

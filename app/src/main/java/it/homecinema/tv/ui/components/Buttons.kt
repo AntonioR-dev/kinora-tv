@@ -140,9 +140,11 @@ fun ChromePillButton(
     @DrawableRes icon: Int?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     Button(
         onClick = onClick,
+        enabled = enabled,
         modifier = modifier.height(ChromeHeight),
         scale = ButtonDefaults.scale(focusedScale = FOCUSED_BUTTON_SCALE),
         glow = ButtonDefaults.glow(),

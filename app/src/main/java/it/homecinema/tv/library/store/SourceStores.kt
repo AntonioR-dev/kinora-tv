@@ -1,5 +1,6 @@
 package it.homecinema.tv.library.store
 
+import it.homecinema.tv.source.LOCAL_ID_PREFIX
 import java.io.File
 import java.io.IOException
 import java.nio.file.AtomicMoveNotSupportedException
@@ -15,8 +16,8 @@ import kotlinx.coroutines.withContext
  *
  * One source owns the files at the top of [dir] (`library.json`, `meta-*.json`): the library saved before
  * sources had a folder each, which stays where it is. Every other source uses `sources/<id>/`. The owner is
- * decided once and written to `legacy-owner`: the source recorded in `library.json`, else the first source
- * asked for. It does not change afterwards, even when the owner's library is removed.
+ * decided once and written to `legacy-owner`: the source recorded in `library.json`, else the first network
+ * source asked for (a local one never existed before the folders). It does not change afterwards, even when the owner's library is removed.
  *
  * One instance per file (each store serializes its own writes), so keep a single [SourceStores] per process.
  */
@@ -85,6 +86,7 @@ class SourceStores(private val dir: File) {
 
     /** Called under [lock]. */
     private suspend fun ownsLegacy(sourceId: String): Boolean {
+        if (sourceId.startsWith(LOCAL_ID_PREFIX)) return false
         owner?.let {
             if (!ownerSaved) save(it)
             return it == sourceId

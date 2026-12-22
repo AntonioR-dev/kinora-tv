@@ -14,6 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -26,12 +27,17 @@ import it.homecinema.tv.data.smb.SmbStage
 import it.homecinema.tv.data.smb.smbErrorMessage
 import it.homecinema.tv.data.smb.smbLogDescription
 import it.homecinema.tv.library.model.ScanStatus
+import it.homecinema.tv.source.LocalBackend
+import it.homecinema.tv.source.LocalSource
 import it.homecinema.tv.source.SavedSource
 import it.homecinema.tv.ui.components.ConfirmDialog
 import it.homecinema.tv.ui.components.InitialFocus
 import it.homecinema.tv.ui.components.MenuRow
 import it.homecinema.tv.ui.components.ScreenScaffold
 import it.homecinema.tv.ui.components.SecondaryText
+import it.homecinema.tv.ui.explorer.localName
+import it.homecinema.tv.ui.explorer.timedRead
+import it.homecinema.tv.ui.explorer.volumeName
 import it.homecinema.tv.ui.theme.Light
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -77,6 +83,18 @@ private suspend fun check(server: SmbServer): Verify {
     }
 }
 
+/** Access, drive and a listing of the folder; no scan is started. */
+private suspend fun checkLocal(backend: LocalBackend, source: LocalSource): Verify {
+    val result = timedRead {
+        backend.ensureAvailable(source)
+        backend.lister(source).list(source.folder).size
+    } ?: return Verify.Failed(R.string.local_folder_unreadable)
+    return result.fold(
+        onSuccess = { Verify.Ok(it) },
+        onFailure = { Verify.Failed(backend.problem(it).message) },
+    )
+}
+
 /**
  * One saved source (from the source list or the Network screen). [profileName] null = the guest.
  * [movies]/[shows]: what its saved library holds. [otherUsers] is asked when "Remove" is chosen: the names of the
@@ -96,12 +114,18 @@ fun SourceDetailScreen(
     withPassword: suspend () -> SmbServer?,
     otherUsers: suspend () -> List<String>,
     onUse: () -> Unit,
-    onChangeFolder: (SmbServer) -> Unit,
+    onChangeFolder: () -> Unit,
     onRemove: () -> Unit,
     onOpen: ((SmbServer) -> Unit)?,
 ) {
     val server = source.server
-    val actions = sourceActions(server != null, guest = profileName == null, browsable = onOpen != null)
+    val local = source.local
+    val context = LocalContext.current.applicationContext
+    val actions = sourceActions(
+        usable = server != null || local != null,
+        guest = profileName == null,
+        browsable = onOpen != null,
+    )
     var last by rememberSaveable { mutableStateOf<SourceAction?>(null) }
     var verify by remember { mutableStateOf<Verify>(Verify.Idle) }
     var verifying by remember { mutableStateOf<Job?>(null) }
@@ -110,7 +134,7 @@ fun SourceDetailScreen(
     val scope = rememberCoroutineScope()
     val requesters = remember { SourceAction.entries.associateWith { FocusRequester() } }
     val focused = sourceActionFocus(actions, inUse, last)
-    val name = server?.let(::folderName) ?: source.type
+    val name = server?.let(::folderName) ?: local?.let { localName(it) } ?: source.type
 
     fun row(action: SourceAction) = Modifier.focusRequester(requesters.getValue(action))
 
@@ -118,8 +142,12 @@ fun SourceDetailScreen(
         if (verify == Verify.Running) return
         verify = Verify.Running
         verifying = scope.launch {
-            val full = withPassword()
-            val result = if (full == null) Verify.Failed(R.string.error_generic) else check(full)
+            val result = if (local != null) {
+                checkLocal(LocalBackend(context), local)
+            } else {
+                val full = withPassword()
+                if (full == null) Verify.Failed(R.string.error_generic) else check(full)
+            }
             // A cancelled check says nothing.
             ensureActive()
             verify = result
@@ -134,7 +162,9 @@ fun SourceDetailScreen(
 
     ScreenScaffold(name) {
         Text(
-            server?.let(::sourcePath) ?: stringResource(R.string.source_unsupported),
+            server?.let(::sourcePath)
+                ?: local?.let { localFolderPath(volumeName(it.volumeId, it.volumeLabel), it.folder) }
+                ?: stringResource(R.string.source_unsupported),
             style = MaterialTheme.typography.bodyLarge,
             color = Light,
         )
@@ -182,7 +212,7 @@ fun SourceDetailScreen(
                     stringResource(R.string.network_change_folder),
                     {
                         last = action
-                        server?.let(onChangeFolder)
+                        onChangeFolder()
                     },
                     row(action),
                 )
@@ -224,7 +254,7 @@ fun SourceDetailScreen(
         }
         ConfirmDialog(
             title = stringResource(R.string.source_remove_title, name),
-            body = removeBody(users, server),
+            body = removeBody(users, server, local != null),
             confirm = stringResource(R.string.remove),
             cancel = stringResource(R.string.cancel),
             onConfirm = {
@@ -239,12 +269,13 @@ fun SourceDetailScreen(
 
 /** What removing does, and to whom. */
 @Composable
-private fun removeBody(users: List<String>, server: SmbServer?): String {
+private fun removeBody(users: List<String>, server: SmbServer?, local: Boolean): String {
     val names = joinNames(users, stringResource(R.string.source_names_and))
     return listOfNotNull(
         if (users.isEmpty()) null else pluralStringResource(R.plurals.source_remove_used_by, users.size, names),
         stringResource(R.string.source_remove_kept),
         server?.let { stringResource(R.string.source_remove_files) },
+        if (local) stringResource(R.string.source_remove_files_drive) else null,
         // A guest login has no password to delete.
         server?.takeUnless { it.guest }?.let { stringResource(R.string.source_remove_password) },
     ).joinToString(" ")

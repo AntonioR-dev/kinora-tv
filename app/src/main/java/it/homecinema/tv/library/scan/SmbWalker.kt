@@ -2,11 +2,13 @@ package it.homecinema.tv.library.scan
 
 import android.util.Log
 import it.homecinema.tv.BuildConfig
+import it.homecinema.tv.library.model.ListingTimedOut
 import it.homecinema.tv.library.model.RemoteEntry
 import it.homecinema.tv.library.model.RemoteLister
 import it.homecinema.tv.library.model.ScannedFile
 import it.homecinema.tv.library.model.TopEntry
 import it.homecinema.tv.library.model.WalkResult
+import it.homecinema.tv.source.SourceUnavailable
 import java.io.IOException
 import java.util.Locale
 import kotlin.coroutines.cancellation.CancellationException
@@ -61,7 +63,9 @@ class SmbWalker(private val lister: RemoteLister, private val maxDepth: Int = 4)
         val children = try {
             lister.list(folder.path)
         } catch (e: Exception) {
+            // A source that went away or stopped answering fails the whole scan.
             if (e is CancellationException || e is InterruptedException) throw e
+            if (e is ListingTimedOut || e is SourceUnavailable) throw e
             failed += folder.path
             return
         }

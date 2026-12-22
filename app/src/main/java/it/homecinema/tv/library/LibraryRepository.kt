@@ -1,7 +1,9 @@
 package it.homecinema.tv.library
 
 import android.util.Log
+import it.homecinema.tv.data.local.StorageAccess
 import it.homecinema.tv.library.model.Library
+import it.homecinema.tv.library.model.WalkResult
 import it.homecinema.tv.library.model.RemoteEntry
 import it.homecinema.tv.library.model.RemoteLister
 import it.homecinema.tv.library.model.ScanStatus
@@ -11,8 +13,12 @@ import it.homecinema.tv.library.scan.SmbWalker
 import it.homecinema.tv.library.store.LibraryMerger
 import it.homecinema.tv.library.store.LibraryStore
 import it.homecinema.tv.library.tmdb.MetadataEnricher
+import it.homecinema.tv.source.ACCESS_REDUCED
 import it.homecinema.tv.source.LibrarySource
+import it.homecinema.tv.source.LocalSource
 import it.homecinema.tv.source.ScanAccess
+import it.homecinema.tv.source.SourceUnavailable
+import it.homecinema.tv.source.UNSTABLE_LISTING
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.cancellation.CancellationException
@@ -21,6 +27,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -75,11 +82,19 @@ class LibraryRepository(
     /** The last deletion asked for by [clear]; the next activation or refresh waits for it. */
     private var clearing: Job? = null
 
-    /** Held for the length of a folder walk, so a new one starts only after a cancelled one has stopped listing. */
-    private val walkLock = Mutex()
+    /**
+     * Held for the length of a folder walk, so a new one starts only after a cancelled one has stopped listing. The
+     * network sources share a session, hence one lock; each local source has its own, so that a hung drive does not
+     * block the others.
+     */
+    private val networkWalkLock = Mutex()
+    private val localWalkLocks = ConcurrentHashMap<String, Mutex>()
 
     /** Sources whose last scan could not read the folder at all. */
     private val unreadSources: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+    /** The wait for [scanAgainLater]. Written under [epochLock]. */
+    private var laterScan: Job? = null
 
     /** A rematch requested while a refresh or another rematch was running; run when that one ends. Written under [epochLock]. */
     private val pendingRematch = AtomicBoolean(false)
@@ -127,18 +142,56 @@ class LibraryRepository(
      * NO_KEY/PENDING/ERROR items anyway.
      * [force] also retries the NOT_FOUND and ERROR items.
      */
-    fun refresh(source: LibrarySource, force: Boolean = false, restart: Boolean = false): Job = synchronized(epochLock) {
+    fun refresh(
+        source: LibrarySource,
+        force: Boolean = false,
+        restart: Boolean = false,
+        /** The drive of a local source has just been connected: its index may still be incomplete. */
+        mounted: Boolean = false,
+    ): Job = synchronized(epochLock) {
         if (restart || active?.sameAccess(source) != true) {
             switchLocked(source)
-            return@synchronized launchRefresh(source, force)
+            return@synchronized launchRefresh(source, force, mounted = mounted)
         }
+        refreshLocked(source, force, mounted = mounted)
+    }
+
+    /** Called under [epochLock], for the active source: a running refresh wins, a running rematch gives way. */
+    private fun refreshLocked(
+        source: LibrarySource,
+        force: Boolean,
+        deferred: Boolean = false,
+        mounted: Boolean = false,
+    ): Job {
         val running = current
         if (running?.isActive == true) {
-            if (!currentIsRematch) return@synchronized DONE
+            if (!currentIsRematch) return DONE
             running.cancel()
             pendingRematch.set(false)
         }
-        launchRefresh(source, force)
+        return launchRefresh(source, force, deferred, mounted)
+    }
+
+    /**
+     * With limited access the list of videos is the system's index, which may not be ready just after a drive is
+     * connected: files are only removed by a scan made [INDEX_DELAY_MS] later, and a first scan of the drive is
+     * repeated then, to find what was missing.
+     */
+    private fun scanAgainLater(source: LibrarySource, myEpoch: Int) {
+        ifCurrent(myEpoch) {
+            laterScan?.cancel()
+            laterScan = scope.launch {
+                delay(INDEX_DELAY_MS)
+                // A refresh still running (matching, for instance) would make this one be ignored.
+                while (true) {
+                    val running = synchronized(epochLock) {
+                        current?.takeIf { epoch == myEpoch && it.isActive && !currentIsRematch }
+                    } ?: break
+                    running.join()
+                }
+                ifCurrent(myEpoch) { refreshLocked(source, force = false, deferred = true) }
+            }
+        }
     }
 
     /**
@@ -184,14 +237,21 @@ class LibraryRepository(
 
     /**
      * For `MainActivity.onStart`: refreshes only if the last attempt or the last scan is older than
-     * [maxAgeMs]. Without an active source (first launch) it does nothing: [activate] takes care of that.
+     * [maxAgeMs], or at once if a local source could not be read (the drive may have been connected, or the access
+     * granted, in the meantime) or was read with limited access and now all files can be. Without an active source (first launch) it does nothing: [activate] takes care of that.
      */
     fun refreshIfStale(maxAgeMs: Long = STALE_MS): Job? = synchronized(epochLock) {
         // Checked and started in one step: the source cannot change in between.
         val source = active ?: return@synchronized null
         val scanned = _library.value?.takeIf { it.sourceId == source.id }?.lastScanMs ?: 0L
-        if (clock() - maxOf(scanned, lastAttemptMs[source.id] ?: 0L) < maxAgeMs) return@synchronized null
-        refresh(source)
+        // A local library that could not be read, or that was built seeing less than can be seen now.
+        val retry = source is LocalSource && (
+            _status.value is ScanStatus.Offline ||
+                (_library.value?.scanAccess == StorageAccess.LIMITED.name &&
+                    accessFor(source).accessLevel(source) == StorageAccess.FULL)
+            )
+        if (!retry && clock() - maxOf(scanned, lastAttemptMs[source.id] ?: 0L) < maxAgeMs) return@synchronized null
+        refresh(source, mounted = source is LocalSource && _status.value is ScanStatus.Offline)
     }
 
     /**
@@ -255,17 +315,23 @@ class LibraryRepository(
     }
 
     /** Called under [epochLock]. */
-    private fun launchRefresh(source: LibrarySource, force: Boolean): Job {
+    private fun launchRefresh(
+        source: LibrarySource,
+        force: Boolean,
+        deferred: Boolean = false,
+        mounted: Boolean = false,
+    ): Job {
         val myEpoch = epoch
         currentIsRematch = false
         val deletion = clearing
-        return scope.launch { runRefresh(source, force, deletion, myEpoch) }.also { current = it }
+        return scope.launch { runRefresh(source, force, deletion, myEpoch, deferred, mounted) }.also { current = it }
     }
 
     // ---- activation ----
 
     private suspend fun runActivation(source: LibrarySource, first: Boolean, deletion: Job?, myEpoch: Int) {
         val me = currentCoroutineContext()[Job]
+        var scannedWith: StorageAccess? = null
         try {
             deletion?.join()
             val store = storeFor(source.id)
@@ -279,7 +345,7 @@ class LibraryRepository(
             val lastScan = saved?.lastScanMs
             val unread = saved?.partialScan == true || source.id in unreadSources
             if (first || unread || lastScan == null || clock() - lastScan >= STALE_MS) {
-                refreshAndStamp(source, force = false, myEpoch)
+                scannedWith = refreshAndStamp(source, force = false, myEpoch)
             } else {
                 synchronized(epochLock) { if (current === me) currentIsRematch = true }
                 doRematch(myEpoch, idleIfNothing = true)
@@ -290,17 +356,26 @@ class LibraryRepository(
             log("activation failed: ${e.javaClass.simpleName}")
             publishStatus(myEpoch, offline(accessFor(source), e))
         } finally {
+            rescanIfAccessGrew(source, scannedWith, myEpoch, me)
             startQueuedRematch(myEpoch, me)
         }
     }
 
     // ---- refresh ----
 
-    private suspend fun runRefresh(source: LibrarySource, force: Boolean, deletion: Job?, myEpoch: Int) {
+    private suspend fun runRefresh(
+        source: LibrarySource,
+        force: Boolean,
+        deletion: Job?,
+        myEpoch: Int,
+        deferred: Boolean,
+        mounted: Boolean,
+    ) {
         val me = currentCoroutineContext()[Job]
+        var scannedWith: StorageAccess? = null
         try {
             deletion?.join()
-            refreshAndStamp(source, force, myEpoch)
+            scannedWith = refreshAndStamp(source, force, myEpoch, deferred, mounted)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -308,13 +383,34 @@ class LibraryRepository(
             log("refresh failed: ${e.javaClass.simpleName}")
             publishStatus(myEpoch, offline(accessFor(source), e))
         } finally {
+            rescanIfAccessGrew(source, scannedWith, myEpoch, me)
             startQueuedRematch(myEpoch, me)
         }
     }
 
-    private suspend fun refreshAndStamp(source: LibrarySource, force: Boolean, myEpoch: Int) {
+    /**
+     * "All files" may be granted while a run is going on, when a new refresh is ignored: if the run [me] scanned with
+     * limited access ([scannedWith]) and ends with full access, one more follows.
+     */
+    private fun rescanIfAccessGrew(source: LibrarySource, scannedWith: StorageAccess?, myEpoch: Int, me: Job?) {
+        if (scannedWith != StorageAccess.LIMITED) return
+        synchronized(epochLock) {
+            if (epoch != myEpoch || current !== me || accessFor(source).accessLevel(source) != StorageAccess.FULL) return
+            // The refresh matches everything pending too.
+            pendingRematch.set(false)
+            launchRefresh(source, force = false)
+        }
+    }
+
+    private suspend fun refreshAndStamp(
+        source: LibrarySource,
+        force: Boolean,
+        myEpoch: Int,
+        deferred: Boolean = false,
+        mounted: Boolean = false,
+    ): StorageAccess? {
         try {
-            doRefresh(source, force, myEpoch)
+            return doRefresh(source, force, myEpoch, deferred, mounted)
         } finally {
             // A run that was superseded says nothing about when the source was last tried.
             ifCurrent(myEpoch) { lastAttemptMs[source.id] = clock() }
@@ -381,7 +477,14 @@ class LibraryRepository(
         }
     }
 
-    private suspend fun doRefresh(source: LibrarySource, force: Boolean, myEpoch: Int) {
+    /** The access the folder was walked with; null if it was not, or the source has no levels. */
+    private suspend fun doRefresh(
+        source: LibrarySource,
+        force: Boolean,
+        myEpoch: Int,
+        deferred: Boolean,
+        mounted: Boolean,
+    ): StorageAccess? {
         val sourceId = source.id
         publishStatus(myEpoch, ScanStatus.Scanning(0))
         val store = storeFor(sourceId)
@@ -393,7 +496,7 @@ class LibraryRepository(
         previous?.let { old ->
             val local = enricher.localize(old)
             if (local != old) {
-                if (!publishLibrary(myEpoch, store, local)) return
+                if (!publishLibrary(myEpoch, store, local)) return null
                 previous = local
             }
         }
@@ -403,24 +506,38 @@ class LibraryRepository(
         // 1) folder walk. If the root cannot be read, the saved library stays as it is.
         val t0 = System.nanoTime()
         val access = accessFor(source)
-        val walk = try {
-            walkLock.withLock {
-                withContext(ioDispatcher) {
-                    ensureActive()
-                    access.ensureAvailable(source)
-                    val lister = access.lister(source)
-                    // The walk blocks and does not see cancellation by itself: checked before every listing.
-                    val whileActive = object : RemoteLister {
-                        override fun list(path: String): List<RemoteEntry> {
-                            ensureActive()
-                            return lister.list(path)
-                        }
-                    }
-                    SmbWalker(whileActive).walk(source.rootPath) { folders ->
-                        publishStatus(myEpoch, ScanStatus.Scanning(folders))
-                    }
+        suspend fun scan(): Scan {
+            val (walk, level) = walk(source, access, previous, myEpoch)
+            log("walk: entries=${walk.entries.size} unreadable=${walk.failedDirs.size} time_ms=${ms(t0)}")
+
+            // 2) classification, merge
+            val t1 = System.nanoTime()
+            val recognized = withContext(defaultDispatcher) { FolderClassifier.classify(walk.entries, currentYear()) }
+            log("classification: items=${recognized.size} time_ms=${ms(t1)}")
+            val merged = LibraryMerger.merge(previous, sourceId, walk, recognized, clock())
+            return Scan(level, merged.copy(library = merged.library.copy(scanAccess = level?.name)))
+        }
+
+        val merged = try {
+            var scanned = scan()
+            // A failing drive can list less than it holds without any error: a local library only loses files if
+            // a second look, a moment later, says the same.
+            if (source is LocalSource && missingFiles(previous, scanned.merged.library).isNotEmpty()) {
+                // Not for the later scan itself, nor when the user asks for a refresh.
+                if (scanned.level == StorageAccess.LIMITED && !deferred && !force) {
+                    publishStatus(myEpoch, ScanStatus.Done(clock(), 0, 0))
+                    scanAgainLater(source, myEpoch)
+                    return scanned.level
                 }
+                delay(CONFIRM_DELAY_MS)
+                val again = scan()
+                val missing = missingFiles(previous, again.merged.library)
+                if (missing.isNotEmpty() && missing != missingFiles(previous, scanned.merged.library)) {
+                    throw SourceUnavailable(UNSTABLE_LISTING)
+                }
+                scanned = again
             }
+            scanned.merged
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -429,17 +546,16 @@ class LibraryRepository(
                 unreadSources += source.id
                 _status.value = offline(access, e)
             }
-            return
+            return null
         }
         ifCurrent(myEpoch) { unreadSources -= source.id }
-        log("walk: entries=${walk.entries.size} unreadable=${walk.failedDirs.size} time_ms=${ms(t0)}")
 
-        // 2) classification, merge, save
-        val t1 = System.nanoTime()
-        val recognized = withContext(defaultDispatcher) { FolderClassifier.classify(walk.entries, currentYear()) }
-        log("classification: items=${recognized.size} time_ms=${ms(t1)}")
-        val merged = LibraryMerger.merge(previous, sourceId, walk, recognized, clock())
-        if (!publishLibrary(myEpoch, store, merged.library)) return
+        val level = merged.library.scanAccess?.let(StorageAccess::valueOf)
+        if (!publishLibrary(myEpoch, store, merged.library)) return level
+        // The index of a drive just connected, or never scanned, may have listed only part of it.
+        if (source is LocalSource && level == StorageAccess.LIMITED && !deferred && (mounted || previous == null)) {
+            scanAgainLater(source, myEpoch)
+        }
         log(
             "merge: movies=${merged.library.movies.size} shows=${merged.library.shows.size} " +
                 "added=${merged.added} removed=${merged.removed}",
@@ -458,7 +574,7 @@ class LibraryRepository(
             onUpdate = { lib -> publishLibrary(myEpoch, store, lib) },
         )
         log("matching: items=$requestedItems tmdb=${result.availability} time_ms=${ms(t2)}")
-        if (!publishLibrary(myEpoch, store, result.library)) return
+        if (!publishLibrary(myEpoch, store, result.library)) return level
         ifCurrent(myEpoch) { _tmdb.value = result.availability }
         publishStatus(myEpoch, ScanStatus.Done(clock(), merged.added, merged.removed))
         log("done: movies=${result.library.movies.size} shows=${result.library.shows.size} total_time_ms=${ms(t0)}")
@@ -475,7 +591,55 @@ class LibraryRepository(
                 }
             }
         }
+        return level
     }
+
+    /** One blocking walk of [source], with the checks that make it believable. */
+    private suspend fun walk(
+        source: LibrarySource,
+        access: ScanAccess,
+        previous: Library?,
+        myEpoch: Int,
+    ): Pair<WalkResult, StorageAccess?> {
+        val lock = if (source is LocalSource) localWalkLocks.getOrPut(source.id) { Mutex() } else networkWalkLock
+        return lock.withLock {
+            withContext(ioDispatcher) {
+                ensureActive()
+                access.ensureAvailable(source)
+                val level = access.accessLevel(source)
+                if (previous?.scanAccess == StorageAccess.FULL.name && level == StorageAccess.LIMITED) {
+                    throw SourceUnavailable(ACCESS_REDUCED)
+                }
+                val lister = access.lister(source)
+                // The walk blocks and does not see cancellation by itself: checked before every listing.
+                val whileActive = object : RemoteLister {
+                    override fun list(path: String): List<RemoteEntry> {
+                        ensureActive()
+                        return lister.list(path)
+                    }
+                }
+                val walked = SmbWalker(whileActive).walk(source.rootPath) { folders ->
+                    publishStatus(myEpoch, ScanStatus.Scanning(folders))
+                }
+                // A drive or a permission lost on the way leaves folders out without any error.
+                access.ensureAvailable(source)
+                if (level == StorageAccess.FULL && access.accessLevel(source) != level) {
+                    throw SourceUnavailable(ACCESS_REDUCED)
+                }
+                walked to level
+            }
+        }
+    }
+
+    private class Scan(val level: StorageAccess?, val merged: LibraryMerger.Result)
+
+    private fun Library.filePaths(): Set<String> =
+        movies.flatMapTo(HashSet()) { movie -> movie.files.map { it.path } } +
+            shows.flatMap { show -> show.episodes.map { it.file.path } }
+
+    /** The files of [previous] that [next] no longer has. */
+    private fun missingFiles(previous: Library?, next: Library): Set<String> =
+        previous?.filePaths().orEmpty() - next.filePaths()
 
     /** Saves to [store] and publishes, unless the source changed in the meantime. false = discarded. */
     private suspend fun publishLibrary(myEpoch: Int, store: LibraryStore, library: Library): Boolean = stateLock.withLock {
@@ -527,6 +691,10 @@ class LibraryRepository(
     private companion object {
         const val TAG = "FilmLibrary"
         const val STALE_MS = 15L * 60 * 1000
+        /** Before a second listing confirms that files are gone. */
+        const val CONFIRM_DELAY_MS = 1_500L
+        /** Time given to the system's media index after a drive is mounted. */
+        const val INDEX_DELAY_MS = 30_000L
         val DONE: Job = Job().apply { complete() }
     }
 }

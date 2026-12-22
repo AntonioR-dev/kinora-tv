@@ -30,8 +30,9 @@ import it.homecinema.tv.ui.theme.Light
 
 private const val UPDATE_ROW = 0
 private const val SOURCE_ROW = 1
-private const val NETWORK_ROW = 2
-private const val EXTERNAL_ROW = 3
+private const val LOCAL_ROW = 2
+private const val NETWORK_ROW = 3
+private const val EXTERNAL_ROW = 4
 
 /**
  * Settings > Library, for every profile and the guest: state of the library, update on demand, its source, the
@@ -47,10 +48,11 @@ fun LibraryScreen(
     shows: Int,
     onUpdate: () -> Unit,
     onSource: () -> Unit,
+    onLocal: () -> Unit,
     onNetwork: () -> Unit,
     onExternal: () -> Unit,
 ) {
-    val requesters = remember { List(4) { FocusRequester() } }
+    val requesters = remember { List(5) { FocusRequester() } }
     // The row that had the last OK: Back from its screen returns to it.
     var opened by rememberSaveable { mutableIntStateOf(UPDATE_ROW) }
     val hasSource = sourceName != null
@@ -121,6 +123,14 @@ fun LibraryScreen(
             },
             Modifier.focusRequester(requesters[SOURCE_ROW]),
             value = sourceName ?: stringResource(R.string.source_none),
+        )
+        MenuRow(
+            stringResource(R.string.local_library),
+            {
+                opened = LOCAL_ROW
+                onLocal()
+            },
+            Modifier.focusRequester(requesters[LOCAL_ROW]),
         )
         MenuRow(
             stringResource(R.string.network),

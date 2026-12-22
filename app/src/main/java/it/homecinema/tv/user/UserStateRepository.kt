@@ -170,9 +170,15 @@ class UserStateRepository(
         }
     }
 
-    /** Remembers the audio language and subtitles chosen for a movie or show ([itemKey]). */
+    /** [reportPosition] for a file outside the library ([key] = `MediaKeys.file`). */
+    fun reportFilePosition(key: String, positionMs: Long, durationMs: Long) {
+        val now = clock()
+        mutate { it.withFilePosition(key, positionMs, durationMs, now) }
+    }
+
+    /** Remembers the audio language and subtitles chosen for a movie or show, or for a file outside the library. */
     fun setTracks(itemKey: String, choice: TrackChoice) {
-        mutate { s -> s.copy(tracks = s.tracks + (itemKey to choice)) }
+        mutate { it.withTracks(itemKey, choice) }
     }
 
     override fun clearProgress(mediaKey: String) {

@@ -16,5 +16,6 @@ class SmbMediaAccess : MediaAccess {
             factory = SmbDataSource.Factory(source.server),
             readChapters = { SmbChapterReader.readChapters(source.server, path) },
         )
+        is LocalSource -> error("not a network source")
     }
 }

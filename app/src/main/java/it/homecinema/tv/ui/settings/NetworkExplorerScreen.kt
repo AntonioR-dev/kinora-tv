@@ -6,7 +6,6 @@ import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,13 +21,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
@@ -44,12 +41,13 @@ import it.homecinema.tv.data.smb.SmbServer
 import it.homecinema.tv.data.smb.SmbStage
 import it.homecinema.tv.data.smb.smbErrorMessage
 import it.homecinema.tv.data.smb.smbLogDescription
-import it.homecinema.tv.ui.components.ChromePillButton
-import it.homecinema.tv.ui.components.ConfirmDialog
 import it.homecinema.tv.ui.components.MenuRow
+import it.homecinema.tv.ui.explorer.ExplorerSubtitle
+import it.homecinema.tv.ui.explorer.UseFolderButton
+import it.homecinema.tv.ui.explorer.UseFolderButtonSlot
+import it.homecinema.tv.ui.explorer.UseFolderDialog
 import it.homecinema.tv.ui.components.ScreenScaffold
 import it.homecinema.tv.ui.components.SecondaryText
-import it.homecinema.tv.ui.theme.ChromeHeight
 import it.homecinema.tv.ui.theme.Light
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
@@ -76,6 +74,8 @@ fun NetworkExplorerScreen(
     login: SmbLogin,
     browser: SmbBrowser,
     saved: SmbServer?,
+    /** The source in use when it is not a network folder; null otherwise. */
+    otherCurrent: FolderPlace?,
     /** Null for the guest. */
     profileName: String?,
     saveFailed: Boolean,
@@ -188,30 +188,17 @@ fun NetworkExplorerScreen(
                     SecondaryText(stringResource(R.string.explorer_shares) + " · " + content.shares.size)
                 }
             } else {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    SecondaryText(
-                        Breadcrumb.of(hostLabel, nav.share, nav.path).joinToString(" › "),
-                        modifier = Modifier.weight(1f, fill = false),
-                        overflow = TextOverflow.StartEllipsis,
-                    )
-                    if (content is Content.Folders) {
-                        val s = content.listing.summary
-                        SecondaryText(
-                            "  ·  " + pluralStringResource(R.plurals.explorer_folders, s.folders, s.folders) + " · " +
-                                pluralStringResource(R.plurals.explorer_videos, s.videos, s.videos),
-                        )
-                    }
-                }
+                ExplorerSubtitle(
+                    Breadcrumb.of(hostLabel, nav.share, nav.path),
+                    (content as? Content.Folders)?.listing?.summary,
+                )
             }
         },
     ) {
-        val action = useFolderAction(saved, candidate())
+        val action = useFolderAction(saved, candidate(), otherSource = otherCurrent != null)
         if (!nav.isShareList && content is Content.Folders) {
-            ChromePillButton(
-                text = stringResource(
-                    if (action == UseFolderAction.NONE) R.string.explorer_current_folder else R.string.explorer_use_folder,
-                ),
-                icon = R.drawable.ic_check,
+            UseFolderButton(
+                action = action,
                 onClick = {
                     when (action) {
                         UseFolderAction.SAVE -> save()
@@ -221,10 +208,8 @@ fun NetworkExplorerScreen(
                 },
                 modifier = Modifier.focusRequester(topFocus),
             )
-            Spacer(Modifier.height(12.dp))
         } else if (!nav.isShareList) {
-            // Keeps the button's slot while a level loads: no layout shift.
-            Spacer(Modifier.height(ChromeHeight + 12.dp))
+            UseFolderButtonSlot()
         }
         if (saveFailed) {
             Text(
@@ -294,25 +279,20 @@ fun NetworkExplorerScreen(
             confirmReplace = false
             runCatching { topFocus.requestFocus() }
         }
-        // Both are there whenever the dialog is: replacing means that a folder is saved and another one is shown.
-        val folder = Breadcrumb.of(hostLabel, nav.share, nav.path).joinToString(" › ")
-        val current = saved?.let(::folderName).orEmpty()
-        val currentHost = saved?.host.orEmpty()
-        ConfirmDialog(
-            title = stringResource(R.string.use_folder_title),
-            body = if (profileName == null) {
-                stringResource(R.string.use_folder_body_guest, folder, current, currentHost)
-            } else {
-                stringResource(R.string.use_folder_body, profileName, folder, current, currentHost)
-            },
-            confirm = stringResource(R.string.use_folder_yes),
-            cancel = stringResource(R.string.cancel),
-            onConfirm = {
-                confirmReplace = false
-                save()
-            },
-            onCancel = ::cancel,
-        )
+        // There whenever the dialog is: replacing means that another source is in use.
+        val replaced = saved?.let { FolderPlace(folderName(it), it.host) } ?: otherCurrent
+        if (replaced != null) {
+            UseFolderDialog(
+                folder = Breadcrumb.of(hostLabel, nav.share, nav.path).joinToString(" › "),
+                current = replaced,
+                profileName = profileName,
+                onConfirm = {
+                    confirmReplace = false
+                    save()
+                },
+                onCancel = ::cancel,
+            )
+        }
     }
 
     if (enterShare) {

@@ -14,6 +14,8 @@ data class Chapter(val startMs: Long, val endMs: Long?, val name: String?)
  * cluster) and parses it from a single capped read. Never throws: anything unexpected gives an empty list.
  */
 object MkvChapters {
+    private val EXTENSIONS = listOf(".mkv", ".mka", ".webm")
+
     private const val HEAD_BYTES = 64 * 1024
     private const val CHAPTERS_MAX_BYTES = 256 * 1024
     private const val MAX_DEPTH = 8
@@ -37,6 +39,9 @@ object MkvChapters {
     private const val ID_ATOM_ENABLED = 0x4598L
     private const val ID_DISPLAY = 0x80L
     private const val ID_CHAP_STRING = 0x85L
+
+    /** True for the file names whose chapters can be read. */
+    fun appliesTo(path: String): Boolean = EXTENSIONS.any { path.endsWith(it, ignoreCase = true) }
 
     fun read(reader: ByteReader, fileSize: Long): List<Chapter> =
         try {

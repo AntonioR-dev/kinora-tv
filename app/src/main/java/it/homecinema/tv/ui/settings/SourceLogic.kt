@@ -18,15 +18,23 @@ fun sourceLabel(server: SmbServer): String = "${folderName(server)} · ${server.
 
 /**
  * Row of the source list that gets the focus: the one that was opened (coming back), else the source in use,
- * else the first. [ids].size is the "Add" row, the only one when there is no source.
+ * else the first. [ids].size is the "Add local folder" row, the one after it "Add network folder".
  */
 fun sourceListFocus(ids: List<String>, openedId: String?, currentId: String?): Int {
-    if (openedId == ADD_SOURCE) return ids.size
+    if (openedId == ADD_LOCAL) return ids.size
+    if (openedId == ADD_SOURCE) return ids.size + 1
     val opened = ids.indexOf(openedId)
     if (opened >= 0) return opened
     val current = ids.indexOf(currentId)
     return if (current >= 0) current else 0
 }
+
+/** A local folder to display: the volume, then the folders. */
+fun localFolderPath(volumeName: String, folder: String): String =
+    (listOf(volumeName) + folder.split('/').filter { it.isNotEmpty() }).joinToString(" › ")
+
+/** The name of a source and where it is, as in "Films on PC" (both only for display). */
+class FolderPlace(val name: String, val place: String)
 
 /** Where the sign-in takes the login it starts from. */
 sealed interface LoginStart {
@@ -59,8 +67,9 @@ fun loginStart(
     return if (id == null) LoginStart.Empty else LoginStart.Saved(id)
 }
 
-/** Stands for the "Add" row in [sourceListFocus]; no source id looks like this. */
+/** Stand for the "Add" rows in [sourceListFocus]; no source id looks like these. */
 const val ADD_SOURCE = "+"
+const val ADD_LOCAL = "+local"
 
 /** The rows of a source's page, in the order they are shown. */
 enum class SourceAction { USE, CHANGE_FOLDER, VERIFY, REMOVE, OPEN }

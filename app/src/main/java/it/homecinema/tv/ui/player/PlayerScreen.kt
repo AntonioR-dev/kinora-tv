@@ -65,12 +65,14 @@ import it.homecinema.tv.ui.settings.LanguagePrefs
 import it.homecinema.tv.ui.settings.PlaybackPrefs
 import it.homecinema.tv.ui.settings.PlayerPrefs
 import it.homecinema.tv.ui.settings.SubtitlePrefs
+import it.homecinema.tv.user.WatchRules
 import it.homecinema.tv.user.model.TrackChoice
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -113,6 +115,10 @@ private const val SEGMENT_TIMEOUT_MS = 5_000L
  * episode". [onPlayEpisode]: called to switch to another episode (from the tab or at the end of the file); whoever
  * receives it replaces this screen with a new one for that file, so a new player is created.
  * [originalLanguage]: the title's original language according to TMDb, null if unknown.
+ * [removed] emits when the drive holding the file is taken out, and [isRemoved] says whether it is gone (asked at
+ * the start and on a player error). The player is then released at once: [onSaveNow] is called when the last
+ * position has been reported, before the release, and [onRemoved] afterwards with the position that was saved, or
+ * null if none was.
  */
 @Composable
 fun PlayerScreen(
@@ -128,6 +134,10 @@ fun PlayerScreen(
     onPlayEpisode: ((EpisodeUi) -> Unit)? = null,
     segmentQuery: SegmentQuery? = null,
     originalLanguage: String? = null,
+    removed: Flow<Unit>? = null,
+    isRemoved: (suspend () -> Boolean)? = null,
+    onRemoved: (savedMs: Long?) -> Unit = {},
+    onSaveNow: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val activity = LocalActivity.current as ComponentActivity
@@ -142,6 +152,8 @@ fun PlayerScreen(
     // They change on every progress save: always read up to date by the player handlers.
     val latestEpisodes by rememberUpdatedState(episodes)
     val latestPlayEpisode by rememberUpdatedState(onPlayEpisode)
+    val removedCallback by rememberUpdatedState(onRemoved)
+    val saveNowCallback by rememberUpdatedState(onSaveNow)
     // Needed for the format (resizeMode) and subtitles; the view never takes focus.
     var playerView by remember { mutableStateOf<PlayerView?>(null) }
 
@@ -193,6 +205,10 @@ fun PlayerScreen(
             }
     }
 
+    // Once the drive is gone the player is released and must not be touched again.
+    var gone by remember(player) { mutableStateOf(false) }
+    val closer = remember(player) { PlayerCloser() }
+
     /** Hands the subtitle delay to the text renderers (no seek: it takes effect on the next frame). */
     fun sendSubtitleDelay(ms: Int) {
         for (renderer in renderersFactory.textRenderers) {
@@ -218,6 +234,7 @@ fun PlayerScreen(
     // a short file). switching: the switch has already started (a second OK must not repeat it).
     val switch = remember(player) { EpisodeSwitch() }
     fun reportProgress() {
+        if (gone) return
         val callback = progressCallback ?: return
         val duration = player.duration
         if (!readyOnce || duration == C.TIME_UNSET || duration <= 0) return
@@ -305,7 +322,7 @@ fun PlayerScreen(
     LaunchedEffect(player) {
         while (true) {
             delay(PROGRESS_INTERVAL_MS)
-            if (player.isPlaying) reportProgress()
+            if (!gone && player.isPlaying) reportProgress()
         }
     }
 
@@ -328,7 +345,8 @@ fun PlayerScreen(
         var choice: TrackChoice? = null
         val listener = object : Player.Listener {
             override fun onPlayerError(playbackError: PlaybackException) {
-                Log.e(TAG, "player error ${playbackError.errorCodeName}", playbackError)
+                // A local file's cause names the file: only the code is logged.
+                Log.e(TAG, "player error ${playbackError.errorCodeName}", playbackError.takeIf { isRemoved == null })
                 error = playbackError.errorCodeName
             }
 
@@ -480,16 +498,54 @@ fun PlayerScreen(
         PlayerKeyRouter.handler = keyHandler
         player.addListener(listener)
         activity.lifecycle.addObserver(observer)
-        onDispose {
+        var released = false
+        // Returns the position that reached the history, null if none did.
+        fun release(driveGone: Boolean = false): Long? {
+            if (released) return null
+            released = true
             if (PlayerKeyRouter.handler === keyHandler) PlayerKeyRouter.handler = null
             // Leaving the screen while adjusting the delay: it is saved anyway.
             if (ui.delayAdjusting) ui.onSubtitleDelayCommit(ui.subtitleDelayMs)
             activity.lifecycle.removeObserver(observer)
             player.removeListener(listener)
             reportProgress()
+            if (driveGone) saveNowCallback()
+            val saved = savedPosition(
+                hasHistory = progressCallback != null,
+                ready = readyOnce,
+                positionMs = if (switch.finished) player.duration else player.currentPosition,
+                durationMs = player.duration,
+            )
             Log.i(TAG, "player release pos=${player.currentPosition}")
+            media.close()
             player.release()
+            return saved
         }
+        closer.onRemoved = {
+            if (!released) {
+                playerView?.player = null
+                val saved = release(driveGone = true)
+                gone = true
+                removedCallback(saved)
+            }
+        }
+        onDispose {
+            closer.onRemoved = {}
+            release()
+        }
+    }
+
+    // Immediate: the player is released while the removal is being announced, also with the app in the background.
+    LaunchedEffect(player) {
+        withContext(Dispatchers.Main.immediate) { removed?.collect { closer.onRemoved() } }
+    }
+    // A pulled drive can fail the reading before it is announced, or have gone before this screen was listening.
+    LaunchedEffect(player, error) {
+        if (isRemoved?.invoke() == true) closer.onRemoved()
+    }
+    if (gone) {
+        Box(Modifier.fillMaxSize().background(Color.Black))
+        return
     }
 
     // Panel tabs: none for files from the Browser; Info for all the others; Episodes with a series.
@@ -557,6 +613,18 @@ fun PlayerScreen(
             view.subtitleView?.alpha = if (panelOpen) 0f else 1f
         }
     }
+}
+
+/** The position that [positionMs] left in the history, to tell the user; null if none. */
+fun savedPosition(hasHistory: Boolean, ready: Boolean, positionMs: Long, durationMs: Long): Long? {
+    if (!hasHistory || !ready || durationMs <= 0) return null
+    val outcome = WatchRules.onPosition(positionMs.coerceIn(0L, durationMs), durationMs)
+    return (outcome as? WatchRules.Outcome.Keep)?.positionMs
+}
+
+/** Releases the player before its screen goes away: set while there is a player to release. */
+private class PlayerCloser {
+    var onRemoved: () -> Unit = {}
 }
 
 /** State of the switch to another episode (see [PlayerScreen]). */

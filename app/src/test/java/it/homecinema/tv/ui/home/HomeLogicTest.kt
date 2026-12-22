@@ -268,7 +268,9 @@ class HomeLogicTest {
         assertNull(CompactStatus.of(ScanStatus.Done(0, 1, 0), ok))
         assertEquals(CompactStatus.Scanning, CompactStatus.of(ScanStatus.Scanning(3), TmdbAvailability.NO_KEY))
         assertEquals(CompactStatus.Matching(4, 63), CompactStatus.of(ScanStatus.Matching(4, 63), ok))
-        assertEquals(CompactStatus.Offline, CompactStatus.of(ScanStatus.Offline(0, 0, SourceProblem.Kind.SERVER), ok))
+        SourceProblem.Kind.entries.forEach {
+            assertEquals(CompactStatus.Offline(it), CompactStatus.of(ScanStatus.Offline(0, 0, it), ok))
+        }
         assertEquals(CompactStatus.Tmdb(TmdbAvailability.INVALID_KEY), CompactStatus.of(ScanStatus.Idle, TmdbAvailability.INVALID_KEY))
     }
 }

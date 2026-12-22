@@ -89,4 +89,11 @@ class ExplorerLogicTest {
         assertFalse(other.guest)
         assertTrue(LoginFields.forHost("pc", server(guest = true)).guest)
     }
+
+    @Test
+    fun `a source of another type in use is replaced only after asking`() {
+        val candidate = SmbServer("pc", "video", "films", "", "", "", guest = true)
+        assertEquals(UseFolderAction.CONFIRM_REPLACE, useFolderAction(null, candidate, otherSource = true))
+        assertEquals(UseFolderAction.NONE, useFolderAction(null, null, otherSource = true))
+    }
 }

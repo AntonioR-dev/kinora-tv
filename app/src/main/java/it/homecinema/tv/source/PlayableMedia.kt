@@ -10,13 +10,15 @@ import it.homecinema.tv.segments.Chapter
 
 /**
  * What the player needs to play one file. [key] is [mediaKeyOf]; [factory] reads [uri].
- * [readChapters] is blocking: call it on an IO thread.
+ * [readChapters] is blocking: call it on an IO thread. [close] closes what [readChapters] has open, from any thread;
+ * the player's own reading is closed by releasing the player.
  */
 class PlayableMedia(
     val key: String,
     val uri: Uri,
     val factory: DataSource.Factory,
     val readChapters: () -> List<Chapter>,
+    val close: () -> Unit = {},
 )
 
 /** Playing a file of a source. */
