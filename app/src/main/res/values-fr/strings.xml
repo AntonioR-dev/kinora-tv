@@ -39,7 +39,7 @@
     <string name="discovery_running">Recherche…</string>
     <string name="discovery_empty">Aucun serveur trouvé. Vérifiez qu’il est allumé et que le partage de fichiers est activé.</string>
     <string name="discovery_again">Rechercher à nouveau</string>
-    <string name="network_saved">Dossier enregistré</string>
+    <string name="network_saved">Dossiers enregistrés</string>
     <string name="network_saved_empty">Aucun dossier enregistré.</string>
     <string name="network_found">Serveurs trouvés</string>
     <string name="network_manual">Ajouter manuellement</string>
@@ -47,7 +47,6 @@
     <string name="manual_subtitle">Saisissez le nom ou l’adresse IP du serveur</string>
     <string name="host_smb_open">Partage SMB activé</string>
     <string name="open">Ouvrir</string>
-    <string name="verify">Tester la connexion</string>
     <string name="verify_running">Test en cours…</string>
     <plurals name="verify_ok">
         <item quantity="one">Connexion réussie : %1$d élément</item>
@@ -55,8 +54,6 @@
         <item quantity="other">Connexion réussie : %1$d éléments</item>
     </plurals>
     <string name="remove">Supprimer</string>
-    <string name="remove_message">Supprimer le dossier enregistré ? Le mot de passe enregistré sera effacé et vous devrez le saisir à nouveau.</string>
-    <string name="remove_yes">Supprimer et effacer le mot de passe</string>
     <string name="cancel">Annuler</string>
     <string name="login_guest">Se connecter en invité</string>
     <string name="login_connect">Se connecter</string>
@@ -77,9 +74,6 @@
     <string name="explorer_empty">Aucun sous-dossier.</string>
     <string name="explorer_capped">Affichage des %1$d premiers dossiers</string>
     <string name="explorer_enter_share">Saisir le nom du partage</string>
-    <string name="replace_title">Remplacer le dossier de la bibliothèque ?</string>
-    <string name="replace_body">Les films et séries seront réanalysés depuis le nouveau dossier. L’état vu et la progression sont conservés.</string>
-    <string name="replace_yes">Remplacer</string>
     <string name="network_change_folder">Changer de dossier</string>
     <string name="explorer_loading">Chargement…</string>
     <string name="explorer_retry">Réessayer</string>

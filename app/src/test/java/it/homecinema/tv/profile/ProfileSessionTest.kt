@@ -64,6 +64,7 @@ class ProfileSessionTest {
     private val guestChanges = mutableListOf<Boolean>()
     private val data = FakeData()
     private val forgotten = mutableListOf<String>()
+    private val created = mutableListOf<String>()
     private val movie = MediaRef("m:tmdb:603", "m:tmdb:603", UserMediaType.MOVIE, tmdbId = 603)
 
     /** The metadata choice of each profile; the language shown is the choice, else the owner's interface one. */
@@ -93,6 +94,7 @@ class ProfileSessionTest {
             onGuestChanged = { guestChanges += it },
             data = data,
             metadata = metadata,
+            onCreated = { created += it },
             forget = { id ->
                 forgotten += id
                 cache.forget(id)?.close()
@@ -125,6 +127,23 @@ class ProfileSessionTest {
         assertEquals(0, existing.saveCount)
         assertEquals("default", owner.id)
         assertEquals("default", store.saved!!.lastProfileId)
+    }
+
+    @Test fun `every new profile is reported once it is in the registry`() = runTest {
+        val session = session()
+        session.createProfile("Anna", null, "blue")
+        session.createProfile("Bruno", null, "blue")
+        assertNull("refused name", session.createProfile("Anna", null, "blue"))
+
+        assertEquals(listOf("default", "p1"), created)
+    }
+
+    @Test fun `a deletion that left only the source choice behind is swept`() = runTest {
+        store.saved = ProfilesFile(profiles = emptyList(), legacyClaimed = true, nextId = 5)
+        data.keys = listOf("source", "source@p3")
+        session().loadProfiles()
+
+        assertEquals(listOf("p3", "default"), data.deleted)
     }
 
     @Test fun `entering as guest first leaves the existing data for the first profile`() = runTest {

@@ -25,6 +25,8 @@ data class Library(
     val movies: List<MovieItem> = emptyList(),
     val shows: List<ShowItem> = emptyList(),
     val searchCache: Map<String, CachedSearch> = emptyMap(),
+    /** The last scan could not read some folders: the source is rescanned the next time it is activated. */
+    val partialScan: Boolean = false,
 )
 
 @Serializable

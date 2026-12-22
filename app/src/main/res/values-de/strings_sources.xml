@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="source_title">Quelle</string>
+    <string name="source_none">Keine</string>
+    <string name="source_saved">Gespeicherte Quellen</string>
+    <string name="source_for_profile">Gilt für das Profil %1$s</string>
+    <string name="source_for_guest">Gilt für diese Gastsitzung</string>
+    <string name="source_add_network">Netzwerkordner hinzufügen</string>
+    <string name="source_unsupported">In dieser Version nicht nutzbar</string>
+    <string name="source_use">Für dieses Profil nutzen</string>
+    <string name="source_use_guest">Für diese Sitzung nutzen</string>
+    <string name="source_verify">Prüfen</string>
+    <string name="source_in_use">im Profil %1$s aktiv</string>
+    <string name="source_not_in_use">im Profil %1$s nicht aktiv</string>
+    <string name="source_in_use_guest">in dieser Sitzung aktiv</string>
+    <string name="source_not_in_use_guest">in dieser Sitzung nicht aktiv</string>
+    <string name="source_remove_title">„%1$s“ entfernen?</string>
+    <plurals name="source_remove_used_by">
+        <item quantity="one">Das Profil %1$s nutzt sie.</item>
+        <item quantity="other">Die Profile %1$s nutzen sie.</item>
+    </plurals>
+    <string name="source_names_and">%1$s und %2$s</string>
+    <string name="source_remove_kept">Die gespeicherte Mediathek wird gelöscht; Verlauf und Favoriten bleiben.</string>
+    <string name="source_remove_files">Die Dateien auf dem Computer bleiben erhalten.</string>
+    <string name="source_remove_password">Das gespeicherte Passwort wird gelöscht.</string>
+    <string name="error_remove">Die Quelle konnte nicht entfernt werden. Versuche es erneut.</string>
+    <string name="error_use">Die Quelle konnte nicht gewechselt werden. Versuche es erneut.</string>
+    <string name="use_folder_title">Diesen Ordner als Mediathek nutzen?</string>
+    <string name="use_folder_body">Gilt für das Profil %1$s: Filme und Serien werden aus %2$s gelesen. Die aktuelle Quelle, %3$s auf %4$s, bleibt gespeichert.</string>
+    <string name="use_folder_body_guest">Gilt für diese Gastsitzung: Filme und Serien werden aus %1$s gelesen. Die aktuelle Quelle, %2$s auf %3$s, bleibt gespeichert.</string>
+    <string name="use_folder_yes">Ordner nutzen</string>
+    <string name="library_no_source_hint">Keine Quelle ausgewählt. Wähle eine unter Quelle.</string>
+    <string name="home_no_source_title">Keine Quelle ausgewählt</string>
+    <string name="home_no_source_body">Wähle, woher das Profil %1$s Filme und Serien liest.</string>
+    <string name="home_no_source_body_guest">Wähle, woher Filme und Serien gelesen werden.</string>
+    <string name="home_open_library">Mediathek öffnen</string>
+</resources>

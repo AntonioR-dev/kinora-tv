@@ -1,0 +1,104 @@
+package it.homecinema.tv.ui.settings
+
+import it.homecinema.tv.data.smb.SmbServer
+import it.homecinema.tv.source.SavedSource
+
+/** Labels and focus of the source screens (tested on the JVM). */
+
+/** Name of a network folder: its last folder, or the share for the share's root. */
+fun folderName(server: SmbServer): String = server.folder.substringAfterLast('\\').ifEmpty { server.share }
+
+/** Address to display: never the user name, which for a Microsoft account can be an email address. */
+fun sourcePath(server: SmbServer): String =
+    "smb://" + listOf(server.host, server.share, server.folder.replace('\\', '/'))
+        .filter { it.isNotEmpty() }.joinToString("/")
+
+/** A source in one line, as the value of a settings row. */
+fun sourceLabel(server: SmbServer): String = "${folderName(server)} · ${server.host}"
+
+/**
+ * Row of the source list that gets the focus: the one that was opened (coming back), else the source in use,
+ * else the first. [ids].size is the "Add" row, the only one when there is no source.
+ */
+fun sourceListFocus(ids: List<String>, openedId: String?, currentId: String?): Int {
+    if (openedId == ADD_SOURCE) return ids.size
+    val opened = ids.indexOf(openedId)
+    if (opened >= 0) return opened
+    val current = ids.indexOf(currentId)
+    return if (current >= 0) current else 0
+}
+
+/** Where the sign-in takes the login it starts from. */
+sealed interface LoginStart {
+    /** Nothing saved: the fields are empty apart from the host. */
+    data object Empty : LoginStart
+
+    /** The login of the source in use. */
+    data object Current : LoginStart
+
+    /** The login of this saved source, still to be read from the registry. */
+    data class Saved(val sourceId: String) : LoginStart
+}
+
+/**
+ * The sign-in for [host] starts from the login of [sourceId] ("Change folder"), else of the source in use, else of
+ * any saved folder on that PC. The guest never gets a saved login: with it a folder could be saved, or shares
+ * browsed, with somebody else's password.
+ */
+fun loginStart(
+    guest: Boolean,
+    host: String,
+    sourceId: String?,
+    currentId: String?,
+    currentHost: String?,
+    saved: List<SavedSource>,
+): LoginStart {
+    if (guest) return LoginStart.Empty
+    if (currentHost == host && (sourceId == null || sourceId == currentId)) return LoginStart.Current
+    val id = sourceId ?: saved.firstOrNull { it.server?.host == host }?.id
+    return if (id == null) LoginStart.Empty else LoginStart.Saved(id)
+}
+
+/** Stands for the "Add" row in [sourceListFocus]; no source id looks like this. */
+const val ADD_SOURCE = "+"
+
+/** The rows of a source's page, in the order they are shown. */
+enum class SourceAction { USE, CHANGE_FOLDER, VERIFY, REMOVE, OPEN }
+
+/**
+ * [usable]: this version can read the entry. The guest cannot remove. [browsable]: reached from the Network
+ * screen, for the source in use, whose folder can then be opened.
+ */
+fun sourceActions(usable: Boolean, guest: Boolean, browsable: Boolean): List<SourceAction> = buildList {
+    if (usable) {
+        add(SourceAction.USE)
+        add(SourceAction.CHANGE_FOLDER)
+        add(SourceAction.VERIFY)
+    }
+    if (!guest) add(SourceAction.REMOVE)
+    if (usable && browsable) add(SourceAction.OPEN)
+}
+
+/**
+ * The row with the focus: [last] (the one selected before) if it can still take it, else "Use", or "Change
+ * folder" for the source already in use, whose "Use" row is disabled. null if there is no row.
+ */
+fun sourceActionFocus(actions: List<SourceAction>, inUse: Boolean, last: SourceAction?): SourceAction? = when {
+    last != null && last in actions && !(inUse && last == SourceAction.USE) -> last
+    inUse && SourceAction.CHANGE_FOLDER in actions -> SourceAction.CHANGE_FOLDER
+    else -> actions.firstOrNull()
+}
+
+/**
+ * True if the open network session must be dropped after [removed] is deleted: it was opened with its login, and
+ * the source now in use ([current]) does not share it (a running scan or the browser would lose it).
+ */
+fun dropsSession(session: SmbServer, removed: SmbServer, current: SmbServer?): Boolean =
+    session.sameAs(removed) && current?.sameAs(session) != true
+
+/** "A", "A and B", "A, B and C". [and] joins two parts, as in "%1$s and %2$s". */
+fun joinNames(names: List<String>, and: String): String = when (names.size) {
+    0 -> ""
+    1 -> names.single()
+    else -> and.format(names.dropLast(1).joinToString(", "), names.last())
+}

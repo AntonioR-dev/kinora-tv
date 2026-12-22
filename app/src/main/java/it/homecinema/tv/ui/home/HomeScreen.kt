@@ -5,6 +5,7 @@ package it.homecinema.tv.ui.home
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -31,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
@@ -57,6 +59,7 @@ import it.homecinema.tv.ui.catalog.HomeModel
 import it.homecinema.tv.ui.catalog.MediaType
 import it.homecinema.tv.ui.components.BackdropLayer
 import it.homecinema.tv.ui.components.FocusLabelHost
+import it.homecinema.tv.ui.components.PillButton
 import it.homecinema.tv.ui.components.ScrimStyle
 import it.homecinema.tv.ui.components.Section
 import it.homecinema.tv.ui.components.TopBar
@@ -98,7 +101,9 @@ fun HomeScreen(
     shows: List<CatalogItem>,
     status: ScanStatus,
     tmdb: TmdbAvailability,
-    hasFolder: Boolean,
+    /** Who is using the app has no source: none was chosen, or it has been removed. */
+    noSource: Boolean,
+    onOpenLibrary: () -> Unit,
     onOpen: (CatalogItem) -> Unit,
     onOpenCollection: (Int) -> Unit,
     onResume: (ContinueItem) -> Unit,
@@ -143,6 +148,7 @@ fun HomeScreen(
     val restoreFocus = remember { FocusRequester() }
     val avatarFocus = remember { FocusRequester() }
     val rowsState = rememberLazyListState()
+    val chooseSourceFocus = remember { FocusRequester() }
 
     LaunchedEffect(section) {
         if (shownSection != section) {
@@ -241,6 +247,15 @@ fun HomeScreen(
         entryFocusDone = true
     }
 
+    // Without a source the only thing to do is to choose one: its button has the focus on entry, in every section.
+    LaunchedEffect(shownSection, noSource) {
+        if (!noSource || entryFocusDone) return@LaunchedEffect
+        withFrameNanos { }
+        delay(ENTRY_FOCUS_DELAY_MS)
+        if (!menuOpen && !switcherOpen && !contentHasFocus) chooseSourceFocus.tryFocus()
+        entryFocusDone = true
+    }
+
     // --- Focus lost while navigating -----------------------------------------------------
     // A card can disappear while navigating (e.g. a title removed from Favorites): the focused card is
     // removed and focus is lost. It is brought back to the same card or to the first one ([HomeLogic.relocate]).
@@ -335,7 +350,6 @@ fun HomeScreen(
         Section.SERIES -> shows.isEmpty()
     }
     val emptyMessage: Int? = when {
-        !hasFolder -> R.string.library_no_folder
         !sectionEmpty -> null
         status is ScanStatus.Scanning -> R.string.library_scanning
         else -> R.string.library_empty
@@ -389,6 +403,12 @@ fun HomeScreen(
                     .onFocusChanged { contentHasFocus = it.hasFocus },
             ) {
                 when {
+                    noSource -> NoSourceState(
+                        profileName = profile?.name,
+                        onOpenLibrary = onOpenLibrary,
+                        upFocus = selectedTabFocus,
+                        modifier = Modifier.focusRequester(chooseSourceFocus),
+                    )
                     emptyMessage != null -> EmptyState(emptyMessage)
                     shownSection == Section.HOME -> Column(Modifier.fillMaxSize()) {
                         // Bar y 27–63, band to y 71; hero y 96-280; rows y 290-540 (docs/METADATA_PLAN.md §1.1).
@@ -521,6 +541,46 @@ private fun EmptyState(@StringRes message: Int) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(horizontal = 96.dp),
+        )
+    }
+}
+
+/** No source: what to do, and the button that leads there. [profileName] null = the guest. */
+@Composable
+private fun NoSourceState(
+    profileName: String?,
+    onOpenLibrary: () -> Unit,
+    upFocus: FocusRequester,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        Modifier.fillMaxSize().padding(horizontal = 96.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            stringResource(R.string.home_no_source_title),
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onBackground,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(10.dp))
+        Text(
+            if (profileName == null) {
+                stringResource(R.string.home_no_source_body_guest)
+            } else {
+                stringResource(R.string.home_no_source_body, profileName)
+            },
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(20.dp))
+        PillButton(
+            text = stringResource(R.string.home_open_library),
+            icon = null,
+            onClick = onOpenLibrary,
+            modifier = modifier.focusProperties { up = upFocus },
         )
     }
 }

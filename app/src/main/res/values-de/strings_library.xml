@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="library_no_folder">Kein Ordner gespeichert. Hinzufügen unter Menü &gt; Netzwerk.</string>
     <string name="library_scanning">Mediathek wird aktualisiert…</string>
     <string name="library_empty">Keine Filme oder Serien im Ordner gefunden.</string>
     <string name="status_matching">Metadaten: %1$d von %2$d</string>

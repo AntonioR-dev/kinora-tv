@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="source_title">Fuente</string>
+    <string name="source_none">Ninguna</string>
+    <string name="source_saved">Fuentes guardadas</string>
+    <string name="source_for_profile">La elección vale para el perfil %1$s</string>
+    <string name="source_for_guest">La elección dura esta sesión de invitado</string>
+    <string name="source_add_network">Añadir carpeta de red</string>
+    <string name="source_unsupported">No compatible con esta versión</string>
+    <string name="source_use">Usar para este perfil</string>
+    <string name="source_use_guest">Usar en esta sesión</string>
+    <string name="source_verify">Comprobar</string>
+    <string name="source_in_use">en uso en el perfil %1$s</string>
+    <string name="source_not_in_use">sin usar en el perfil %1$s</string>
+    <string name="source_in_use_guest">en uso en esta sesión</string>
+    <string name="source_not_in_use_guest">sin usar en esta sesión</string>
+    <string name="source_remove_title">¿Quitar “%1$s”?</string>
+    <plurals name="source_remove_used_by">
+        <item quantity="one">La usa el perfil %1$s.</item>
+        <item quantity="many">La usan los perfiles %1$s.</item>
+        <item quantity="other">La usan los perfiles %1$s.</item>
+    </plurals>
+    <string name="source_names_and">%1$s y %2$s</string>
+    <string name="source_remove_kept">Se elimina su biblioteca guardada; el historial y los favoritos se conservan.</string>
+    <string name="source_remove_files">Los archivos del ordenador no se borran.</string>
+    <string name="source_remove_password">Se borra la contraseña guardada.</string>
+    <string name="error_remove">No se pudo quitar la fuente. Inténtalo de nuevo.</string>
+    <string name="error_use">No se pudo cambiar la fuente. Inténtalo de nuevo.</string>
+    <string name="use_folder_title">¿Usar esta carpeta como biblioteca?</string>
+    <string name="use_folder_body">La elección vale para el perfil %1$s: las películas y series se leerán de %2$s. La fuente actual, %3$s en %4$s, sigue guardada.</string>
+    <string name="use_folder_body_guest">La elección dura esta sesión de invitado: las películas y series se leerán de %1$s. La fuente actual, %2$s en %3$s, sigue guardada.</string>
+    <string name="use_folder_yes">Usar carpeta</string>
+    <string name="library_no_source_hint">Ninguna fuente elegida. Elígela en Fuente.</string>
+    <string name="home_no_source_title">Ninguna fuente elegida</string>
+    <string name="home_no_source_body">Elige de dónde leer películas y series para el perfil %1$s.</string>
+    <string name="home_no_source_body_guest">Elige de dónde leer películas y series.</string>
+    <string name="home_open_library">Abrir Biblioteca</string>
+</resources>

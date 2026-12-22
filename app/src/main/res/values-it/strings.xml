@@ -39,7 +39,7 @@
     <string name="discovery_running">Ricerca in corso…</string>
     <string name="discovery_empty">Nessun server trovato. Controlla che sia acceso e con la condivisione attiva.</string>
     <string name="discovery_again">Cerca di nuovo</string>
-    <string name="network_saved">Cartella salvata</string>
+    <string name="network_saved">Cartelle salvate</string>
     <string name="network_saved_empty">Nessuna cartella salvata.</string>
     <string name="network_found">Server trovati</string>
     <string name="network_manual">Aggiungi manualmente</string>
@@ -47,7 +47,6 @@
     <string name="manual_subtitle">Scrivi il nome o l’indirizzo IP del server</string>
     <string name="host_smb_open">Condivisione SMB attiva</string>
     <string name="open">Apri</string>
-    <string name="verify">Verifica connessione</string>
     <string name="verify_running">Verifica in corso…</string>
     <plurals name="verify_ok">
         <item quantity="one">Connessione riuscita: %1$d elemento</item>
@@ -55,8 +54,6 @@
         <item quantity="other">Connessione riuscita: %1$d elementi</item>
     </plurals>
     <string name="remove">Rimuovi</string>
-    <string name="remove_message">Rimuovere la cartella salvata? La password salvata verrà cancellata e dovrai scriverla di nuovo.</string>
-    <string name="remove_yes">Rimuovi e cancella la password</string>
     <string name="cancel">Annulla</string>
     <string name="login_guest">Accedi come ospite</string>
     <string name="login_connect">Connetti</string>
@@ -77,9 +74,6 @@
     <string name="explorer_empty">Nessuna sottocartella.</string>
     <string name="explorer_capped">Mostrate le prime %1$d cartelle</string>
     <string name="explorer_enter_share">Inserisci nome condivisione</string>
-    <string name="replace_title">Sostituire la cartella della libreria?</string>
-    <string name="replace_body">Film e serie verranno riletti dalla nuova cartella. Visti e avanzamento restano.</string>
-    <string name="replace_yes">Sostituisci</string>
     <string name="network_change_folder">Cambia cartella</string>
     <string name="explorer_loading">Caricamento…</string>
     <string name="explorer_retry">Riprova</string>

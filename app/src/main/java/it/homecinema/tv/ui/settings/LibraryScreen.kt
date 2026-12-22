@@ -29,35 +29,38 @@ import it.homecinema.tv.ui.components.ScreenScaffold
 import it.homecinema.tv.ui.theme.Light
 
 private const val UPDATE_ROW = 0
-private const val NETWORK_ROW = 1
-private const val EXTERNAL_ROW = 2
+private const val SOURCE_ROW = 1
+private const val NETWORK_ROW = 2
+private const val EXTERNAL_ROW = 3
 
 /**
- * Settings > Library, for every profile and the guest: state of the library, update on demand, network folder
- * and external databases. [serverName] null = no saved folder.
+ * Settings > Library, for every profile and the guest: state of the library, update on demand, its source, the
+ * network and external databases. [sourceName] and [serverName] are of the source in use; null = none.
  */
 @Composable
 fun LibraryScreen(
+    sourceName: String?,
     serverName: String?,
     status: ScanStatus,
     lastScanMs: Long?,
     movies: Int,
     shows: Int,
     onUpdate: () -> Unit,
+    onSource: () -> Unit,
     onNetwork: () -> Unit,
     onExternal: () -> Unit,
 ) {
-    val requesters = remember { List(3) { FocusRequester() } }
+    val requesters = remember { List(4) { FocusRequester() } }
     // The row that had the last OK: Back from its screen returns to it.
     var opened by rememberSaveable { mutableIntStateOf(UPDATE_ROW) }
-    val hasFolder = serverName != null
+    val hasSource = sourceName != null
     val running = status is ScanStatus.Scanning || status is ScanStatus.Matching
     val inset = Modifier.padding(horizontal = 16.dp)
 
     ScreenScaffold(stringResource(R.string.settings_library)) {
         Text(
-            if (!hasFolder) {
-                stringResource(R.string.library_no_folder_hint)
+            if (!hasSource) {
+                stringResource(R.string.library_no_source_hint)
             } else {
                 stringResource(
                     R.string.library_last_update,
@@ -68,7 +71,7 @@ fun LibraryScreen(
             style = MaterialTheme.typography.bodyLarge,
             color = Light,
         )
-        if (hasFolder) {
+        if (hasSource) {
             Text(
                 if (status is ScanStatus.Offline) {
                     stringResource(R.string.status_offline, stringResource(status.message))
@@ -108,7 +111,16 @@ fun LibraryScreen(
             },
             Modifier.focusRequester(requesters[UPDATE_ROW]),
             value = if (running) stringResource(R.string.library_running) else null,
-            enabled = hasFolder,
+            enabled = hasSource,
+        )
+        MenuRow(
+            stringResource(R.string.source_title),
+            {
+                opened = SOURCE_ROW
+                onSource()
+            },
+            Modifier.focusRequester(requesters[SOURCE_ROW]),
+            value = sourceName ?: stringResource(R.string.source_none),
         )
         MenuRow(
             stringResource(R.string.network),
@@ -129,5 +141,5 @@ fun LibraryScreen(
         )
     }
     // A disabled row takes no focus.
-    InitialFocus(requesters[if (opened == UPDATE_ROW && !hasFolder) NETWORK_ROW else opened])
+    InitialFocus(requesters[if (opened == UPDATE_ROW && !hasSource) SOURCE_ROW else opened])
 }

@@ -105,6 +105,7 @@ object LibraryMerger {
             movies = movies,
             shows = shows,
             searchCache = prev?.searchCache.orEmpty(),
+            partialScan = walk.failedDirs.isNotEmpty(),
         )
         return Result(library, added, removed)
     }

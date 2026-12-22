@@ -7,9 +7,7 @@ import it.homecinema.tv.data.smb.DebugListing
 import it.homecinema.tv.data.tmdb.MetadataLanguageStore
 import it.homecinema.tv.data.tmdb.TmdbKeyStore
 import it.homecinema.tv.library.model.TmdbAvailability
-import it.homecinema.tv.library.scan.SmbRemoteLister
-import it.homecinema.tv.library.store.JsonLibraryStore
-import it.homecinema.tv.library.store.JsonMetaCacheStore
+import it.homecinema.tv.library.store.SourceStores
 import it.homecinema.tv.library.tmdb.MetadataEnricher
 import it.homecinema.tv.library.tmdb.MetadataLanguageSetting
 import it.homecinema.tv.library.tmdb.OkHttpTransport
@@ -21,12 +19,15 @@ import it.homecinema.tv.library.tmdb.TmdbKeyManager
 import it.homecinema.tv.library.tmdb.TmdbKeyRules
 import it.homecinema.tv.profile.ActiveProfilePrefs
 import it.homecinema.tv.profile.ProfileGraph
+import it.homecinema.tv.source.SourceBackends
 import it.homecinema.tv.ui.settings.LanguagePrefs
 import java.io.File
 import java.util.Calendar
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** Manual wiring (no Hilt): a single repository per process. */
 object LibraryGraph {
@@ -35,7 +36,7 @@ object LibraryGraph {
     @Volatile private var instance: LibraryRepository? = null
     @Volatile private var keys: TmdbKeyManager? = null
     @Volatile private var metaLanguage: MetadataLanguageSetting? = null
-    @Volatile private var libraryStore: JsonLibraryStore? = null
+    @Volatile private var sourceStores: SourceStores? = null
 
     // One transport and one rate limiter for the whole process: matching and key checks share the TMDb quota.
     private val transport by lazy { OkHttpTransport(HttpClients.okHttp) }
@@ -62,10 +63,10 @@ object LibraryGraph {
             ).also { keys = it }
         }
 
-    /** The one store of the library file (shared by the repository and the first read of the metadata language). */
-    private fun libraryStore(app: Context): JsonLibraryStore =
-        libraryStore ?: synchronized(this) {
-            libraryStore ?: JsonLibraryStore(File(app.filesDir, "library/library.json")).also { libraryStore = it }
+    /** The stores of all sources (shared by the repository and the first read of the metadata language). */
+    fun sourceStores(app: Context): SourceStores =
+        sourceStores ?: synchronized(this) {
+            sourceStores ?: SourceStores(File(app.filesDir, "library")).also { sourceStores = it }
         }
 
     /**
@@ -80,7 +81,7 @@ object LibraryGraph {
                 uiLocale = { LanguagePrefs.effectiveLocale(app) },
                 // A library saved before the setting existed carries metadata without a language (always it-IT).
                 hasLegacyLibrary = {
-                    libraryStore(app).load()?.let { lib ->
+                    sourceStores(app).legacyLibrary.load()?.let { lib ->
                         lib.movies.any { it.meta != null && it.meta.metaLanguage == null } ||
                             lib.shows.any { it.meta != null && it.meta.metaLanguage == null }
                     } ?: false
@@ -99,24 +100,30 @@ object LibraryGraph {
     }
 
     private fun create(app: Context): LibraryRepository {
-        val store = libraryStore(app)
+        val stores = sourceStores(app)
         val keys = tmdbKeys(app)
         val language = metadataLanguage(app)
         val clock: () -> Long = System::currentTimeMillis
-        return LibraryRepository(
-            store = store,
-            listerFor = { server -> SmbRemoteLister(server) },
-            // The key is read at every run: waits for the stored key to load, then no key = NO_KEY, no calls.
-            enricher = MetadataEnricher(
+        // One enricher per source, each with that source's metadata caches.
+        val enrichers = HashMap<String, MetadataEnricher>()
+        val enrichersLock = Mutex()
+        suspend fun enricherFor(sourceId: String): MetadataEnricher = enrichersLock.withLock {
+            enrichers[sourceId] ?: MetadataEnricher(
                 // Only used when apiForLanguage is absent; kept consistent with it anyway.
                 apiProvider = { keys.awaitLoaded().credential?.let { apiFor(it, language.effective()) } },
                 clock = clock,
                 // The language is read at every run too: a change in Settings applies to the next run.
                 languageProvider = { language.effective() },
                 searchFallback = language::searchFallback,
+                // The key is read at every run: waits for the stored key to load, then no key = NO_KEY, no calls.
                 apiForLanguage = { lang -> keys.awaitLoaded().credential?.let { apiFor(it, lang) } },
-                metaCache = JsonMetaCacheStore(File(app.filesDir, "library")),
-            ),
+                metaCache = stores.cacheFor(sourceId),
+            ).also { enrichers[sourceId] = it }
+        }
+        return LibraryRepository(
+            storeFor = stores::storeFor,
+            accessFor = SourceBackends()::scanAccess,
+            enricherFor = ::enricherFor,
             scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
             clock = clock,
             currentYear = { Calendar.getInstance().get(Calendar.YEAR) },

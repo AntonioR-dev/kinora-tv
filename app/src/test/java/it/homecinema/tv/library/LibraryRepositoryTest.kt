@@ -21,6 +21,13 @@ import it.homecinema.tv.library.tmdb.MetadataEnricher
 import it.homecinema.tv.library.tmdb.ShowDetails
 import it.homecinema.tv.library.tmdb.TmdbApi
 import it.homecinema.tv.library.tmdb.TmdbCandidate
+import it.homecinema.tv.source.LibrarySource
+import it.homecinema.tv.source.ScanAccess
+import it.homecinema.tv.source.SmbScanAccess
+import it.homecinema.tv.source.SmbSource
+import it.homecinema.tv.source.SourceProblem
+import it.homecinema.tv.source.SourceUnavailable
+import it.homecinema.tv.source.sourceIdOf
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -44,6 +51,11 @@ import org.junit.Test
 class LibraryRepositoryTest {
     private val gb = 1024L * 1024 * 1024
     private val server = SmbServer("TEST-PC", "Video", "Movies", "testuser", "", "testpass")
+
+    private val source = SmbSource(server)
+
+    /** The real SMB backend over a fake lister. */
+    private fun access(lister: RemoteLister): ScanAccess = SmbScanAccess { lister }
 
     private class FakeStore(var saved: Library? = null) : LibraryStore {
         var saveCount = 0
@@ -90,6 +102,7 @@ class LibraryRepositoryTest {
     private fun TestScope.env(
         saved: Library? = null,
         lister: FakeLister = FakeLister(listOf("Matrix (1999).mkv")),
+        scanAccess: ScanAccess = access(lister),
         initialTmdb: TmdbAvailability = TmdbAvailability.NO_KEY,
         apiProvider: suspend () -> TmdbApi? = { null },
     ): Env {
@@ -97,10 +110,11 @@ class LibraryRepositoryTest {
         val store = FakeStore(saved)
         val clock = longArrayOf(1_000_000L)
         val hook = intArrayOf(0)
+        val enricher = MetadataEnricher(apiProvider, { clock[0] })
         val repo = LibraryRepository(
-            store = store,
-            listerFor = { lister },
-            enricher = MetadataEnricher(apiProvider, { clock[0] }),
+            storeFor = { store },
+            accessFor = { scanAccess },
+            enricherFor = { enricher },
             scope = CoroutineScope(dispatcher),
             clock = { clock[0] },
             currentYear = { 2026 },
@@ -121,7 +135,7 @@ class LibraryRepositoryTest {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { e.repo.library.collect { seen += it } }
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { e.repo.status.collect { statuses += it } }
 
-        e.repo.start(server)
+        e.repo.activate(source)
         // Scanning before reading from disk: no flash of "no movies".
         assertTrue(e.repo.status.value is ScanStatus.Scanning)
         assertNull(e.repo.library.value)
@@ -144,11 +158,12 @@ class LibraryRepositoryTest {
         val saved = Library(sourceId = sourceIdOf(server), lastScanMs = 1, movies = listOf(oldMovie()))
         val e = env(saved, FakeLister(emptyList(), failRoot = true))
 
-        e.repo.start(server)
+        e.repo.activate(source)
         advanceUntilIdle()
 
         val status = e.repo.status.value as ScanStatus.Offline
         assertEquals(R.string.error_generic, status.message)
+        assertEquals(SourceProblem.Kind.SERVER, status.kind)
         assertEquals(saved, e.repo.library.value)
         assertEquals(saved, e.store.saved)
         assertEquals(0, e.store.saveCount)
@@ -156,10 +171,31 @@ class LibraryRepositoryTest {
     }
 
     @Test
+    fun `unavailable source leads to Offline without listing and leaves the library intact`() = runTest {
+        val saved = Library(sourceId = sourceIdOf(server), lastScanMs = 1, movies = listOf(oldMovie()))
+        val lister = FakeLister(listOf("Matrix (1999).mkv"))
+        val reason = SourceProblem(SourceProblem.Kind.DRIVE_MISSING, R.string.error_folder)
+        val unavailable = object : ScanAccess by access(lister) {
+            override fun ensureAvailable(source: LibrarySource) = throw SourceUnavailable(reason)
+        }
+        val e = env(saved, lister, scanAccess = unavailable)
+
+        e.repo.activate(source)
+        advanceUntilIdle()
+
+        val status = e.repo.status.value as ScanStatus.Offline
+        assertEquals(reason, SourceProblem(status.kind, status.message))
+        assertEquals(0, lister.calls)
+        assertEquals(saved, e.repo.library.value)
+        assertEquals(saved, e.store.saved)
+        assertEquals(0, e.store.saveCount)
+    }
+
+    @Test
     fun `two refreshes at once only start one`() = runTest {
         val e = env()
-        val first = e.repo.refresh(server)
-        val second = e.repo.refresh(server, force = true)
+        val first = e.repo.refresh(source)
+        val second = e.repo.refresh(source, force = true)
         assertTrue(second.isCompleted)
         assertFalse(first.isCompleted)
         advanceUntilIdle()
@@ -167,7 +203,7 @@ class LibraryRepositoryTest {
         assertTrue(e.repo.status.value is ScanStatus.Done)
 
         // Once the first has finished another one can be started.
-        e.repo.refresh(server)
+        e.repo.refresh(source)
         advanceUntilIdle()
         assertEquals(2, e.lister.calls)
     }
@@ -177,7 +213,7 @@ class LibraryRepositoryTest {
         val other = Library(sourceId = "otherfolder00000", lastScanMs = 1, movies = listOf(oldMovie()))
         val e = env(other)
 
-        e.repo.start(server)
+        e.repo.activate(source)
         advanceUntilIdle()
 
         val lib = e.repo.library.value!!
@@ -191,7 +227,7 @@ class LibraryRepositoryTest {
     @Test
     fun `clear empties the store and the status`() = runTest {
         val e = env()
-        e.repo.refresh(server)
+        e.repo.refresh(source)
         advanceUntilIdle()
         assertNotNull(e.store.saved)
         assertNotNull(e.repo.library.value)
@@ -212,7 +248,7 @@ class LibraryRepositoryTest {
         val e = env(lister = lister)
         repoRef = e.repo
 
-        e.repo.refresh(server)
+        e.repo.refresh(source)
         advanceUntilIdle()
 
         assertNull(e.store.saved)
@@ -221,7 +257,7 @@ class LibraryRepositoryTest {
         assertEquals(0, e.store.saveCount)
 
         // After the clear it is possible to start again with a new folder.
-        val again = e.repo.refresh(server)
+        val again = e.repo.refresh(source)
         assertFalse(again.isCompleted)
     }
 
@@ -246,16 +282,18 @@ class LibraryRepositoryTest {
             }
         }
         val dispatcher = StandardTestDispatcher(testScheduler)
+        val store = FakeStore(english)
+        val enricher = MetadataEnricher({ null }, { 1L }, languageProvider = { "it-IT" }, metaCache = cache)
         val repo = LibraryRepository(
-            store = FakeStore(english),
-            listerFor = { FakeLister(emptyList(), failRoot = true) },
-            enricher = MetadataEnricher({ null }, { 1L }, languageProvider = { "it-IT" }, metaCache = cache),
+            storeFor = { store },
+            accessFor = { access(FakeLister(emptyList(), failRoot = true)) },
+            enricherFor = { enricher },
             scope = CoroutineScope(dispatcher),
             currentYear = { 2026 },
             ioDispatcher = dispatcher,
             defaultDispatcher = dispatcher,
         )
-        repo.start(server)
+        repo.activate(source)
         advanceUntilIdle()
         assertTrue(repo.status.value is ScanStatus.Offline)
         assertEquals("Title it-IT", repo.library.value!!.movies.single().meta!!.title)
@@ -269,7 +307,7 @@ class LibraryRepositoryTest {
     fun `without a key the library is published with the names and tmdb is NO_KEY`() = runTest {
         val e = env(lister = FakeLister(listOf("Matrix (1999).mkv", "Contact.1997.1080p.mkv")))
 
-        e.repo.start(server)
+        e.repo.activate(source)
         advanceUntilIdle()
 
         val lib = e.repo.library.value!!
@@ -281,24 +319,25 @@ class LibraryRepositoryTest {
     }
 
     @Test
-    fun `start without a folder publishes the saved library and stays Idle`() = runTest {
+    fun `activating no folder shows no library and stays Idle`() = runTest {
         val saved = Library(sourceId = "x", movies = listOf(oldMovie()))
         val e = env(saved)
 
-        e.repo.start(null)
+        e.repo.activate(null)
         advanceUntilIdle()
 
-        assertEquals(saved, e.repo.library.value)
+        assertNull(e.repo.library.value)
+        assertEquals(saved, e.store.saved)
         assertEquals(ScanStatus.Idle, e.repo.status.value)
         assertEquals(0, e.lister.calls)
     }
 
     @Test
-    fun `start is idempotent`() = runTest {
+    fun `activating the active folder again does nothing`() = runTest {
         val e = env()
-        e.repo.start(server)
+        e.repo.activate(source)
         advanceUntilIdle()
-        e.repo.start(server)
+        e.repo.activate(source)
         advanceUntilIdle()
         assertEquals(1, e.lister.calls)
     }
@@ -306,9 +345,9 @@ class LibraryRepositoryTest {
     @Test
     fun `the debug diagnostics run only once after the first successful refresh`() = runTest {
         val e = env()
-        e.repo.refresh(server)
+        e.repo.refresh(source)
         advanceUntilIdle()
-        e.repo.refresh(server)
+        e.repo.refresh(source)
         advanceUntilIdle()
         assertEquals(1, e.hookCalls[0])
     }
@@ -318,7 +357,7 @@ class LibraryRepositoryTest {
         val e = env()
         assertNull(e.repo.refreshIfStale()) // no folder started yet
 
-        e.repo.start(server)
+        e.repo.activate(source)
         advanceUntilIdle()
         assertEquals(1, e.lister.calls)
 
@@ -362,7 +401,7 @@ class LibraryRepositoryTest {
     fun rematchMatchesNoKeyItemsWithoutRescan() = runTest {
         var api: TmdbApi? = null
         val e = env(apiProvider = { api })
-        e.repo.start(server)
+        e.repo.activate(source)
         advanceUntilIdle()
         assertEquals(MatchStatus.NO_KEY, e.repo.library.value!!.movies.single().match.status)
         assertEquals(TmdbAvailability.NO_KEY, e.repo.tmdb.value)
@@ -386,11 +425,11 @@ class LibraryRepositoryTest {
         val api = MatrixApi()
         // Reads: 1 = first refresh, 2 = second refresh (both without a key), 3 = the queued rematch (key arrived).
         val e = env(apiProvider = { if (++reads <= 2) null else api })
-        e.repo.start(server)
+        e.repo.activate(source)
         advanceUntilIdle()
         val callsPerScan = e.lister.calls
 
-        val refresh = e.repo.refresh(server)
+        val refresh = e.repo.refresh(source)
         val queued = e.repo.rematch()
         assertTrue("a running job is returned, not dropped", queued === refresh)
         advanceUntilIdle()
@@ -404,11 +443,11 @@ class LibraryRepositoryTest {
     fun rematchRequestedTwiceWhileBusyRunsOnce() = runTest {
         var reads = 0
         val e = env(apiProvider = { reads++; MatrixApi() })
-        e.repo.start(server)
+        e.repo.activate(source)
         advanceUntilIdle()
         assertEquals(1, reads)
 
-        e.repo.refresh(server)
+        e.repo.refresh(source)
         e.repo.rematch()
         e.repo.rematch()
         advanceUntilIdle()
@@ -419,12 +458,12 @@ class LibraryRepositoryTest {
     fun rematchAfterClearIsDiscarded() = runTest {
         var reads = 0
         val e = env(apiProvider = { reads++; MatrixApi() })
-        e.repo.start(server)
+        e.repo.activate(source)
         advanceUntilIdle()
         val readsAfterStart = reads
 
         // Queued behind a refresh, then the folder is removed.
-        e.repo.refresh(server)
+        e.repo.refresh(source)
         e.repo.rematch()
         e.repo.clear()
         advanceUntilIdle()
@@ -441,7 +480,7 @@ class LibraryRepositoryTest {
         val gate = CompletableDeferred<Unit>()
         // Reads: 1 = first refresh, 2 = the rematch, which waits here for its api (as if TMDb were slow).
         val e = env(apiProvider = { if (++reads == 2) gate.await(); MatrixApi() })
-        e.repo.start(server)
+        e.repo.activate(source)
         advanceUntilIdle()
 
         e.repo.rematch()
@@ -461,13 +500,13 @@ class LibraryRepositoryTest {
         val gate = CompletableDeferred<Unit>()
         // Reads: 1 = first refresh, 2 = a rematch stuck waiting for its api, 3 = the refresh that replaces it.
         val e = env(apiProvider = { if (++reads == 2) gate.await(); if (reads == 1) null else MatrixApi() })
-        e.repo.start(server)
+        e.repo.activate(source)
         advanceUntilIdle()
         val callsPerScan = e.lister.calls
 
         e.repo.rematch()
         runCurrent()
-        val refresh = e.repo.refresh(server)
+        val refresh = e.repo.refresh(source)
         advanceUntilIdle()
 
         assertTrue("the refresh really ran", refresh.isCompleted && !refresh.isCancelled)
@@ -483,7 +522,7 @@ class LibraryRepositoryTest {
         val gate = CompletableDeferred<Unit>() // never completed: the first rematch can only end by cancellation
         // Reads: 1 = first refresh, 2 = a rematch stuck waiting for its api, 3 = the rematch that replaces it.
         val e = env(apiProvider = { if (++reads == 2) gate.await(); MatrixApi() })
-        e.repo.start(server)
+        e.repo.activate(source)
         advanceUntilIdle()
 
         val first = e.repo.rematch()
@@ -501,10 +540,10 @@ class LibraryRepositoryTest {
     fun rematchWithCancelRunningStillWaitsForARunningRefresh() = runTest {
         var reads = 0
         val e = env(apiProvider = { reads++; MatrixApi() })
-        e.repo.start(server)
+        e.repo.activate(source)
         advanceUntilIdle()
 
-        val refresh = e.repo.refresh(server)
+        val refresh = e.repo.refresh(source)
         val queued = e.repo.rematch(cancelRunning = true)
         assertTrue("the refresh is not cancelled", queued === refresh)
         advanceUntilIdle()

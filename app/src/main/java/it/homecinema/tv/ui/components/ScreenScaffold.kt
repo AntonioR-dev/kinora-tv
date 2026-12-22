@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -122,9 +123,15 @@ fun MenuRow(
         leadingContent = leadingContent?.let { content -> { content() } } ?: leadingIcon?.let {
             { Icon(painterResource(it), contentDescription = null, modifier = Modifier.size(24.dp)) }
         },
-        trailingContent = trailingContent ?: value?.let { { Text(it, maxLines = 1) } },
+        // Bounded, so that a long value (the name of a source) never squeezes the label out.
+        trailingContent = trailingContent ?: value?.let {
+            { Text(it, Modifier.widthIn(max = ValueMaxWidth), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        },
     )
 }
+
+/** Widest value shown at the right of a [MenuRow]. */
+private val ValueMaxWidth = 420.dp
 
 /** Size of the checkbox square. */
 private val CheckboxSize = 22.dp

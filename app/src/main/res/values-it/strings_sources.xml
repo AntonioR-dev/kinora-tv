@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="source_title">Sorgente</string>
+    <string name="source_none">Nessuna</string>
+    <string name="source_saved">Sorgenti salvate</string>
+    <string name="source_for_profile">La scelta vale per il profilo %1$s</string>
+    <string name="source_for_guest">La scelta vale per questa sessione ospite</string>
+    <string name="source_add_network">Aggiungi cartella di rete</string>
+    <string name="source_unsupported">Non supportata da questa versione</string>
+    <string name="source_use">Usa per questo profilo</string>
+    <string name="source_use_guest">Usa per questa sessione</string>
+    <string name="source_verify">Verifica</string>
+    <string name="source_in_use">in uso nel profilo %1$s</string>
+    <string name="source_not_in_use">non in uso nel profilo %1$s</string>
+    <string name="source_in_use_guest">in uso in questa sessione</string>
+    <string name="source_not_in_use_guest">non in uso in questa sessione</string>
+    <string name="source_remove_title">Rimuovere “%1$s”?</string>
+    <plurals name="source_remove_used_by">
+        <item quantity="one">La usa il profilo %1$s.</item>
+        <item quantity="many">La usano i profili %1$s.</item>
+        <item quantity="other">La usano i profili %1$s.</item>
+    </plurals>
+    <string name="source_names_and">%1$s e %2$s</string>
+    <string name="source_remove_kept">La libreria salvata di questa sorgente viene eliminata; cronologia e preferiti restano.</string>
+    <string name="source_remove_files">I file sul computer non vengono cancellati.</string>
+    <string name="source_remove_password">La password salvata viene cancellata.</string>
+    <string name="error_remove">Impossibile rimuovere la sorgente. Riprova.</string>
+    <string name="error_use">Impossibile cambiare sorgente. Riprova.</string>
+    <string name="use_folder_title">Usare questa cartella come libreria?</string>
+    <string name="use_folder_body">La scelta vale per il profilo %1$s: film e serie verranno letti da %2$s. La sorgente attuale, %3$s su %4$s, resta salvata.</string>
+    <string name="use_folder_body_guest">La scelta vale per questa sessione ospite: film e serie verranno letti da %1$s. La sorgente attuale, %2$s su %3$s, resta salvata.</string>
+    <string name="use_folder_yes">Usa cartella</string>
+    <string name="library_no_source_hint">Nessuna sorgente scelta. Scegline una in Sorgente.</string>
+    <string name="home_no_source_title">Nessuna sorgente scelta</string>
+    <string name="home_no_source_body">Scegli da dove leggere film e serie per il profilo %1$s.</string>
+    <string name="home_no_source_body_guest">Scegli da dove leggere film e serie.</string>
+    <string name="home_open_library">Apri Libreria</string>
+</resources>

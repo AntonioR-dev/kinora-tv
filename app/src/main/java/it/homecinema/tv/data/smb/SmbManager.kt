@@ -122,6 +122,8 @@ object SmbManager {
 
     @Synchronized
     fun share(server: SmbServer): DiskShare {
+        // Never sent to the server: repeated blank logins could lock the account.
+        if (server.needsSignIn) throw SignInAgainException()
         active?.let {
             if (it.server.sameAs(server) && it.connection.isConnected && it.share.isConnected) {
                 val idleMs = SystemClock.elapsedRealtime() - lastOkMs
@@ -196,6 +198,12 @@ object SmbManager {
             if (e is SMBApiException && GuestFallback.shouldTryAnonymous(mayFallBack, e.statusCode)) return null
             throw e
         }
+    }
+
+    /** As [reset], only if there is a session and [matches] the login it was opened with. */
+    @Synchronized
+    fun resetIf(matches: (SmbServer) -> Boolean) {
+        if (active?.let { matches(it.server) } == true) reset()
     }
 
     @Synchronized

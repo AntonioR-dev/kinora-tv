@@ -58,16 +58,6 @@ class ExplorerLogicTest {
     }
 
     @Test
-    fun `rescan when the source or the credentials change or the library is busy`() {
-        val s = server()
-        assertTrue(needsRescan(null, s, false, false))
-        assertTrue(needsRescan(s, s, true, false))
-        assertTrue(needsRescan(s, cand(pass = "new"), false, false))
-        assertTrue(needsRescan(s, cand(), false, true))
-        assertFalse(needsRescan(s, cand(), false, false))
-    }
-
-    @Test
     fun `focus goes back to the child we came from`() {
         val names = listOf("A", "B", "C")
         assertEquals(2, focusIndex(names, "C"))

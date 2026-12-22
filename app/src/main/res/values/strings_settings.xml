@@ -42,14 +42,10 @@
     <string name="library_today">today at %1$s</string>
     <string name="library_yesterday">yesterday at %1$s</string>
     <string name="library_on_date">%1$s at %2$s</string>
-    <string name="library_updated">Updated %1$s</string>
     <string name="library_last_update">Last update: %1$s</string>
     <string name="library_never">never</string>
-    <string name="library_value_updating">Updating…</string>
-    <string name="library_value_no_folder">No folder</string>
     <string name="library_counts">%1$s, %2$s</string>
     <string name="library_folders_read">Reading folders: %1$d</string>
-    <string name="library_no_folder_hint">No saved folder. Add one from Network.</string>
     <string name="library_update_now">Update now</string>
     <string name="library_running">In progress…</string>
     <string name="playback_autoplay">Autoplay next episode</string>

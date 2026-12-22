@@ -5,21 +5,15 @@ package it.homecinema.tv.ui.settings
 import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,12 +28,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
@@ -55,14 +45,12 @@ import it.homecinema.tv.data.smb.SmbStage
 import it.homecinema.tv.data.smb.smbErrorMessage
 import it.homecinema.tv.data.smb.smbLogDescription
 import it.homecinema.tv.ui.components.ChromePillButton
+import it.homecinema.tv.ui.components.ConfirmDialog
 import it.homecinema.tv.ui.components.MenuRow
-import it.homecinema.tv.ui.components.PillButton
 import it.homecinema.tv.ui.components.ScreenScaffold
 import it.homecinema.tv.ui.components.SecondaryText
 import it.homecinema.tv.ui.theme.ChromeHeight
-import it.homecinema.tv.ui.theme.GlassStroke
 import it.homecinema.tv.ui.theme.Light
-import it.homecinema.tv.ui.theme.PopupGlass
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -88,6 +76,8 @@ fun NetworkExplorerScreen(
     login: SmbLogin,
     browser: SmbBrowser,
     saved: SmbServer?,
+    /** Null for the guest. */
+    profileName: String?,
     saveFailed: Boolean,
     onUseFolder: (SmbServer) -> Unit,
 ) {
@@ -304,8 +294,20 @@ fun NetworkExplorerScreen(
             confirmReplace = false
             runCatching { topFocus.requestFocus() }
         }
-        ReplaceDialog(
-            onReplace = {
+        // Both are there whenever the dialog is: replacing means that a folder is saved and another one is shown.
+        val folder = Breadcrumb.of(hostLabel, nav.share, nav.path).joinToString(" › ")
+        val current = saved?.let(::folderName).orEmpty()
+        val currentHost = saved?.host.orEmpty()
+        ConfirmDialog(
+            title = stringResource(R.string.use_folder_title),
+            body = if (profileName == null) {
+                stringResource(R.string.use_folder_body_guest, folder, current, currentHost)
+            } else {
+                stringResource(R.string.use_folder_body, profileName, folder, current, currentHost)
+            },
+            confirm = stringResource(R.string.use_folder_yes),
+            cancel = stringResource(R.string.cancel),
+            onConfirm = {
                 confirmReplace = false
                 save()
             },
@@ -334,55 +336,5 @@ fun NetworkExplorerScreen(
             },
             onDismiss = ::close,
         )
-    }
-}
-
-/** Centered card like the player's error card: "Replace the library folder?" with [Replace] and [Cancel]. */
-@Composable
-private fun ReplaceDialog(onReplace: () -> Unit, onCancel: () -> Unit) {
-    val shape = RoundedCornerShape(18.dp)
-    val replaceFocus = remember { FocusRequester() }
-    Dialog(
-        onDismissRequest = onCancel,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Column(
-                Modifier
-                    .width(520.dp)
-                    .background(PopupGlass, shape)
-                    .border(1.dp, GlassStroke, shape)
-                    .padding(24.dp),
-            ) {
-                Text(
-                    stringResource(R.string.replace_title),
-                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp, fontWeight = FontWeight.SemiBold),
-                    color = Light,
-                )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    stringResource(R.string.replace_body),
-                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
-                    color = Light.copy(alpha = 0.8f),
-                )
-                Spacer(Modifier.height(20.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    PillButton(
-                        text = stringResource(R.string.replace_yes),
-                        icon = null,
-                        onClick = onReplace,
-                        primary = true,
-                        modifier = Modifier.focusRequester(replaceFocus),
-                    )
-                    PillButton(
-                        text = stringResource(R.string.cancel),
-                        icon = null,
-                        onClick = onCancel,
-                        primary = false,
-                    )
-                }
-            }
-        }
-        LaunchedEffect(Unit) { runCatching { replaceFocus.requestFocus() } }
     }
 }

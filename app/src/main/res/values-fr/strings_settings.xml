@@ -41,14 +41,10 @@
     <string name="library_today">aujourd’hui à %1$s</string>
     <string name="library_yesterday">hier à %1$s</string>
     <string name="library_on_date">le %1$s à %2$s</string>
-    <string name="library_updated">Actualisée %1$s</string>
     <string name="library_last_update">Dernière mise à jour : %1$s</string>
     <string name="library_never">jamais</string>
-    <string name="library_value_updating">Actualisation…</string>
-    <string name="library_value_no_folder">Aucun dossier</string>
     <string name="library_counts">%1$s, %2$s</string>
     <string name="library_folders_read">Lecture des dossiers : %1$d</string>
-    <string name="library_no_folder_hint">Aucun dossier enregistré. Ajoutez-le depuis Réseau.</string>
     <string name="library_update_now">Actualiser maintenant</string>
     <string name="library_running">En cours…</string>
     <string name="playback_autoplay">Épisode suivant automatique</string>

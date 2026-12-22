@@ -10,6 +10,7 @@ import it.homecinema.tv.ui.catalog.item
 import it.homecinema.tv.ui.library.CompactStatus
 import it.homecinema.tv.user.model.MediaRef
 import it.homecinema.tv.user.model.UserMediaType
+import it.homecinema.tv.source.SourceProblem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -267,7 +268,7 @@ class HomeLogicTest {
         assertNull(CompactStatus.of(ScanStatus.Done(0, 1, 0), ok))
         assertEquals(CompactStatus.Scanning, CompactStatus.of(ScanStatus.Scanning(3), TmdbAvailability.NO_KEY))
         assertEquals(CompactStatus.Matching(4, 63), CompactStatus.of(ScanStatus.Matching(4, 63), ok))
-        assertEquals(CompactStatus.Offline, CompactStatus.of(ScanStatus.Offline(0, 0), ok))
+        assertEquals(CompactStatus.Offline, CompactStatus.of(ScanStatus.Offline(0, 0, SourceProblem.Kind.SERVER), ok))
         assertEquals(CompactStatus.Tmdb(TmdbAvailability.INVALID_KEY), CompactStatus.of(ScanStatus.Idle, TmdbAvailability.INVALID_KEY))
     }
 }

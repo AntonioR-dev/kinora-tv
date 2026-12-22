@@ -41,14 +41,10 @@
     <string name="library_today">oggi alle %1$s</string>
     <string name="library_yesterday">ieri alle %1$s</string>
     <string name="library_on_date">il %1$s alle %2$s</string>
-    <string name="library_updated">Aggiornata %1$s</string>
     <string name="library_last_update">Ultimo aggiornamento: %1$s</string>
     <string name="library_never">mai</string>
-    <string name="library_value_updating">Aggiornamento…</string>
-    <string name="library_value_no_folder">Nessuna cartella</string>
     <string name="library_counts">%1$s, %2$s</string>
     <string name="library_folders_read">Lettura cartelle: %1$d</string>
-    <string name="library_no_folder_hint">Nessuna cartella salvata. Aggiungila da Rete.</string>
     <string name="library_update_now">Aggiorna ora</string>
     <string name="library_running">In corso…</string>
     <string name="playback_autoplay">Episodio successivo automatico</string>

@@ -17,6 +17,7 @@ import it.homecinema.tv.library.model.ShowItem
 import it.homecinema.tv.library.model.ShowMeta
 import it.homecinema.tv.library.model.WalkResult
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -292,5 +293,11 @@ class LibraryMergerTest {
         assertEquals(1, r.library.shows.size)
         assertEquals(1, r.added)
         assertEquals(1, r.removed)
+    }
+
+    @Test fun `a scan with unread folders marks the library as partial until a complete one`() {
+        val partial = LibraryMerger.merge(null, src, walk(failed = listOf("Films")), emptyList(), now).library
+        assertTrue(partial.partialScan)
+        assertFalse(LibraryMerger.merge(partial, src, walk(), emptyList(), now).library.partialScan)
     }
 }

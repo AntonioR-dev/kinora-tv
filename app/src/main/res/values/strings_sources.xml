@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="source_title">Source</string>
+    <string name="source_none">None</string>
+    <string name="source_saved">Saved sources</string>
+    <string name="source_for_profile">The choice applies to profile %1$s</string>
+    <string name="source_for_guest">The choice lasts for this guest session</string>
+    <string name="source_add_network">Add network folder</string>
+    <string name="source_unsupported">Not supported by this version</string>
+    <string name="source_use">Use for this profile</string>
+    <string name="source_use_guest">Use for this session</string>
+    <string name="source_verify">Verify</string>
+    <string name="source_in_use">in use by profile %1$s</string>
+    <string name="source_not_in_use">not in use by profile %1$s</string>
+    <string name="source_in_use_guest">in use in this session</string>
+    <string name="source_not_in_use_guest">not in use in this session</string>
+    <string name="source_remove_title">Remove “%1$s”?</string>
+    <plurals name="source_remove_used_by">
+        <item quantity="one">Profile %1$s uses it.</item>
+        <item quantity="other">Profiles %1$s use it.</item>
+    </plurals>
+    <string name="source_names_and">%1$s and %2$s</string>
+    <string name="source_remove_kept">Its saved library is deleted; history and favorites are kept.</string>
+    <string name="source_remove_files">The files on the computer are not deleted.</string>
+    <string name="source_remove_password">The saved password is deleted.</string>
+    <string name="error_remove">Couldn\'t remove the source. Try again.</string>
+    <string name="error_use">Couldn\'t change the source. Try again.</string>
+    <string name="use_folder_title">Use this folder as library?</string>
+    <string name="use_folder_body">The choice applies to profile %1$s: movies and shows will be read from %2$s. The current source, %3$s on %4$s, stays saved.</string>
+    <string name="use_folder_body_guest">The choice lasts for this guest session: movies and shows will be read from %1$s. The current source, %2$s on %3$s, stays saved.</string>
+    <string name="use_folder_yes">Use folder</string>
+    <string name="library_no_source_hint">No source chosen. Choose one under Source.</string>
+    <string name="home_no_source_title">No source chosen</string>
+    <string name="home_no_source_body">Choose where to read movies and shows for profile %1$s.</string>
+    <string name="home_no_source_body_guest">Choose where to read movies and shows from.</string>
+    <string name="home_open_library">Open Library</string>
+</resources>

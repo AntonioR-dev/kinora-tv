@@ -50,9 +50,6 @@ import androidx.media3.exoplayer.source.LoadEventInfo
 import androidx.media3.exoplayer.source.MediaLoadData
 import androidx.media3.ui.PlayerView
 import it.homecinema.tv.R
-import it.homecinema.tv.data.smb.SmbChapterReader
-import it.homecinema.tv.data.smb.SmbDataSource
-import it.homecinema.tv.data.smb.SmbServer
 import it.homecinema.tv.segments.Chapter
 import it.homecinema.tv.segments.ChapterRanges
 import it.homecinema.tv.segments.CreditsMark
@@ -62,6 +59,7 @@ import it.homecinema.tv.segments.Segments
 import it.homecinema.tv.segments.SegmentsGraph
 import it.homecinema.tv.segments.SkipRange
 import it.homecinema.tv.segments.SkipRanges
+import it.homecinema.tv.source.PlayableMedia
 import it.homecinema.tv.ui.catalog.EpisodeUi
 import it.homecinema.tv.ui.settings.LanguagePrefs
 import it.homecinema.tv.ui.settings.PlaybackPrefs
@@ -102,6 +100,8 @@ private const val PROGRESS_INTERVAL_MS = 15_000L
 private const val SEGMENT_TIMEOUT_MS = 5_000L
 
 /**
+ * [media]: what is played; a new [PlayableMedia.key] creates a new player. [path]: the file inside its source, for the
+ * file name and the episode switch.
  * [startPositionMs]: starting position (0 = from the beginning). [onProgress] (position, duration in ms):
  * called every 15 s during playback, on pause, when the app goes to the background and on close;
  * only after the file has been ready at least once and with a known duration.
@@ -116,7 +116,7 @@ private const val SEGMENT_TIMEOUT_MS = 5_000L
  */
 @Composable
 fun PlayerScreen(
-    server: SmbServer,
+    media: PlayableMedia,
     path: String,
     fileSize: Long,
     startPositionMs: Long = 0L,
@@ -146,19 +146,19 @@ fun PlayerScreen(
     var playerView by remember { mutableStateOf<PlayerView?>(null) }
 
     // Subtitle look: read once per player (changes in Settings apply to the next playback).
-    val subtitleStyle = remember(path) { SubtitlePrefs.load(context) }
+    val subtitleStyle = remember(media.key) { SubtitlePrefs.load(context) }
 
     // Autoplay, countdown and skip step of the profile: read once per player, like the subtitle look.
-    val playbackSettings = remember(path) { PlaybackPrefs.load(context) }
+    val playbackSettings = remember(media.key) { PlaybackPrefs.load(context) }
 
     // Audio and subtitle preference of the profile, also read once per player.
-    val trackPreference = remember(path) {
+    val trackPreference = remember(media.key) {
         val settings = PlaybackPrefs.loadTracks(context)
         TrackPreference(settings, settings.subtitleLanguage(LanguagePrefs.effectiveLocale(context).language))
     }
 
     // The text renderers are wrapped to shift subtitles in time (see OffsetTextRenderer).
-    val renderersFactory = remember(path) {
+    val renderersFactory = remember(media.key) {
         KinoraRenderersFactory(context).apply {
             setEnableDecoderFallback(true)
             // System decoders first (and AC3 direct output); FFmpeg only if they are missing, as for DTS.
@@ -166,11 +166,11 @@ fun PlayerScreen(
         }
     }
 
-    val player = remember(path) {
+    val player = remember(media.key) {
         ExoPlayer.Builder(context, renderersFactory)
             .setMediaSourceFactory(
                 DefaultMediaSourceFactory(context)
-                    .setDataSourceFactory(SmbDataSource.Factory(server)),
+                    .setDataSourceFactory(media.factory),
             )
             .setLoadControl(
                 DefaultLoadControl.Builder()
@@ -273,7 +273,7 @@ fun PlayerScreen(
             launch {
                 val chapters = withContext(Dispatchers.IO) {
                     try {
-                        SmbChapterReader.readChapters(server, path)
+                        media.readChapters()
                     } catch (e: Exception) {
                         if (e is CancellationException) throw e
                         emptyList<Chapter>()
@@ -313,7 +313,7 @@ fun PlayerScreen(
         // Playback starts here and not when the player is created: when switching episode the new screen is composed
         // before the old one is closed, so the old player releases decoders and file before the new one opens them.
         Log.i(TAG, "play start=${startPositionMs}ms size=${fileSize / 1_000_000}MB")
-        player.setMediaItem(MediaItem.fromUri(SmbDataSource.uriFor(server, path)))
+        player.setMediaItem(MediaItem.fromUri(media.uri))
         // Before any preference: what "as the file does it" means for subtitles.
         val fileParams = player.trackSelectionParameters
         val preferred = preferenceParams(fileParams, trackPreference.settings, originalLanguage)

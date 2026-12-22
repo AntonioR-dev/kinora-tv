@@ -49,10 +49,6 @@ fun useFolderAction(saved: SmbServer?, candidate: SmbServer?): UseFolderAction =
     else -> UseFolderAction.CONFIRM_REPLACE
 }
 
-/** Whether saving [chosen] must rescan: new source, new credentials, or the library is busy or offline. */
-fun needsRescan(previous: SmbServer?, chosen: SmbServer, sourceChanged: Boolean, busyOrOffline: Boolean): Boolean =
-    previous == null || sourceChanged || !previous.sameAs(chosen) || busyOrOffline
-
 /** Shares in natural order (case-insensitive). */
 fun sortedShares(shares: List<RawShare>): List<RawShare> =
     shares.sortedWith { a, b -> ExplorerSort.compare(a.name, b.name) }

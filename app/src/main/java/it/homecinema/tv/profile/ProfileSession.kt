@@ -42,6 +42,8 @@ class ProfileSession(
     /** Closes a deleted profile's repository: it must not write any more. */
     private val forget: suspend (String) -> Unit = {},
     private val metadata: ProfileMetadata = ProfileMetadata.None,
+    /** Told the id of every new profile, once it is in the registry. */
+    private val onCreated: suspend (String) -> Unit = {},
 ) {
     private val mutex = Mutex()
     private var swept = false // under mutex
@@ -116,7 +118,7 @@ class ProfileSession(
      * the registry cannot be written. The first profile ever created owns the data saved before profiles.
      */
     suspend fun createProfile(name: String, avatar: String?, color: String): Profile? =
-        registry.create(name, avatar, color)
+        registry.create(name, avatar, color)?.also { profile -> attempt { onCreated(profile.id) } }
 
     suspend fun select(target: Active): SwitchOutcome = mutex.withLock { switchTo(target) }
 

@@ -2,166 +2,83 @@
 
 package it.homecinema.tv.ui.settings
 
-import android.util.Log
-import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import it.homecinema.tv.R
-import it.homecinema.tv.data.smb.SmbManager
 import it.homecinema.tv.data.smb.SmbPaths
-import it.homecinema.tv.data.smb.SmbServer
-import it.homecinema.tv.data.smb.smbErrorMessage
-import it.homecinema.tv.data.smb.smbLogDescription
 import it.homecinema.tv.library.model.ScanStatus
-import it.homecinema.tv.ui.components.InitialFocus
-import it.homecinema.tv.ui.components.MenuRow
+import it.homecinema.tv.source.SavedSource
 import it.homecinema.tv.ui.components.ScreenScaffold
 import it.homecinema.tv.ui.components.WideTile
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.delay
 
-private sealed interface Verify {
-    data object Idle : Verify
-    data object Running : Verify
-    data class Ok(val count: Int) : Verify
-    data class Failed(@StringRes val message: Int) : Verify
-}
+/** Positions of the saved folders and of the manual add in the screen's list, titles included. */
+private const val FOCUS_DELAY_MS = 150L
+private const val FOLDERS_ROW = 1
+private const val MANUAL_ROW = 5
 
-private enum class Detail { NONE, FOLDER, CONFIRM_REMOVE }
-
-/** Address to display: never the user name, which for a Microsoft account can be an email address. */
-private fun displayUrl(server: SmbServer): String =
-    "smb://" + listOf(server.host, server.share, server.folder.replace('\\', '/'))
-        .filter { it.isNotEmpty() }.joinToString("/")
-
-private fun displayName(server: SmbServer): String =
-    server.folder.substringAfterLast('\\').ifEmpty { server.share }
-
-/** Network overview: saved folder, automatically found PCs, manual add. */
+/** Network overview: the saved network folders, automatically found PCs, manual add. */
 @Composable
 fun NetworkScreen(
-    saved: SmbServer?,
+    /** Every saved source; those this version cannot read are only listed under Library > Source. */
+    saved: List<SavedSource>,
+    currentId: String?,
     scanStatus: ScanStatus,
     prefillHost: String,
-    onOpen: (SmbServer) -> Unit,
+    onSource: (String) -> Unit,
     onAdd: (host: String) -> Unit,
-    onRemove: () -> Unit,
 ) {
     val scan = rememberHostScan()
-    var detail by remember { mutableStateOf(Detail.NONE) }
-    var verify by remember { mutableStateOf<Verify>(Verify.Idle) }
-    val scope = rememberCoroutineScope()
+    val folders = saved.filter { it.server != null }
+    // The tile that was opened: Back returns to it.
+    var opened by rememberSaveable { mutableStateOf<String?>(null) }
+    val focused = folders.firstOrNull { it.id == opened }?.id ?: folders.firstOrNull()?.id
     val firstFocus = remember { FocusRequester() }
-    val detailFocus = remember { FocusRequester() }
     val manualFocus = remember { FocusRequester() }
     var enteringHost by remember { mutableStateOf(false) }
-
-    BackHandler(enabled = detail != Detail.NONE) {
-        detail = if (detail == Detail.CONFIRM_REMOVE) Detail.FOLDER else Detail.NONE
-    }
-
-    fun runVerify(server: SmbServer) {
-        if (verify == Verify.Running) return
-        verify = Verify.Running
-        scope.launch {
-            verify = try {
-                // Start again from a new connection: this way the result is the true one.
-                val count = withContext(Dispatchers.IO) {
-                    SmbManager.reset()
-                    SmbManager.list(server, server.folder).size
-                }
-                Log.i("FilmPerf", "smb verify ok: $count entries")
-                Verify.Ok(count)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.w("FilmPerf", "smb verify failed: ${smbLogDescription(e)}")
-                Verify.Failed(smbErrorMessage(e, server.guest))
-            }
-        }
-    }
-
-    @Composable
-    fun verifyText(): String? = when (val v = verify) {
-        Verify.Idle -> null
-        Verify.Running -> stringResource(R.string.verify_running)
-        is Verify.Ok -> pluralStringResource(R.plurals.verify_ok, v.count, v.count)
-        is Verify.Failed -> stringResource(v.message)
-    }
-
-    // Live scan status of the saved folder (same texts as the library status line).
-    @Composable
-    fun scanText(): String? = when (val s = scanStatus) {
-        ScanStatus.Idle, is ScanStatus.Done -> null
-        is ScanStatus.Scanning -> stringResource(R.string.library_scanning)
-        is ScanStatus.Matching -> stringResource(R.string.status_matching, s.done, s.total)
-        is ScanStatus.Offline -> stringResource(R.string.status_offline, stringResource(s.message))
-    }
-
-    if (saved != null && detail != Detail.NONE) {
-        ScreenScaffold(displayName(saved)) {
-            Text(displayUrl(saved), color = MaterialTheme.colorScheme.onBackground)
-            (verifyText() ?: scanText())?.let {
-                Spacer(Modifier.height(8.dp))
-                Text(it, color = MaterialTheme.colorScheme.onBackground)
-            }
-            Spacer(Modifier.height(16.dp))
-            if (detail == Detail.CONFIRM_REMOVE) {
-                Text(stringResource(R.string.remove_message), color = MaterialTheme.colorScheme.onBackground)
-                Spacer(Modifier.height(8.dp))
-                MenuRow(stringResource(R.string.cancel), { detail = Detail.FOLDER }, Modifier.focusRequester(detailFocus))
-                MenuRow(stringResource(R.string.remove_yes), {
-                    detail = Detail.NONE
-                    verify = Verify.Idle
-                    onRemove()
-                })
-            } else {
-                MenuRow(stringResource(R.string.open), { onOpen(saved) }, Modifier.focusRequester(detailFocus))
-                MenuRow(stringResource(R.string.network_change_folder), { onAdd(saved.host) })
-                MenuRow(stringResource(R.string.verify), { runVerify(saved) })
-                MenuRow(stringResource(R.string.remove), { detail = Detail.CONFIRM_REMOVE })
-            }
-        }
-        InitialFocus(detailFocus, key = detail)
-        return
-    }
+    val columnState = rememberLazyListState()
+    val foldersState = rememberLazyListState()
 
     ScreenScaffold(stringResource(R.string.network)) {
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        LazyColumn(state = columnState, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             item { SectionTitle(R.string.network_saved) }
             item {
-                if (saved != null) {
-                    TileRow {
-                        item {
+                if (folders.isNotEmpty()) {
+                    TileRow(foldersState) {
+                        items(folders.size, key = { folders[it].id }) { index ->
+                            val source = folders[index]
+                            val server = source.server ?: return@items
                             WideTile(
-                                title = displayName(saved),
-                                subtitle = displayUrl(saved),
-                                status = verifyText() ?: scanText(),
-                                onClick = { detail = Detail.FOLDER },
-                                modifier = Modifier.focusRequester(firstFocus),
+                                title = folderName(server),
+                                subtitle = sourcePath(server),
+                                status = if (source.id == currentId) scanText(scanStatus) else null,
+                                onClick = {
+                                    opened = source.id
+                                    onSource(source.id)
+                                },
+                                modifier = if (source.id == focused) Modifier.focusRequester(firstFocus) else Modifier,
                             )
                         }
                     }
@@ -207,14 +124,27 @@ fun NetworkScreen(
                             onClick = { enteringHost = true },
                             modifier = Modifier
                                 .focusRequester(manualFocus)
-                                .then(if (saved == null) Modifier.focusRequester(firstFocus) else Modifier),
+                                .then(if (folders.isEmpty()) Modifier.focusRequester(firstFocus) else Modifier),
                         )
                     }
                 }
             }
         }
     }
-    InitialFocus(firstFocus, key = saved == null)
+    LaunchedEffect(folders.map { it.id }) {
+        withFrameNanos { }
+        // The target may be out of view: bring its row, then its tile, on screen before focusing it.
+        val row = if (folders.isEmpty()) MANUAL_ROW else FOLDERS_ROW
+        if (columnState.layoutInfo.visibleItemsInfo.none { it.index == row }) columnState.scrollToItem(row)
+        val tile = folders.indexOfFirst { it.id == focused }
+        if (tile >= 0) {
+            withFrameNanos { }
+            if (foldersState.layoutInfo.visibleItemsInfo.none { it.index == tile }) foldersState.scrollToItem(tile)
+        }
+        // After the key press that opened the screen, as in `InitialFocus`.
+        delay(FOCUS_DELAY_MS)
+        runCatching { firstFocus.requestFocus() }
+    }
 
     if (enteringHost) {
         TextEntryDialog(
@@ -245,9 +175,13 @@ private fun SectionTitle(@StringRes title: Int) {
 
 /** Row of tiles; the vertical padding leaves room for the scale-up on focus. */
 @Composable
-private fun TileRow(content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
+private fun TileRow(
+    state: LazyListState = rememberLazyListState(),
+    content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit,
+) {
     val restorer = remember { FocusRequester() }
     LazyRow(
+        state = state,
         modifier = Modifier.focusRequester(restorer).focusRestorer(),
         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),

@@ -1,0 +1,26 @@
+@file:OptIn(UnstableApi::class)
+
+package it.homecinema.tv.source
+
+import android.net.Uri
+import androidx.annotation.OptIn
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSource
+import it.homecinema.tv.segments.Chapter
+
+/**
+ * What the player needs to play one file. [key] is [mediaKeyOf]; [factory] reads [uri].
+ * [readChapters] is blocking: call it on an IO thread.
+ */
+class PlayableMedia(
+    val key: String,
+    val uri: Uri,
+    val factory: DataSource.Factory,
+    val readChapters: () -> List<Chapter>,
+)
+
+/** Playing a file of a source. */
+interface MediaAccess {
+    /** [path] is a file as the source's lister returns it. Opens nothing. */
+    fun media(source: LibrarySource, path: String): PlayableMedia
+}

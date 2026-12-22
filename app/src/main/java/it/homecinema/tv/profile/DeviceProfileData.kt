@@ -2,6 +2,7 @@ package it.homecinema.tv.profile
 
 import android.content.Context
 import it.homecinema.tv.data.tmdb.MetadataLanguageStore
+import it.homecinema.tv.source.SourcePrefs
 import it.homecinema.tv.ui.library.ViewPrefs
 import it.homecinema.tv.ui.settings.LanguagePrefs
 import it.homecinema.tv.ui.settings.PlaybackPrefs
@@ -14,7 +15,7 @@ class DeviceProfileData(private val app: Context) : ProfileData {
 
     override suspend fun exists(id: String): Boolean =
         files.exists(id) || LanguagePrefs.has(app, id) || SubtitlePrefs.has(app, id) || ViewPrefs.has(app, id) ||
-            PlaybackPrefs.has(app, id) || metadataLanguage.load(id) != null
+            PlaybackPrefs.has(app, id) || SourcePrefs.has(app, id) || metadataLanguage.load(id) != null
 
     override suspend fun delete(id: String) {
         files.delete(id)
@@ -22,6 +23,7 @@ class DeviceProfileData(private val app: Context) : ProfileData {
         SubtitlePrefs.remove(app, id)
         ViewPrefs.remove(app, id)
         PlaybackPrefs.remove(app, id)
+        SourcePrefs.remove(app, id)
         metadataLanguage.remove(id)
     }
 
@@ -29,5 +31,5 @@ class DeviceProfileData(private val app: Context) : ProfileData {
 
     override suspend fun prefKeys(): List<String> =
         LanguagePrefs.keys(app) + SubtitlePrefs.keys(app) + ViewPrefs.keys(app) + PlaybackPrefs.keys(app) +
-            metadataLanguage.keys()
+            SourcePrefs.keys(app) + metadataLanguage.keys()
 }

@@ -2,6 +2,7 @@ package it.homecinema.tv.profile
 
 import android.content.Context
 import it.homecinema.tv.library.LibraryGraph
+import it.homecinema.tv.source.SourceGraph
 import it.homecinema.tv.ui.library.ViewPrefs
 import it.homecinema.tv.ui.settings.LanguagePrefs
 import it.homecinema.tv.user.UserGraph
@@ -34,7 +35,9 @@ object ProfileGraph {
                 GuestMode.active = guest
                 metaLanguage.readOnly = guest
                 ViewPrefs.resetGuestViews()
+                SourceGraph.repository(app).resetSession()
             },
+            onCreated = { id -> SourceGraph.repository(app).saveChoiceFor(id) },
         )
     }
 }

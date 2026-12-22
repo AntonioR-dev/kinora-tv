@@ -39,7 +39,7 @@
     <string name="discovery_running">Buscando…</string>
     <string name="discovery_empty">No se encontró ningún servidor. Comprueba que está encendido y que el uso compartido de archivos está activado.</string>
     <string name="discovery_again">Buscar de nuevo</string>
-    <string name="network_saved">Carpeta guardada</string>
+    <string name="network_saved">Carpetas guardadas</string>
     <string name="network_saved_empty">No hay carpeta guardada.</string>
     <string name="network_found">Servidores encontrados</string>
     <string name="network_manual">Añadir manualmente</string>
@@ -47,7 +47,6 @@
     <string name="manual_subtitle">Escribe el nombre o la dirección IP del servidor</string>
     <string name="host_smb_open">Uso compartido SMB activado</string>
     <string name="open">Abrir</string>
-    <string name="verify">Probar conexión</string>
     <string name="verify_running">Probando…</string>
     <plurals name="verify_ok">
         <item quantity="one">Conexión correcta: %1$d elemento</item>
@@ -55,8 +54,6 @@
         <item quantity="other">Conexión correcta: %1$d elementos</item>
     </plurals>
     <string name="remove">Quitar</string>
-    <string name="remove_message">¿Quitar la carpeta guardada? Se borrará la contraseña guardada y tendrás que introducirla de nuevo.</string>
-    <string name="remove_yes">Quitar y borrar contraseña</string>
     <string name="cancel">Cancelar</string>
     <string name="login_guest">Entrar como invitado</string>
     <string name="login_connect">Conectar</string>
@@ -77,9 +74,6 @@
     <string name="explorer_empty">No hay subcarpetas.</string>
     <string name="explorer_capped">Se muestran las primeras %1$d carpetas</string>
     <string name="explorer_enter_share">Escribir nombre del recurso</string>
-    <string name="replace_title">¿Reemplazar la carpeta de la biblioteca?</string>
-    <string name="replace_body">Las películas y series se volverán a escanear desde la nueva carpeta. Se conservan los vistos y el progreso.</string>
-    <string name="replace_yes">Reemplazar</string>
     <string name="network_change_folder">Cambiar carpeta</string>
     <string name="explorer_loading">Cargando…</string>
     <string name="explorer_retry">Reintentar</string>

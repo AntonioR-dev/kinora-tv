@@ -96,7 +96,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         // On returning to the app: refresh if the last attempt is more than 15 minutes old. On first launch it
-        // does nothing (the library is started from FilmApp with start()), so the two starts do not overlap.
+        // does nothing (FilmApp activates the library), so the two starts do not overlap.
         LibraryGraph.repository(this).refreshIfStale()
     }
 

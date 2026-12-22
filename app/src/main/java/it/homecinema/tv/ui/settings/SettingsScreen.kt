@@ -14,7 +14,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import it.homecinema.tv.R
-import it.homecinema.tv.library.model.ScanStatus
 import it.homecinema.tv.profile.Profile
 import it.homecinema.tv.ui.components.InitialFocus
 import it.homecinema.tv.ui.components.MenuRow
@@ -36,9 +35,8 @@ private const val LIBRARY_ROW = 4
 @Composable
 fun SettingsScreen(
     profile: Profile?,
-    hasFolder: Boolean,
-    status: ScanStatus,
-    lastScanMs: Long?,
+    /** The source of the library in use; null = none. */
+    sourceName: String?,
     onProfiles: () -> Unit,
     onAudioSubtitles: () -> Unit,
     onPlayback: () -> Unit,
@@ -90,13 +88,14 @@ fun SettingsScreen(
             value = currentLanguageLabel(),
             enabled = !guest,
         )
-        SectionHeader(stringResource(R.string.settings_all_profiles))
+        // For the guest too: the choice of a source lasts for the session.
         MenuRow(
             stringResource(R.string.settings_library),
             open(LIBRARY_ROW, onLibrary),
             row(LIBRARY_ROW),
-            value = libraryValue(hasFolder, status, lastScanMs),
+            value = sourceName ?: stringResource(R.string.source_none),
         )
+        SectionHeader(stringResource(R.string.settings_all_profiles))
         MenuRow(
             stringResource(R.string.settings_launch_animation),
             {
@@ -107,13 +106,4 @@ fun SettingsScreen(
         )
     }
     InitialFocus(requesters[opened])
-}
-
-/** State of the library in one line; null before the first update of a saved folder. */
-@Composable
-private fun libraryValue(hasFolder: Boolean, status: ScanStatus, lastScanMs: Long?): String? = when {
-    !hasFolder -> stringResource(R.string.library_value_no_folder)
-    status is ScanStatus.Scanning -> stringResource(R.string.library_value_updating)
-    status is ScanStatus.Matching -> stringResource(R.string.home_status_matching, status.done, status.total)
-    else -> lastScanMs?.let { stringResource(R.string.library_updated, libraryDateText(it)) }
 }

@@ -10,6 +10,9 @@ import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import java.util.concurrent.TimeoutException
 
+/** The saved password could not be read, so no login was attempted. */
+class SignInAgainException : java.io.IOException("sign in again")
+
 /** What the app was doing when the error happened: the same status reads differently in each step. */
 enum class SmbStage {
     /** Connecting and signing in, or opening a share. */
@@ -44,6 +47,7 @@ fun smbErrorMessage(error: Throwable, guestChosen: Boolean = false, stage: SmbSt
     generateSequence(error) { it.cause }.take(8).forEach { cause ->
         when (cause) {
             is GuestSessionException -> return R.string.error_guest
+            is SignInAgainException -> return R.string.error_login
             is UnknownHostException -> return R.string.error_host
             is SMB2GuestSigningRequiredException -> return R.string.error_guest_refused
             is SocketTimeoutException, is TimeoutException ->

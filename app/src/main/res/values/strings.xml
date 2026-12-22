@@ -41,7 +41,7 @@
     <string name="discovery_running">Searching…</string>
     <string name="discovery_empty">No server found. Make sure it\'s on and file sharing is enabled.</string>
     <string name="discovery_again">Search again</string>
-    <string name="network_saved">Saved folder</string>
+    <string name="network_saved">Saved folders</string>
     <string name="network_saved_empty">No saved folder.</string>
     <string name="network_found">Servers found</string>
     <string name="network_manual">Add manually</string>
@@ -49,15 +49,12 @@
     <string name="manual_subtitle">Enter the server\'s name or IP address</string>
     <string name="host_smb_open">SMB sharing enabled</string>
     <string name="open">Open</string>
-    <string name="verify">Test connection</string>
     <string name="verify_running">Testing…</string>
     <plurals name="verify_ok">
         <item quantity="one">Connection successful: %1$d item</item>
         <item quantity="other">Connection successful: %1$d items</item>
     </plurals>
     <string name="remove">Remove</string>
-    <string name="remove_message">Remove the saved folder? The saved password will be deleted and you\'ll need to enter it again.</string>
-    <string name="remove_yes">Remove and delete password</string>
     <string name="cancel">Cancel</string>
     <string name="login_guest">Sign in as guest</string>
     <string name="login_connect">Connect</string>
@@ -76,9 +73,6 @@
     <string name="explorer_empty">No subfolders here.</string>
     <string name="explorer_capped">Showing the first %1$d folders</string>
     <string name="explorer_enter_share">Enter share name</string>
-    <string name="replace_title">Replace the library folder?</string>
-    <string name="replace_body">Movies and shows will be rescanned from the new folder. Watched status and progress are kept.</string>
-    <string name="replace_yes">Replace</string>
     <string name="network_change_folder">Change folder</string>
     <string name="explorer_loading">Loading…</string>
     <string name="explorer_retry">Try again</string>

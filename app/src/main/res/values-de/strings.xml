@@ -39,7 +39,7 @@
     <string name="discovery_running">Suche läuft…</string>
     <string name="discovery_empty">Kein Server gefunden. Ist er eingeschaltet und die Dateifreigabe aktiviert?</string>
     <string name="discovery_again">Erneut suchen</string>
-    <string name="network_saved">Gespeicherter Ordner</string>
+    <string name="network_saved">Gespeicherte Ordner</string>
     <string name="network_saved_empty">Kein Ordner gespeichert.</string>
     <string name="network_found">Gefundene Server</string>
     <string name="network_manual">Manuell hinzufügen</string>
@@ -47,15 +47,12 @@
     <string name="manual_subtitle">Name oder IP-Adresse des Servers eingeben</string>
     <string name="host_smb_open">SMB-Freigabe aktiviert</string>
     <string name="open">Öffnen</string>
-    <string name="verify">Verbindung testen</string>
     <string name="verify_running">Wird getestet…</string>
     <plurals name="verify_ok">
         <item quantity="one">Verbindung erfolgreich: %1$d Element</item>
         <item quantity="other">Verbindung erfolgreich: %1$d Elemente</item>
     </plurals>
     <string name="remove">Entfernen</string>
-    <string name="remove_message">Gespeicherten Ordner entfernen? Das gespeicherte Passwort wird gelöscht und muss erneut eingegeben werden.</string>
-    <string name="remove_yes">Entfernen und Passwort löschen</string>
     <string name="cancel">Abbrechen</string>
     <string name="login_guest">Als Gast anmelden</string>
     <string name="login_connect">Verbinden</string>
@@ -74,9 +71,6 @@
     <string name="explorer_empty">Keine Unterordner.</string>
     <string name="explorer_capped">Die ersten %1$d Ordner werden angezeigt</string>
     <string name="explorer_enter_share">Freigabenamen eingeben</string>
-    <string name="replace_title">Mediathek-Ordner ersetzen?</string>
-    <string name="replace_body">Filme und Serien werden aus dem neuen Ordner neu eingelesen. Gesehen-Status und Fortschritt bleiben erhalten.</string>
-    <string name="replace_yes">Ersetzen</string>
     <string name="network_change_folder">Ordner ändern</string>
     <string name="explorer_loading">Wird geladen…</string>
     <string name="explorer_retry">Erneut versuchen</string>

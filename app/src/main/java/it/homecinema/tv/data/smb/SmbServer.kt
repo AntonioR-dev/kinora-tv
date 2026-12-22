@@ -11,6 +11,12 @@ class SmbServer(
     /** Guest sign-in: no user, password or domain (all empty). */
     val guest: Boolean = false,
 ) {
+    /**
+     * The saved password cannot be decrypted: the folder is known, but it has to be signed in again. A typed
+     * login never has an empty password (see [LoginValidation]).
+     */
+    val needsSignIn: Boolean get() = !guest && password.isEmpty()
+
     override fun toString() = "SmbServer($host/$share)"
 
     fun sameAs(other: SmbServer) =

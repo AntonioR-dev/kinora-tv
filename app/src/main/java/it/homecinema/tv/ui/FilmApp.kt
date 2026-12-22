@@ -12,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -23,7 +24,6 @@ import it.homecinema.tv.data.smb.SmbBrowser
 import it.homecinema.tv.data.smb.SmbEntry
 import it.homecinema.tv.data.smb.SmbManager
 import it.homecinema.tv.data.smb.SmbServer
-import it.homecinema.tv.data.smb.SmbStore
 import it.homecinema.tv.library.LibraryGraph
 import it.homecinema.tv.library.model.FileRef
 import it.homecinema.tv.library.model.Library
@@ -32,10 +32,18 @@ import it.homecinema.tv.library.model.TmdbAvailability
 import it.homecinema.tv.library.tmdb.KeyCheck
 import it.homecinema.tv.library.tmdb.KeySource
 import it.homecinema.tv.library.tmdb.MetadataLanguage
-import it.homecinema.tv.library.sourceIdOf
 import it.homecinema.tv.profile.Active
 import it.homecinema.tv.profile.GuestMode
+import it.homecinema.tv.profile.Profile
 import it.homecinema.tv.profile.ProfileGraph
+import it.homecinema.tv.source.CurrentSource
+import it.homecinema.tv.source.LibrarySource
+import it.homecinema.tv.source.SmbSource
+import it.homecinema.tv.source.SourceBackends
+import it.homecinema.tv.source.SourceGraph
+import it.homecinema.tv.source.SwitchAction
+import it.homecinema.tv.source.mediaKeyOf
+import it.homecinema.tv.source.switchAction
 import it.homecinema.tv.ui.browser.BrowserScreen
 import it.homecinema.tv.ui.settings.AudioLanguageScreen
 import it.homecinema.tv.ui.settings.AudioSubtitlesScreen
@@ -71,13 +79,18 @@ import it.homecinema.tv.ui.profile.ProfileGate
 import it.homecinema.tv.ui.profile.ProfilesScreen
 import it.homecinema.tv.ui.profile.key
 import it.homecinema.tv.ui.settings.LoginFields
+import it.homecinema.tv.ui.settings.LoginStart
+import it.homecinema.tv.ui.settings.dropsSession
+import it.homecinema.tv.ui.settings.loginStart
 import it.homecinema.tv.ui.settings.NetworkExplorerScreen
 import it.homecinema.tv.ui.settings.NetworkLoginScreen
 import it.homecinema.tv.ui.settings.NetworkPrefill
 import it.homecinema.tv.ui.settings.NetworkScreen
-import it.homecinema.tv.ui.settings.needsRescan
 import it.homecinema.tv.ui.settings.SmbLogin
 import it.homecinema.tv.ui.settings.SettingsScreen
+import it.homecinema.tv.ui.settings.SourceDetailScreen
+import it.homecinema.tv.ui.settings.SourcesScreen
+import it.homecinema.tv.ui.settings.sourceLabel
 import it.homecinema.tv.ui.settings.SubtitlesScreen
 import it.homecinema.tv.ui.settings.TheIntroDbScreen
 import it.homecinema.tv.ui.settings.TmdbKeyScreen
@@ -101,6 +114,9 @@ private sealed interface Screen {
     data object ProfileEdit : Screen
     data object Settings : Screen
     data object Network : Screen
+    data object Sources : Screen
+    /** One saved source; [fromNetwork]: reached from the Network screen, which also offers to open the folder. */
+    data class SourceDetail(val id: String, val fromNetwork: Boolean) : Screen
     data object ExternalDatabases : Screen
     data object TheIntroDb : Screen
     data object Tmdb : Screen
@@ -123,9 +139,10 @@ private sealed interface Screen {
     /**
      * [ref] null: file opened from the folder browser, so the position is not saved. [info]: title and logo
      * for the player controls; null from the folder browser (the file name is shown). The stack is plain
-     * in-memory state and the saved key only uses the path: no Parcelable.
+     * in-memory state and the saved key only uses the source id and the path: no Parcelable.
      */
     data class Playback(
+        val source: LibrarySource,
         val entry: SmbEntry,
         val ref: MediaRef? = null,
         val startMs: Long = 0L,
@@ -142,6 +159,8 @@ private fun screenKeyOf(screen: Screen): String = when (screen) {
     Screen.ProfileEdit -> "profileEdit"
     Screen.Settings -> "settings"
     Screen.Network -> "network"
+    Screen.Sources -> "sources"
+    is Screen.SourceDetail -> "source:${screen.id}"
     Screen.ExternalDatabases -> "externalDatabases"
     Screen.TheIntroDb -> "theIntroDb"
     Screen.Tmdb -> "tmdb"
@@ -160,7 +179,7 @@ private fun screenKeyOf(screen: Screen): String = when (screen) {
     is Screen.MovieDetail -> "movie:${screen.key}"
     is Screen.ShowDetail -> "show:${screen.key}"
     is Screen.CollectionGrid -> "collection:${screen.collectionId}"
-    is Screen.Playback -> "playback:${screen.entry.path}"
+    is Screen.Playback -> "playback:${mediaKeyOf(screen.source, screen.entry.path)}"
     is Screen.SpeedTest -> "speedtest:${screen.entry.path}"
 }
 
@@ -172,8 +191,12 @@ private fun screenKeyOf(screen: Screen): String = when (screen) {
 @Composable
 fun FilmApp(prefill: NetworkPrefill) {
     val context = LocalContext.current.applicationContext
-    val store = remember { SmbStore(context) }
-    var server by remember { mutableStateOf<SmbServer?>(null) }
+    val sources = remember { SourceGraph.repository(context) }
+    // The folder of who is using the app; null also while the source registry could not be read.
+    val currentSource by sources.current.collectAsState()
+    val server = ((currentSource as? CurrentSource.Known)?.source as? SmbSource)?.server
+    val currentId = (currentSource as? CurrentSource.Known)?.source?.id
+    val savedSources by sources.saved.collectAsState()
     var loaded by remember { mutableStateOf(false) }
     // The key and the metadata language have been read: the library can be started.
     var ready by remember { mutableStateOf(false) }
@@ -183,6 +206,9 @@ fun FilmApp(prefill: NetworkPrefill) {
     // outlive the sign-in screen while the explorer is on top and are dropped when the sign-in is left.
     var loginFields by remember { mutableStateOf<LoginFields?>(null) }
     var signedIn by remember { mutableStateOf<SmbLogin?>(null) }
+    // The saved folder whose login the sign-in starts from; it holds the password, like the two above.
+    var loginSaved by remember { mutableStateOf<SmbServer?>(null) }
+    var openingLogin by remember { mutableStateOf(false) }
     var browser by remember { mutableStateOf<SmbBrowser?>(null) }
     var saving by remember { mutableStateOf(false) }
     var saveFailed by remember { mutableStateOf(false) }
@@ -201,7 +227,12 @@ fun FilmApp(prefill: NetworkPrefill) {
         mutableStateListOf<Screen>(Screen.Home).also { if (LanguagePrefs.consumeReopenSettings()) it.add(Screen.Settings) }
     }
     val holder = key(navKey) { rememberSaveableStateHolder() }
+    // The source whose removal, or use, failed: only its page says so.
+    var removeFailedId by remember(navKey) { mutableStateOf<String?>(null) }
+    var useFailedId by remember(navKey) { mutableStateOf<String?>(null) }
+    var removing by remember { mutableStateOf(false) }
     val repo = remember { LibraryGraph.repository(context) }
+    val backends = remember { SourceBackends() }
     val keys = remember { LibraryGraph.tmdbKeys(context) }
     val metaLanguage = remember { LibraryGraph.metadataLanguage(context) }
     val fmt = rememberFormatStrings()
@@ -211,7 +242,7 @@ fun FilmApp(prefill: NetworkPrefill) {
     val movies = remember(lib) { CatalogMapper.movies(lib) }
 
     LaunchedEffect(Unit) {
-        server = runCatching { store.load() }.getOrNull()
+        sources.resolve()
         loaded = true
         // The stored TMDb key must be known before the first matching, or the whole library would be marked NO_KEY.
         keys.load()
@@ -229,8 +260,11 @@ fun FilmApp(prefill: NetworkPrefill) {
     // Only once a profile is chosen, so that the first refresh uses its language.
     val selected = sessionRepo != null && !switching
     LaunchedEffect(ready, selected) {
-        // Publish the saved library right away, then refresh (if there is a folder).
-        if (ready && selected) repo.start(server)
+        // Publish the folder's saved library right away, then refresh. Nothing to do if it is already active.
+        if (ready && selected) {
+            // Unknown (the registry could not be read) is not "no folder": the library is left as it is.
+            (sources.resolve() as? CurrentSource.Known)?.let { repo.activate(it.source) }
+        }
     }
 
     /** Switches to [target]; the activity is recreated if its interface language differs. */
@@ -239,8 +273,13 @@ fun FilmApp(prefill: NetworkPrefill) {
         switching = true
         scope.launch {
             val outcome = session.select(target)
-            // Before any recreation, which cancels this scope. Not started yet: start() reads the new language.
-            if (outcome.metadataChanged && repo.isStarted) repo.rematch(cancelRunning = true)
+            // The new profile's source, before any recreation, which cancels this scope.
+            val now = sources.resolve()
+            when (val action = switchAction(repo.isStarted, repo.activeSource, now, outcome.metadataChanged)) {
+                is SwitchAction.Activate -> repo.activate(action.source)
+                SwitchAction.Rematch -> repo.rematch(cancelRunning = true)
+                SwitchAction.None -> Unit
+            }
             if (outcome.needsRecreate && activity != null) {
                 activity.recreate()
             } else {
@@ -294,10 +333,15 @@ fun FilmApp(prefill: NetworkPrefill) {
     fun pop() {
         if (stack.size <= 1) return
         val removed = stack.removeAt(stack.lastIndex)
+        if (removed is Screen.SourceDetail) {
+            removeFailedId = null
+            useFailedId = null
+        }
         if (removed is Screen.NetworkLogin) {
             closeBrowser()
             loginFields = null
             signedIn = null
+            loginSaved = null
         }
         val key = screenKeyOf(removed)
         if (stack.none { screenKeyOf(it) == key }) holder.removeState(key)
@@ -311,15 +355,35 @@ fun FilmApp(prefill: NetworkPrefill) {
         if (stack.none { screenKeyOf(it) == key }) holder.removeState(key)
     }
 
-    fun startLogin(host: String) {
-        loginFields = LoginFields.forHost(host, server)
-        signedIn = null
-        open(Screen.NetworkLogin(host))
+    /** The sign-in for [host], starting from the login [loginStart] allows. */
+    fun startLogin(host: String, sourceId: String? = null) {
+        if (openingLogin) return
+        openingLogin = true
+        val from = stack.lastOrNull()
+        val start = loginStart(active == Active.Guest, host, sourceId, currentId, server?.host, savedSources)
+        val current = server
+        scope.launch {
+            try {
+                val known = when (start) {
+                    LoginStart.Empty -> null
+                    LoginStart.Current -> current
+                    is LoginStart.Saved -> (sources.source(start.sourceId) as? SmbSource)?.server
+                }
+                // The user may have gone elsewhere while the password was being read.
+                if (stack.lastOrNull() != from) return@launch
+                loginSaved = known
+                loginFields = LoginFields.forHost(host, known)
+                signedIn = null
+                open(Screen.NetworkLogin(host))
+            } finally {
+                openingLogin = false
+            }
+        }
     }
 
     /**
      * The folder picked in the explorer becomes the library folder: saved, the shared session reset so the player and
-     * the scan use the new credentials, rescan if the source changed (or the last scan failed), and back to the overview.
+     * the scan use the new credentials, its library chosen, and back to the overview.
      */
     fun useFolder(chosen: SmbServer) {
         // A double OK must not pop more than the explorer and the sign-in.
@@ -329,7 +393,7 @@ fun FilmApp(prefill: NetworkPrefill) {
         val previous = server
         scope.launch {
             try {
-                store.save(chosen)
+                sources.choose(chosen)
             } catch (e: CancellationException) {
                 saving = false
                 throw e
@@ -339,32 +403,77 @@ fun FilmApp(prefill: NetworkPrefill) {
                 saveFailed = true
                 return@launch
             }
-            server = chosen
+            // Read before the reset below, which makes a running scan fail.
+            val busyOrOffline = repo.status.value.let {
+                it is ScanStatus.Scanning || it is ScanStatus.Matching || it is ScanStatus.Offline
+            }
             closeBrowser()
             // Off the main thread: reset() may wait for a connection in progress.
             withContext(Dispatchers.IO) { SmbManager.reset() }
             saving = false
-            if (needsRescan(
-                    previous,
-                    chosen,
-                    sourceChanged = previous != null && sourceIdOf(previous) != sourceIdOf(chosen),
-                    busyOrOffline = repo.status.value.let {
-                        it is ScanStatus.Scanning || it is ScanStatus.Matching || it is ScanStatus.Offline
-                    },
-                )
-            ) {
-                repo.refresh(chosen)
-            }
-            // Explorer and sign-in off the stack (if the user has not already left): the overview shows the tile.
+            // The reset may have taken long: the profile may have changed, or the folder been removed.
+            val source = SmbSource(chosen)
+            if (sources.stillInUse(source)) repo.choose(source, previous?.let(::SmbSource), busyOrOffline)
+            // Explorer and sign-in off the stack (if the user has not already left), and the page of the source whose
+            // folder was changed, which is not the one in use any more: the overview or the source list shows it.
             if (stack.lastOrNull() is Screen.NetworkExplorer) {
                 pop()
                 pop()
+                if (stack.lastOrNull() is Screen.SourceDetail) pop()
             }
         }
     }
 
+    /** The saved source becomes the one of who is using the app, and its library is shown. */
+    fun useSource(id: String) {
+        useFailedId = null
+        removeFailedId = null
+        scope.launch {
+            val source = try {
+                sources.use(id)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                useFailedId = id
+                return@launch
+            } ?: return@launch
+            if (sources.stillInUse(source)) repo.activate(source)
+        }
+    }
+
+    /** Deletes a saved source with its library; its page closes by itself once it is gone. */
+    fun removeSource(id: String) {
+        if (removing) return
+        removing = true
+        removeFailedId = null
+        useFailedId = null
+        scope.launch {
+            var removedServer: SmbServer? = null
+            val removed = try {
+                // Read while it is still there: it says which session is its own.
+                removedServer = (sources.source(id) as? SmbSource)?.server
+                sources.remove(id) { repo.clearById(id) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                removeFailedId = id // the source stays on screen
+                false
+            } finally {
+                removing = false
+            }
+            val gone = removedServer
+            if (!removed || gone == null) return@launch
+            val now = ((sources.current.value as? CurrentSource.Known)?.source as? SmbSource)?.server
+            // Off the main thread: reset() may wait for a connection in progress.
+            withContext(Dispatchers.IO) { SmbManager.resetIf { dropsSession(it, gone, now) } }
+        }
+    }
+
     fun play(file: FileRef, ref: MediaRef?, startMs: Long, info: PlaybackInfo?) {
-        open(Screen.Playback(entryOf(file), ref = ref, startMs = startMs, info = info))
+        val source = server?.let(::SmbSource) ?: return
+        // The file belongs to the library it was listed in: never opened through another source.
+        if (repo.library.value?.sourceId != source.id) return
+        open(Screen.Playback(source, entryOf(file), ref = ref, startMs = startMs, info = info))
     }
 
     // Composed BEFORE the content: the screens' handlers (side panels, Home) registered afterwards
@@ -403,7 +512,8 @@ fun FilmApp(prefill: NetworkPrefill) {
                             favoriteShowKeys = favShows,
                             status = scanStatus,
                             tmdb = tmdb,
-                            hasFolder = server != null,
+                            noSource = (currentSource as? CurrentSource.Known)?.let { it.source == null } == true,
+                            onOpenLibrary = { open(Screen.LibrarySettings) },
                             onOpen = { item ->
                                 open(
                                     if (item.type == MediaType.MOVIE) Screen.MovieDetail(item.key) else Screen.ShowDetail(item.key),
@@ -413,7 +523,7 @@ fun FilmApp(prefill: NetworkPrefill) {
                             onResume = { c -> resume(c, lib, user, fmt, ::open, ::play) },
                             onMenuAction = { action ->
                                 when (action) {
-                                    MenuAction.REFRESH -> server?.let { repo.refresh(it, force = true) }
+                                    MenuAction.REFRESH -> server?.let { repo.refresh(SmbSource(it), force = true) }
                                     MenuAction.NETWORK -> open(Screen.Network)
                                     MenuAction.SETTINGS -> open(Screen.Settings)
                                     // The profile entry opens the switcher inside Home.
@@ -484,9 +594,7 @@ fun FilmApp(prefill: NetworkPrefill) {
                     }
                     Screen.Settings -> SettingsScreen(
                         profile = (who as? Active.User)?.let { u -> registry.profiles.firstOrNull { it.id == u.profile.id } ?: u.profile },
-                        hasFolder = server != null,
-                        status = scanStatus,
-                        lastScanMs = lib?.lastScanMs,
+                        sourceName = server?.let(::sourceLabel),
                         onProfiles = { open(Screen.Profiles) },
                         onAudioSubtitles = { open(Screen.AudioSubtitles) },
                         onPlayback = { open(Screen.PlaybackSettings) },
@@ -496,12 +604,14 @@ fun FilmApp(prefill: NetworkPrefill) {
                     Screen.LibrarySettings -> {
                         val shows = remember(lib) { CatalogMapper.shows(lib) }
                         LibraryScreen(
+                            sourceName = server?.let(::sourceLabel),
                             serverName = server?.host,
                             status = scanStatus,
                             lastScanMs = lib?.lastScanMs,
                             movies = movies.size,
                             shows = shows.size,
-                            onUpdate = { server?.let { repo.refresh(it, force = true) } },
+                            onUpdate = { server?.let { repo.refresh(SmbSource(it), force = true) } },
+                            onSource = { open(Screen.Sources) },
                             onNetwork = { open(Screen.Network) },
                             onExternal = { open(Screen.ExternalDatabases) },
                         )
@@ -583,26 +693,69 @@ fun FilmApp(prefill: NetworkPrefill) {
                     )
                     Screen.Network -> if (loaded) {
                         NetworkScreen(
-                            saved = server,
+                            saved = savedSources,
+                            currentId = currentId,
                             scanStatus = scanStatus,
                             prefillHost = prefill.host,
-                            onOpen = { open(Screen.Browser(it.folder)) },
-                            onAdd = ::startLogin,
-                            onRemove = {
-                                server = null
-                                repo.clear()
-                                scope.launch {
-                                    store.clear()
-                                    // Off the main thread: reset() may wait for a connection in progress.
-                                    withContext(Dispatchers.IO) { SmbManager.reset() }
-                                }
-                            },
+                            onSource = { open(Screen.SourceDetail(it, fromNetwork = true)) },
+                            onAdd = { startLogin(it) },
                         )
+                    }
+                    Screen.Sources -> if (loaded) {
+                        SourcesScreen(
+                            sources = savedSources,
+                            currentId = currentId,
+                            profileName = profileName(who, registry.profiles),
+                            onSource = { open(Screen.SourceDetail(it, fromNetwork = false)) },
+                            onAddNetwork = { open(Screen.Network) },
+                        )
+                    }
+                    is Screen.SourceDetail -> {
+                        val saved = savedSources.firstOrNull { it.id == screen.id }
+                        if (saved == null) {
+                            // Removed: back to where it was listed, outside the composition.
+                            LaunchedEffect(screen) { if (stack.lastOrNull() == screen) pop() }
+                        } else {
+                            val inUse = saved.id == currentId
+                            // Read again when the library in memory changes, if it is this source's.
+                            val counts by produceState(0 to 0, saved.id, lib.takeIf { inUse }) {
+                                value = withContext(Dispatchers.Default) {
+                                    val library = repo.savedLibrary(saved.id)
+                                    CatalogMapper.movies(library).size to CatalogMapper.shows(library).size
+                                }
+                            }
+                            SourceDetailScreen(
+                                source = saved,
+                                inUse = inUse,
+                                profileName = profileName(who, registry.profiles),
+                                movies = counts.first,
+                                shows = counts.second,
+                                scanStatus = scanStatus,
+                                useFailed = useFailedId == saved.id,
+                                removeFailed = removeFailedId == saved.id,
+                                // The source in use is checked with the login it is being read with.
+                                withPassword = { server.takeIf { inUse } ?: (sources.source(saved.id) as? SmbSource)?.server },
+                                otherUsers = {
+                                    val others = registry.profiles.filter { it.id != who.key }
+                                    val ids = sources.usersOf(saved.id, others.map { it.id })
+                                    others.filter { it.id in ids }.map { it.name }
+                                },
+                                onUse = { useSource(saved.id) },
+                                onChangeFolder = { startLogin(it.host, saved.id) },
+                                onRemove = { removeSource(saved.id) },
+                                // Only the source in use: the browser shares the player's connection.
+                                onOpen = if (screen.fromNetwork && inUse) {
+                                    { open(Screen.Browser(it.folder)) }
+                                } else {
+                                    null
+                                },
+                            )
+                        }
                     }
                     is Screen.NetworkLogin -> loginFields?.let { fields ->
                         NetworkLoginScreen(
                             fields = fields,
-                            saved = server,
+                            saved = loginSaved,
                             // One connection at a time: the previous one is closed before a new one is made.
                             newBrowser = {
                                 closeBrowser()
@@ -624,6 +777,7 @@ fun FilmApp(prefill: NetworkPrefill) {
                                 login = login,
                                 browser = connection,
                                 saved = server,
+                                profileName = profileName(who, registry.profiles),
                                 saveFailed = saveFailed,
                                 onUseFolder = ::useFolder,
                             )
@@ -639,15 +793,15 @@ fun FilmApp(prefill: NetworkPrefill) {
                     }
                     is Screen.Video -> VideoActionsScreen(
                         name = screen.entry.name,
-                        onPlay = { open(Screen.Playback(screen.entry)) },
+                        onPlay = { server?.let { open(Screen.Playback(SmbSource(it), screen.entry)) } },
                         onSpeedTest = { open(Screen.SpeedTest(screen.entry)) },
                     )
-                    is Screen.Playback -> server?.let {
+                    is Screen.Playback -> {
                         val ref = screen.ref
                         // Show: episodes for the "Episodes" tab and for "Next episode". Recomputed on every
                         // progress save (watched, percentages): it is only a data transformation.
                         val show = remember(lib, user, ref?.itemKey, fmt) {
-                            ref?.takeIf { it.type == UserMediaType.EPISODE }
+                            ref?.takeIf { it.type == UserMediaType.EPISODE && lib?.sourceId == screen.source.id }
                                 ?.let { CatalogMapper.showDetail(lib, it.itemKey, user, fmt) }
                         }
                         val episodes = remember(show, ref) {
@@ -667,8 +821,11 @@ fun FilmApp(prefill: NetworkPrefill) {
                                 }
                             }
                         }
+                        val media = remember(screen.source, screen.entry.path) {
+                            backends.mediaAccess(screen.source).media(screen.source, screen.entry.path)
+                        }
                         PlayerScreen(
-                            server = it,
+                            media = media,
                             originalLanguage = originalLanguage,
                             path = screen.entry.path,
                             fileSize = screen.entry.size,
@@ -682,7 +839,7 @@ fun FilmApp(prefill: NetworkPrefill) {
                             onPlayEpisode = show?.let { s ->
                                 { ep ->
                                     replaceTop(
-                                        Screen.Playback(entryOf(ep.file), ep.ref, DetailLogic.episodeStartMs(ep), PlaybackInfo.episode(s.item, ep, fmt)),
+                                        Screen.Playback(screen.source, entryOf(ep.file), ep.ref, DetailLogic.episodeStartMs(ep), PlaybackInfo.episode(s.item, ep, fmt)),
                                     )
                                 }
                             },
@@ -698,6 +855,10 @@ fun FilmApp(prefill: NetworkPrefill) {
     // Composed only while switching, so it is registered after (and wins over) every handler of the content.
     if (switching) BackHandler {}
 }
+
+/** Name of the profile in use as the registry has it now; null for the guest. */
+private fun profileName(who: Active, profiles: List<Profile>): String? =
+    (who as? Active.User)?.let { user -> profiles.firstOrNull { it.id == user.profile.id }?.name ?: user.profile.name }
 
 /**
  * "Continue watching": resumes the progress entry's file from the saved position, with title and logo

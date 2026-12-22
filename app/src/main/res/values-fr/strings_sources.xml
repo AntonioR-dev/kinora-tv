@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="source_title">Source</string>
+    <string name="source_none">Aucune</string>
+    <string name="source_saved">Sources enregistrées</string>
+    <string name="source_for_profile">Le choix vaut pour le profil %1$s</string>
+    <string name="source_for_guest">Le choix vaut pour cette session invité</string>
+    <string name="source_add_network">Ajouter un dossier réseau</string>
+    <string name="source_unsupported">Non prise en charge par cette version</string>
+    <string name="source_use">Utiliser pour ce profil</string>
+    <string name="source_use_guest">Utiliser pour cette session</string>
+    <string name="source_verify">Vérifier</string>
+    <string name="source_in_use">utilisée par le profil %1$s</string>
+    <string name="source_not_in_use">non utilisée par le profil %1$s</string>
+    <string name="source_in_use_guest">utilisée dans cette session</string>
+    <string name="source_not_in_use_guest">non utilisée dans cette session</string>
+    <string name="source_remove_title">Supprimer « %1$s » ?</string>
+    <plurals name="source_remove_used_by">
+        <item quantity="one">Le profil %1$s l’utilise.</item>
+        <item quantity="many">Les profils %1$s l’utilisent.</item>
+        <item quantity="other">Les profils %1$s l’utilisent.</item>
+    </plurals>
+    <string name="source_names_and">%1$s et %2$s</string>
+    <string name="source_remove_kept">Sa bibliothèque enregistrée est supprimée ; l’historique et les favoris sont conservés.</string>
+    <string name="source_remove_files">Les fichiers sur l’ordinateur ne sont pas effacés.</string>
+    <string name="source_remove_password">Le mot de passe enregistré est effacé.</string>
+    <string name="error_remove">Impossible de supprimer la source. Réessayez.</string>
+    <string name="error_use">Impossible de changer de source. Réessayez.</string>
+    <string name="use_folder_title">Utiliser ce dossier comme bibliothèque ?</string>
+    <string name="use_folder_body">Le choix vaut pour le profil %1$s : les films et séries seront lus depuis %2$s. La source actuelle, %3$s sur %4$s, reste enregistrée.</string>
+    <string name="use_folder_body_guest">Le choix vaut pour cette session invité : les films et séries seront lus depuis %1$s. La source actuelle, %2$s sur %3$s, reste enregistrée.</string>
+    <string name="use_folder_yes">Utiliser le dossier</string>
+    <string name="library_no_source_hint">Aucune source choisie. Choisissez-la dans Source.</string>
+    <string name="home_no_source_title">Aucune source choisie</string>
+    <string name="home_no_source_body">Choisissez d’où lire les films et séries du profil %1$s.</string>
+    <string name="home_no_source_body_guest">Choisissez d’où lire les films et séries.</string>
+    <string name="home_open_library">Ouvrir la bibliothèque</string>
+</resources>
