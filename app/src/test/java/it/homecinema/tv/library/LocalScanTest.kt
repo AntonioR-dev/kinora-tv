@@ -465,6 +465,17 @@ class LocalScanTest {
     }
 
     @Test
+    fun `with limited access the first scan after a start is repeated`() = runTest {
+        scannedLimited()
+        video("Video/Heat (1995).mkv")
+        val repo = repository()
+        listings = 0
+        repo.activate(source)
+        advanceUntilIdle()
+        assertEquals(2, listings)
+    }
+
+    @Test
     fun `new files on the second look do not make it disagree about the missing ones`() = runTest {
         val repo = scanned()
         val matrix = drive.resolve("Video/Matrix (1999)/Matrix (1999).mkv")

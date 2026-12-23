@@ -6,7 +6,7 @@
 
 <p align="center">
   A modern, Apple&nbsp;TV&#8209;style media player for <b>Fire&nbsp;TV</b> and <b>Android&nbsp;TV</b><br>
-  that plays the movies and TV shows stored on your own computer or NAS (SMB&nbsp;share).
+  that plays the movies and TV shows stored on your own computer or NAS (SMB&nbsp;share) or on the device itself.
 </p>
 
 <p align="center">
@@ -18,6 +18,9 @@
 > **Status: beta (`v0.9.0-beta`).** Kinora already plays and organises a real library every day,
 > but it is an early release: several screens are unfinished and some rough edges remain.
 > See [Current limitations](#current-limitations) and the [Roadmap](#roadmap).
+>
+> The local library (internal storage and USB drives) and a source per profile are **not in `v0.9.0-beta` yet**:
+> build from source, or wait for the next beta.
 
 <p align="center">
   <img src="docs/screenshots/home.jpg" alt="Home" width="48%">
@@ -43,6 +46,10 @@ logos come from [TMDB](https://www.themoviedb.org/) and belong to their respecti
   After signing in you **pick the folder in a built-in explorer** (shares, then folders): no paths to type.
   **Guest access** is available for NAS devices that allow it. Credentials are stored encrypted with the
   Android Keystore.
+- **Local library**: a built-in explorer for the **internal storage and USB drives**. Play any video file, or use a
+  folder as the library. Files are only read, never changed or deleted. If the drive is unplugged the saved library
+  stays, and it is scanned again when the drive comes back.
+- **Saved sources**: network and local folders are remembered, and each profile opens its own.
 - **Automatic library scan**: movies and TV shows are recognised from folder and file names
   (title, year, `SxxEyy`), including multi-episode files, specials and movie collections.
 - **Metadata and artwork from TMDB**: posters, backdrops, title logos, overviews, genres, content
@@ -59,8 +66,8 @@ logos come from [TMDB](https://www.themoviedb.org/) and belong to their respecti
 - Up to **8 profiles**, each with a name and an avatar, chosen at launch and switched from the round avatar on
   the Home screen. The data saved before profiles goes to the first one you create.
 - Each profile keeps its own watched state, resume points, favorites, interface and metadata language, subtitle
-  style and view choices. The server, the library and the TMDB key are shared.
-- **Continue as Guest** and nothing is saved. There is no PIN: profiles separate preferences, they do not protect them.
+  style, view choices and library source. The saved sources and the TMDB key are shared.
+- **Continue as Guest** and nothing is saved, except the sources you add. There is no PIN: profiles separate preferences, they do not protect them.
 
 **A player built for the living room**
 - Media3 / ExoPlayer with **4K HEVC and HDR10**, tested on a Fire TV Stick 4K Max.
@@ -90,11 +97,17 @@ logos come from [TMDB](https://www.themoviedb.org/) and belong to their respecti
 This is a beta. Known gaps, all planned:
 
 - **Settings** are still basic: no way to hide Home rows, clear the watch history or check for updates.
-- **Network**: one saved library folder, chosen in the built-in explorer. The explorer lists disk shares and
-  folders only (no files, no hidden or administrative shares) and shows at most 1000 folders per location.
-  Changing the folder re-signs in and rescans; watched status and progress are kept for the titles that are recognised again (they are stored by title, not by folder).
-- **Single share.** Multiple sources are not supported yet.
-- **SMB only**: no NFS, WebDAV, UPnP/DLNA, Jellyfin or Plex sources.
+- **Network**: the explorer lists disk shares and folders only (no files, no hidden or administrative shares) and
+  shows at most 1000 folders per location. Changing the folder rescans; watched status and progress are kept for the
+  titles that are recognised again (they are stored by title, not by folder).
+- **One source at a time**: a library is one folder; several folders are not merged.
+- **Local storage on Android 11 and later** needs the *all files access*. Without it Kinora sees only the videos the
+  system has already indexed, so a file just copied may appear late. Some TVs have no dedicated screen for it: look in
+  the app's page in the system settings, under *Permissions → Files and media → Allow all the time* (the wording
+  depends on the device).
+- **USB drives**: which formats can be read depends on the device, and a FAT32 drive cannot hold files over 4 GB.
+  USB drives on Fire TV sticks have not been tested.
+- **No other sources**: no NFS, WebDAV, UPnP/DLNA, Jellyfin or Plex.
 - **No external subtitle files** (`.srt`, `.ass`) yet; only subtitles embedded in the video file.
 - **No automatic refresh-rate switching** (24 Hz / 50 Hz); 24p content plays on whatever mode the
   stick outputs.
@@ -112,8 +125,8 @@ This is a beta. Known gaps, all planned:
   An existing library from an older version keeps Italian metadata until you choose another language.
 - Title recognition works best with common naming conventions (`Movie Name (2019)`,
   `Show Name/Season 1/Show Name S01E02.mkv`); odd names may stay unmatched.
-- Tested only on a **Fire TV Stick 4K Max (Fire OS 7)** with a Windows PC as the SMB server. Other devices
-  and servers are expected to work but are untested. Dolby Vision output and HDR on the TV are not fully
+- Tested on a **Fire TV Stick 4K Max (Fire OS 7)** with a Windows PC as the SMB server; the local library had a
+  first check on an Android 11 TV with a USB drive. Other devices and servers are expected to work but are untested. Dolby Vision output and HDR on the TV are not fully
   verified.
 - Some rough edges: poster-cropped tiles can still show the title twice when TMDB has no poster without
   text for that title, and always on collection tiles (TMDB has no textless poster for collections).
@@ -145,9 +158,13 @@ Kinora does not ship with a TMDB key. Create a free account at <https://www.them
 API key (*Settings → API*), then in Kinora open **Menu → Settings → Library → External databases → TMDb → Enter key** and paste the
 **API Key (v3)**. Without a key the library still works, but without posters and metadata.
 
-### 4. Connect to your share
-**Menu → Settings → Network**: pick the PC, sign in (or use guest access), browse to your videos folder and
-press **Use as library folder**. Let the first scan finish.
+### 4. Choose your videos
+- **From a computer or NAS:** **Menu → Network**: pick the PC, sign in (or use guest access), browse to
+  your videos folder and press **Use as library folder**.
+- **From this device or a USB drive:** **Menu → Settings → Library → Local library**: allow access, browse to your
+  videos folder and press **Use as library folder**.
+
+Let the first scan finish.
 
 ## Building from source
 

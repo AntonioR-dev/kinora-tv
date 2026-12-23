@@ -46,6 +46,8 @@ import it.homecinema.tv.ui.theme.Light
 fun ScreenScaffold(
     title: String,
     subtitle: (@Composable () -> Unit)? = null,
+    /** For a title the app did not write (a folder name): a long one is cut instead of wrapping. */
+    titleMaxLines: Int = Int.MAX_VALUE,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
@@ -58,6 +60,8 @@ fun ScreenScaffold(
             title,
             style = MaterialTheme.typography.headlineMedium,
             color = MaterialTheme.colorScheme.onBackground,
+            maxLines = titleMaxLines,
+            overflow = TextOverflow.Ellipsis,
         )
         if (subtitle != null) {
             subtitle()

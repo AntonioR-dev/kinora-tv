@@ -182,6 +182,7 @@ fun NetworkExplorerScreen(
     val title = if (nav.isShareList) hostLabel else nav.path.substringAfterLast('\\').ifEmpty { nav.share.orEmpty() }
     ScreenScaffold(
         title = title,
+        titleMaxLines = 1,
         subtitle = {
             if (nav.isShareList) {
                 if (content is Content.Shares) {

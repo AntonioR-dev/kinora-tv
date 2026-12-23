@@ -109,6 +109,9 @@ class LibraryRepository(
     val activeSource: LibrarySource? get() = synchronized(epochLock) { active }
     private val firstSuccessDone = AtomicBoolean(false)
 
+    /** The local sources walked, repeat included, since the start of the process. */
+    private val walkedLocal: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
     /**
      * Shows the library of [source] in place of the current one. It publishes `Scanning` right away (no flash of
      * "no movies"), reads that source's saved library and publishes it. The first source of the process is then
@@ -552,9 +555,15 @@ class LibraryRepository(
 
         val level = merged.library.scanAccess?.let(StorageAccess::valueOf)
         if (!publishLibrary(myEpoch, store, merged.library)) return level
-        // The index of a drive just connected, or never scanned, may have listed only part of it.
-        if (source is LocalSource && level == StorageAccess.LIMITED && !deferred && (mounted || previous == null)) {
-            scanAgainLater(source, myEpoch)
+        // The index of a drive just connected (maybe while the app was closed), or never scanned, may have listed
+        // only part of it. A source counts as walked once it needs no repeat, so one dropped by a switch is not lost.
+        if (source is LocalSource) {
+            val partial = mounted || previous == null || sourceId !in walkedLocal
+            if (level == StorageAccess.LIMITED && !deferred && partial) {
+                scanAgainLater(source, myEpoch)
+            } else {
+                walkedLocal.add(sourceId)
+            }
         }
         log(
             "merge: movies=${merged.library.movies.size} shows=${merged.library.shows.size} " +

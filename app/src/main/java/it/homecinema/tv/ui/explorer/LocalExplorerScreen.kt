@@ -295,6 +295,7 @@ private fun Explorer(
     }
     ScreenScaffold(
         title = title,
+        titleMaxLines = 1,
         subtitle = {
             if (nav.isVolumeList) {
                 SecondaryText(stringResource(R.string.local_choose_volume))
