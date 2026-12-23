@@ -10,17 +10,14 @@
 </p>
 
 <p align="center">
-  <img alt="version" src="https://img.shields.io/badge/version-0.9.0--beta-yellow">
+  <img alt="version" src="https://img.shields.io/badge/version-0.10.0--beta-yellow">
   <img alt="platform" src="https://img.shields.io/badge/platform-Fire%20OS%207%20%2F%20Android%20TV-blue">
   <img alt="license" src="https://img.shields.io/badge/license-GPL--3.0-green">
 </p>
 
-> **Status: beta (`v0.9.0-beta`).** Kinora already plays and organises a real library every day,
+> **Status: beta (`v0.10.0-beta`).** Kinora already plays and organises a real library every day,
 > but it is an early release: several screens are unfinished and some rough edges remain.
 > See [Current limitations](#current-limitations) and the [Roadmap](#roadmap).
->
-> The local library (internal storage and USB drives) and a source per profile are **not in `v0.9.0-beta` yet**:
-> build from source, or wait for the next beta.
 
 <p align="center">
   <img src="docs/screenshots/home.jpg" alt="Home" width="48%">
@@ -148,7 +145,7 @@ Download the APK from the [Releases](../../releases) page (when available) or bu
 
 ```bash
 adb connect <stick-ip>:5555
-adb install -r kinora-0.9.0-beta.apk
+adb install -r kinora-0.10.0-beta.apk
 ```
 
 ### 3. Add your TMDB key
