@@ -20,19 +20,25 @@
 > See [Current limitations](#current-limitations) and the [Roadmap](#roadmap).
 
 <p align="center">
+  <img src="docs/screenshots/profiles.jpg" alt="Who's watching? profile picker" width="48%">
   <img src="docs/screenshots/home.jpg" alt="Home" width="48%">
-  <img src="docs/screenshots/movies-tiles.jpg" alt="Movies, tiles view" width="48%">
 </p>
 <p align="center">
+  <img src="docs/screenshots/movies-grid.jpg" alt="Movies, poster grid" width="48%">
   <img src="docs/screenshots/show-detail.jpg" alt="TV show page" width="48%">
-  <img src="docs/screenshots/player-episodes.jpg" alt="Player, Episodes tab" width="48%">
 </p>
 <p align="center">
+  <img src="docs/screenshots/skip-recap.jpg" alt="Player with the Skip recap button" width="48%">
+  <img src="docs/screenshots/skip-intro.jpg" alt="Player with the Skip intro button" width="48%">
+</p>
+<p align="center">
+  <img src="docs/screenshots/player-episodes.jpg" alt="Player, Episodes tab" width="48%">
   <img src="docs/screenshots/player-info.jpg" alt="Player, Info tab" width="48%">
 </p>
 
-<sub>Screenshots were taken on a Fire TV Stick 4K Max with the interface in Italian. Posters, backdrops and
-logos come from [TMDB](https://www.themoviedb.org/) and belong to their respective owners.</sub>
+<sub>Screenshots were taken on a Fire TV Stick 4K Max running `v0.10.0-beta` in English. Posters, backdrops,
+logos and video frames belong to their respective owners; artwork and metadata come from
+[TMDB](https://www.themoviedb.org/).</sub>
 
 ## Features
 
