@@ -49,10 +49,8 @@ import it.homecinema.tv.profile.ProfileGraph
 import it.homecinema.tv.source.CurrentSource
 import it.homecinema.tv.source.LibrarySource
 import it.homecinema.tv.source.SmbSource
-import it.homecinema.tv.source.LocalBackend
 import it.homecinema.tv.source.LocalSource
 import it.homecinema.tv.source.PlayableMedia
-import it.homecinema.tv.source.SourceBackends
 import it.homecinema.tv.source.SourceGraph
 import it.homecinema.tv.source.SwitchAction
 import it.homecinema.tv.source.driveMissing
@@ -277,7 +275,7 @@ fun FilmApp(prefill: NetworkPrefill) {
     var useFailedId by remember(navKey) { mutableStateOf<String?>(null) }
     var removing by remember { mutableStateOf(false) }
     val repo = remember { LibraryGraph.repository(context) }
-    val backends = remember { SourceBackends(LocalBackend(context)) }
+    val backends = remember { LibraryGraph.sourceBackends(context) }
     val keys = remember { LibraryGraph.tmdbKeys(context) }
     val metaLanguage = remember { LibraryGraph.metadataLanguage(context) }
     val fmt = rememberFormatStrings()

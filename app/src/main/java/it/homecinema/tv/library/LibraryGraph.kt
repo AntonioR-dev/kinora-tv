@@ -38,6 +38,7 @@ object LibraryGraph {
     @Volatile private var keys: TmdbKeyManager? = null
     @Volatile private var metaLanguage: MetadataLanguageSetting? = null
     @Volatile private var sourceStores: SourceStores? = null
+    @Volatile private var backends: SourceBackends? = null
 
     // One transport and one rate limiter for the whole process: matching and key checks share the TMDb quota.
     private val transport by lazy { OkHttpTransport(HttpClients.okHttp) }
@@ -68,6 +69,12 @@ object LibraryGraph {
     fun sourceStores(app: Context): SourceStores =
         sourceStores ?: synchronized(this) {
             sourceStores ?: SourceStores(File(app.filesDir, "library")).also { sourceStores = it }
+        }
+
+    /** The backends of the sources, shared by scanning and playback. */
+    fun sourceBackends(context: Context): SourceBackends =
+        backends ?: synchronized(this) {
+            backends ?: SourceBackends(LocalBackend(context.applicationContext)).also { backends = it }
         }
 
     /**
@@ -123,7 +130,7 @@ object LibraryGraph {
         }
         return LibraryRepository(
             storeFor = stores::storeFor,
-            accessFor = SourceBackends(LocalBackend(app))::scanAccess,
+            accessFor = sourceBackends(app)::scanAccess,
             enricherFor = ::enricherFor,
             scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
             clock = clock,

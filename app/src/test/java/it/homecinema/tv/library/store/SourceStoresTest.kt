@@ -15,6 +15,7 @@ import it.homecinema.tv.library.tmdb.MetaLanguageCache
 import it.homecinema.tv.library.tmdb.MetadataEnricher
 import it.homecinema.tv.source.SmbScanAccess
 import it.homecinema.tv.source.SmbSource
+import it.homecinema.tv.source.localIdOf
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -180,6 +181,23 @@ class SourceStoresTest {
         assertEquals(b.id, again.storeFor(b.id).load()!!.sourceId)
         again.storeFor(a.id).save(Library(sourceId = a.id))
         assertEquals(a.id, JsonLibraryStore(File(dir, "library.json")).load()!!.sourceId)
+    }
+
+    @Test
+    fun `a first source that is not a network one never owns the top files`() = runBlocking {
+        val stores = SourceStores(dir)
+        val others = listOf(localIdOf("volume", "Films"), "x-0123456789abcdef", "anything")
+
+        for (id in others) {
+            assertFalse(id, stores.isLegacy(id))
+            stores.storeFor(id).save(Library(sourceId = id))
+            assertTrue(id, File(dir, "sources/$id/library.json").isFile)
+        }
+        assertFalse(File(dir, "legacy-owner").exists())
+        assertFalse(File(dir, "library.json").exists())
+
+        assertTrue(stores.isLegacy(a.id))
+        assertEquals(a.id, File(dir, "legacy-owner").readText())
     }
 
     @Test

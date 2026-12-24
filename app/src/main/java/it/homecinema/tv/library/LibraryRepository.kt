@@ -3,17 +3,12 @@ package it.homecinema.tv.library
 import android.util.Log
 import it.homecinema.tv.data.local.StorageAccess
 import it.homecinema.tv.library.model.Library
-import it.homecinema.tv.library.model.WalkResult
-import it.homecinema.tv.library.model.RemoteEntry
-import it.homecinema.tv.library.model.RemoteLister
 import it.homecinema.tv.library.model.ScanStatus
 import it.homecinema.tv.library.model.TmdbAvailability
-import it.homecinema.tv.library.parse.FolderClassifier
-import it.homecinema.tv.library.scan.SmbWalker
 import it.homecinema.tv.library.store.LibraryMerger
 import it.homecinema.tv.library.store.LibraryStore
 import it.homecinema.tv.library.tmdb.MetadataEnricher
-import it.homecinema.tv.source.ACCESS_REDUCED
+import it.homecinema.tv.source.FileTreeSource
 import it.homecinema.tv.source.LibrarySource
 import it.homecinema.tv.source.LocalSource
 import it.homecinema.tv.source.ScanAccess
@@ -28,18 +23,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 
 /**
  * Keeps the library of the active source in memory and on disk and drives its refresh (docs/LIBRARY_PLAN.md
- * §1.4): folder walk, classification, merge, save, TMDb matching.
+ * §1.4): reading (see [LibraryReader]), merge, save, TMDb matching.
  * Each source has its own store and enricher. Every change of source moves to a new epoch, and a run only
  * publishes in the epoch it was started in and only saves to the store of its own source.
  * No log contains a URL, key, host, user name or password.
@@ -50,11 +43,11 @@ class LibraryRepository(
     private val enricherFor: suspend (sourceId: String) -> MetadataEnricher,
     private val scope: CoroutineScope,
     private val clock: () -> Long = System::currentTimeMillis,
-    private val currentYear: () -> Int,
+    currentYear: () -> Int,
     /** TMDb availability before the first matching (NO_KEY when there is no key). */
     initialTmdb: TmdbAvailability = TmdbAvailability.AVAILABLE,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
-    private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
     /** Called (on [ioDispatcher]) after the first successful refresh of the session; only for debug diagnostics. */
     private val afterFirstSuccess: ((LibrarySource) -> Unit)? = null,
 ) {
@@ -82,13 +75,8 @@ class LibraryRepository(
     /** The last deletion asked for by [clear]; the next activation or refresh waits for it. */
     private var clearing: Job? = null
 
-    /**
-     * Held for the length of a folder walk, so a new one starts only after a cancelled one has stopped listing. The
-     * network sources share a session, hence one lock; each local source has its own, so that a hung drive does not
-     * block the others.
-     */
-    private val networkWalkLock = Mutex()
-    private val localWalkLocks = ConcurrentHashMap<String, Mutex>()
+    /** Lives as long as the repository: it holds the walk locks. */
+    private val fileTreeReader = FileTreeReader(accessFor, currentYear, ioDispatcher, defaultDispatcher)
 
     /** Sources whose last scan could not read the folder at all. */
     private val unreadSources: MutableSet<String> = ConcurrentHashMap.newKeySet()
@@ -357,7 +345,7 @@ class LibraryRepository(
             throw e
         } catch (e: Exception) {
             log("activation failed: ${e.javaClass.simpleName}")
-            publishStatus(myEpoch, offline(accessFor(source), e))
+            publishStatus(myEpoch, offline(source, e))
         } finally {
             rescanIfAccessGrew(source, scannedWith, myEpoch, me)
             startQueuedRematch(myEpoch, me)
@@ -384,7 +372,7 @@ class LibraryRepository(
         } catch (e: Exception) {
             // An unexpected error must never stop the app: the saved library is shown.
             log("refresh failed: ${e.javaClass.simpleName}")
-            publishStatus(myEpoch, offline(accessFor(source), e))
+            publishStatus(myEpoch, offline(source, e))
         } finally {
             rescanIfAccessGrew(source, scannedWith, myEpoch, me)
             startQueuedRematch(myEpoch, me)
@@ -506,18 +494,15 @@ class LibraryRepository(
         // Shown even if the folder turns out to be unreachable.
         previous?.let { old -> ifCurrent(myEpoch) { if (_library.value == null) _library.value = old } }
 
-        // 1) folder walk. If the root cannot be read, the saved library stays as it is.
+        // 1) reading of the source. If the root cannot be read, the saved library stays as it is.
         val t0 = System.nanoTime()
-        val access = accessFor(source)
+        val reader = readerFor(source)
         suspend fun scan(): Scan {
-            val (walk, level) = walk(source, access, previous, myEpoch)
-            log("walk: entries=${walk.entries.size} unreadable=${walk.failedDirs.size} time_ms=${ms(t0)}")
+            val read = reader.read(source, previous) { folders -> publishStatus(myEpoch, ScanStatus.Scanning(folders)) }
 
-            // 2) classification, merge
-            val t1 = System.nanoTime()
-            val recognized = withContext(defaultDispatcher) { FolderClassifier.classify(walk.entries, currentYear()) }
-            log("classification: items=${recognized.size} time_ms=${ms(t1)}")
-            val merged = LibraryMerger.merge(previous, sourceId, walk, recognized, clock())
+            // 2) merge
+            val level = read.access
+            val merged = LibraryMerger.merge(previous, sourceId, read.failedDirs, read.recognized, clock())
             return Scan(level, merged.copy(library = merged.library.copy(scanAccess = level?.name)))
         }
 
@@ -547,7 +532,7 @@ class LibraryRepository(
             log("folder not readable (${e.javaClass.simpleName}) after ${ms(t0)} ms")
             ifCurrent(myEpoch) {
                 unreadSources += source.id
-                _status.value = offline(access, e)
+                _status.value = offline(source, e)
             }
             return null
         }
@@ -603,43 +588,6 @@ class LibraryRepository(
         return level
     }
 
-    /** One blocking walk of [source], with the checks that make it believable. */
-    private suspend fun walk(
-        source: LibrarySource,
-        access: ScanAccess,
-        previous: Library?,
-        myEpoch: Int,
-    ): Pair<WalkResult, StorageAccess?> {
-        val lock = if (source is LocalSource) localWalkLocks.getOrPut(source.id) { Mutex() } else networkWalkLock
-        return lock.withLock {
-            withContext(ioDispatcher) {
-                ensureActive()
-                access.ensureAvailable(source)
-                val level = access.accessLevel(source)
-                if (previous?.scanAccess == StorageAccess.FULL.name && level == StorageAccess.LIMITED) {
-                    throw SourceUnavailable(ACCESS_REDUCED)
-                }
-                val lister = access.lister(source)
-                // The walk blocks and does not see cancellation by itself: checked before every listing.
-                val whileActive = object : RemoteLister {
-                    override fun list(path: String): List<RemoteEntry> {
-                        ensureActive()
-                        return lister.list(path)
-                    }
-                }
-                val walked = SmbWalker(whileActive).walk(source.rootPath) { folders ->
-                    publishStatus(myEpoch, ScanStatus.Scanning(folders))
-                }
-                // A drive or a permission lost on the way leaves folders out without any error.
-                access.ensureAvailable(source)
-                if (level == StorageAccess.FULL && access.accessLevel(source) != level) {
-                    throw SourceUnavailable(ACCESS_REDUCED)
-                }
-                walked to level
-            }
-        }
-    }
-
     private class Scan(val level: StorageAccess?, val merged: LibraryMerger.Result)
 
     private fun Library.filePaths(): Set<String> =
@@ -676,8 +624,12 @@ class LibraryRepository(
         true
     }
 
-    private fun offline(access: ScanAccess, error: Throwable): ScanStatus.Offline {
-        val problem = access.problem(error)
+    private fun readerFor(source: LibrarySource): LibraryReader = when (source) {
+        is FileTreeSource -> fileTreeReader
+    }
+
+    private fun offline(source: LibrarySource, error: Throwable): ScanStatus.Offline {
+        val problem = readerFor(source).problem(source, error)
         return ScanStatus.Offline(clock(), problem.message, problem.kind)
     }
 

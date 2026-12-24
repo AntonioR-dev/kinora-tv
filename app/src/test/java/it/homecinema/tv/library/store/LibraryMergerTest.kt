@@ -15,7 +15,6 @@ import it.homecinema.tv.library.model.RecognizedEpisode
 import it.homecinema.tv.library.model.ScannedFile
 import it.homecinema.tv.library.model.ShowItem
 import it.homecinema.tv.library.model.ShowMeta
-import it.homecinema.tv.library.model.WalkResult
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -37,7 +36,7 @@ class LibraryMergerTest {
 
     private fun ep(file: ScannedFile, season: Int, episode: Int?, end: Int? = null) = RecognizedEpisode(file, season, episode, end)
 
-    private fun walk(failed: List<String> = emptyList()) = WalkResult(emptyList(), failed)
+    private fun walk(failed: List<String> = emptyList()) = failed
 
     private fun movieMeta(id: Int) = MovieMeta(id, "T$id", null, null, null, null, emptyList(), "/p.jpg", null, emptyList(), null, 9)
     private fun showMeta(id: Int) = ShowMeta(id, "S$id", null, null, null, emptyList(), null, null, emptyList(), emptyList(), 9)
@@ -235,6 +234,19 @@ class LibraryMergerTest {
         assertEquals(epMeta(2, 1), eps.single { it.season == 2 }.meta)
         assertEquals(epMeta(1, 1), eps.single { it.episode == 1 && it.season == 1 }.meta)
         assertEquals(0, r.removed)
+    }
+
+    @Test fun `only the failed folders given to the merge keep what was saved`() {
+        val kept = prevMovie("m:a:", FileRef("A\\a.mkv", 1, 1))
+        val gone = prevMovie("m:b:", FileRef("B\\b.mkv", 1, 1))
+        val r = LibraryMerger.merge(lib(listOf(kept, gone)), src, listOf("A"), emptyList(), now)
+        assertEquals(listOf(kept), r.library.movies)
+        assertTrue(r.library.partialScan)
+        assertEquals(1, r.removed)
+
+        val complete = LibraryMerger.merge(r.library, src, emptyList(), emptyList(), now)
+        assertTrue(complete.library.movies.isEmpty())
+        assertFalse(complete.library.partialScan)
     }
 
     @Test fun `different sourceId starts from scratch`() {

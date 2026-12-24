@@ -8,7 +8,6 @@ import it.homecinema.tv.library.model.MovieItem
 import it.homecinema.tv.library.model.Recognized
 import it.homecinema.tv.library.model.ScannedFile
 import it.homecinema.tv.library.model.ShowItem
-import it.homecinema.tv.library.model.WalkResult
 
 /** Merges the result of a scan with the previous library, keeping the metadata already downloaded. */
 object LibraryMerger {
@@ -17,13 +16,14 @@ object LibraryMerger {
     fun merge(
         previous: Library?,
         sourceId: String,
-        walk: WalkResult,
+        /** Folders that could not be read: what was saved under them is kept. */
+        failedDirs: List<String>,
         recognized: List<Recognized>,
         nowMs: Long,
     ): Result {
         // Different folder: start from scratch (including the search cache).
         val prev = previous?.takeIf { it.sourceId == sourceId }
-        val failed = walk.failedDirs.map(::normalizePath)
+        val failed = failedDirs.map(::normalizePath)
 
         val prevMovies = prev?.movies.orEmpty().associateBy { it.key }
         val prevShows = prev?.shows.orEmpty().associateBy { it.key }
@@ -105,7 +105,7 @@ object LibraryMerger {
             movies = movies,
             shows = shows,
             searchCache = prev?.searchCache.orEmpty(),
-            partialScan = walk.failedDirs.isNotEmpty(),
+            partialScan = failedDirs.isNotEmpty(),
         )
         return Result(library, added, removed)
     }

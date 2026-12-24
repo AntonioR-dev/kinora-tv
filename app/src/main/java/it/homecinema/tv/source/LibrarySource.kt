@@ -9,15 +9,18 @@ sealed interface LibrarySource {
     /** Identifies the folder; stored inside the saved library. */
     val id: String
 
-    /** The library folder, as the source's lister expects it. */
-    val rootPath: String
-
     /** True when [other] is this folder, read with the same credentials. */
     fun sameAccess(other: LibrarySource): Boolean
 }
 
+/** A source that is a folder of files, read by walking it. */
+sealed interface FileTreeSource : LibrarySource {
+    /** The library folder, as the source's lister expects it. */
+    val rootPath: String
+}
+
 /** A folder of a network share. Not a data class: two logins to one folder share the [id] but are not interchangeable. */
-class SmbSource(val server: SmbServer) : LibrarySource {
+class SmbSource(val server: SmbServer) : FileTreeSource {
     override val id: String = sourceIdOf(server)
     override val rootPath: String get() = server.folder
 
@@ -30,7 +33,7 @@ class SmbSource(val server: SmbServer) : LibrarySource {
  * A folder of a drive or of the internal storage. [volumeId] recognises the volume again; [volumeLabel] is only for
  * display. [folder] is relative to the volume's root, with "/" ("" is the whole volume).
  */
-class LocalSource(val volumeId: String, val volumeLabel: String, folder: String) : LibrarySource {
+class LocalSource(val volumeId: String, val volumeLabel: String, folder: String) : FileTreeSource {
     val folder: String = folder.split('/').filter { it.isNotEmpty() }.joinToString("/")
     override val id: String = localIdOf(volumeId, this.folder)
     override val rootPath: String get() = folder
@@ -46,6 +49,11 @@ fun sourceIdOf(server: SmbServer): String {
     val text = "${server.host}/${server.share}/${server.folder}".lowercase(Locale.ROOT)
     return shortHash(text)
 }
+
+private val NETWORK_ID = Regex("[0-9a-f]{16}")
+
+/** True if [id] has the form given by [sourceIdOf], which only network sources have. */
+fun isNetworkId(id: String): Boolean = NETWORK_ID.matches(id)
 
 /** Starts every id of a local source, and no other. */
 const val LOCAL_ID_PREFIX = "l-"
