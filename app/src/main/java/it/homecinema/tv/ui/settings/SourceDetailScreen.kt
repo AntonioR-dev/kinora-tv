@@ -2,9 +2,12 @@ package it.homecinema.tv.ui.settings
 
 import android.util.Log
 import androidx.annotation.StringRes
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -150,6 +153,7 @@ fun SourceDetailScreen(
     reporting: Boolean = false,
     onReporting: (Boolean) -> Unit = {},
     onSignInAgain: () -> Unit = {},
+    onLibraries: () -> Unit = {},
     sharedAccount: Boolean = false,
 ) {
     val server = source.server
@@ -257,70 +261,83 @@ fun SourceDetailScreen(
             Text(status, style = MaterialTheme.typography.bodySmall, color = Light.copy(alpha = 0.85f))
         }
         Spacer(Modifier.height(16.dp))
-        // Keyed: a row added above must not recreate the focused one.
-        actions.forEach { action ->
-            key(action) {
-                when (action) {
-                    SourceAction.USE -> MenuRow(
-                        stringResource(if (profileName == null) R.string.source_use_guest else R.string.source_use),
-                        {
-                            // Whoever takes a Plex source is first told what they will see and what is reported.
-                            if (plex != null) notice = true else use()
-                        },
-                        row(action),
-                        enabled = !inUse,
-                    )
-                    SourceAction.SIGN_IN -> MenuRow(
-                        stringResource(R.string.plex_again_button),
-                        {
-                            last = action
-                            dropVerify()
-                            onSignInAgain()
-                        },
-                        row(action),
-                    )
-                    SourceAction.REPORT -> MenuRow(
-                        stringResource(R.string.plex_report_row),
-                        {
-                            last = action
-                            onReporting(!reporting)
-                        },
-                        row(action),
-                        value = stringResource(if (reporting) R.string.settings_on else R.string.settings_off),
-                    )
-                    SourceAction.CHANGE_FOLDER -> MenuRow(
-                        stringResource(R.string.network_change_folder),
-                        {
-                            last = action
-                            onChangeFolder()
-                        },
-                        row(action),
-                    )
-                    SourceAction.VERIFY -> MenuRow(
-                        stringResource(R.string.source_verify),
-                        {
-                            last = action
-                            runVerify()
-                        },
-                        row(action),
-                    )
-                    SourceAction.REMOVE -> MenuRow(
-                        stringResource(R.string.remove),
-                        {
-                            last = action
-                            dropVerify()
-                            scope.launch { confirm = otherUsers() }
-                        },
-                        row(action),
-                    )
-                    SourceAction.OPEN -> MenuRow(
-                        stringResource(R.string.open),
-                        {
-                            last = action
-                            server?.let { onOpen?.invoke(it) }
-                        },
-                        row(action),
-                    )
+        // The rows scroll when they do not all fit, so that the note below them stays on screen.
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+            // Keyed: a row added above must not recreate the focused one.
+            actions.forEach { action ->
+                key(action) {
+                    when (action) {
+                        SourceAction.USE -> MenuRow(
+                            stringResource(if (profileName == null) R.string.source_use_guest else R.string.source_use),
+                            {
+                                // Whoever takes a Plex source is first told what they will see and what is reported.
+                                if (plex != null) notice = true else use()
+                            },
+                            row(action),
+                            enabled = !inUse,
+                        )
+                        SourceAction.SIGN_IN -> MenuRow(
+                            stringResource(R.string.plex_again_button),
+                            {
+                                last = action
+                                dropVerify()
+                                onSignInAgain()
+                            },
+                            row(action),
+                        )
+                        SourceAction.LIBRARIES -> MenuRow(
+                            stringResource(R.string.plex_libraries_row),
+                            {
+                                last = action
+                                // The check was made of the libraries chosen until now.
+                                dropVerify()
+                                onLibraries()
+                            },
+                            row(action),
+                        )
+                        SourceAction.REPORT -> MenuRow(
+                            stringResource(R.string.plex_report_row),
+                            {
+                                last = action
+                                onReporting(!reporting)
+                            },
+                            row(action),
+                            value = stringResource(if (reporting) R.string.settings_on else R.string.settings_off),
+                        )
+                        SourceAction.CHANGE_FOLDER -> MenuRow(
+                            stringResource(R.string.network_change_folder),
+                            {
+                                last = action
+                                onChangeFolder()
+                            },
+                            row(action),
+                        )
+                        SourceAction.VERIFY -> MenuRow(
+                            stringResource(R.string.source_verify),
+                            {
+                                last = action
+                                runVerify()
+                            },
+                            row(action),
+                        )
+                        SourceAction.REMOVE -> MenuRow(
+                            stringResource(R.string.remove),
+                            {
+                                last = action
+                                dropVerify()
+                                scope.launch { confirm = otherUsers() }
+                            },
+                            row(action),
+                        )
+                        SourceAction.OPEN -> MenuRow(
+                            stringResource(R.string.open),
+                            {
+                                last = action
+                                server?.let { onOpen?.invoke(it) }
+                            },
+                            row(action),
+                        )
+                    }
                 }
             }
         }

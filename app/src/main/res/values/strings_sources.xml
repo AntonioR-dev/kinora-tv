@@ -123,7 +123,6 @@
     <string name="plex_failed_body">Wait a moment and try again.</string>
     <string name="plex_servers_title">Choose the server</string>
     <string name="plex_servers_subtitle">Each Plex source uses a single server</string>
-    <string name="plex_servers_libraries">All its movie and TV show libraries are included.</string>
     <string name="plex_server_owned">Your server</string>
     <string name="plex_server_shared">Shared with you</string>
     <string name="plex_server_here">on this network</string>
@@ -152,9 +151,17 @@
     <string name="plex_lost_title">Server no longer reachable</string>
     <string name="plex_lost_body">Check that the server is on and on the same network as this device.</string>
     <string name="home_status_sign_in">Sign in to Plex again</string>
-    <string name="plex_use_body_new">This source is linked to a Plex account: %1$s will see everything that account sees in its movie and TV show libraries. What %1$s watches is reported to Plex; you can turn that off in the source details.</string>
-    <string name="plex_use_body_new_off">This source is linked to a Plex account: %1$s will see everything that account sees in its movie and TV show libraries. What %1$s watches is not reported to Plex, as chosen before; you can turn that on in the source details.</string>
+    <string name="plex_use_body_new">This source is linked to a Plex account: %1$s will see everything that account sees in the chosen libraries. What %1$s watches is reported to Plex; you can turn that off in the source details.</string>
+    <string name="plex_use_body_new_off">This source is linked to a Plex account: %1$s will see everything that account sees in the chosen libraries. What %1$s watches is not reported to Plex, as chosen before; you can turn that on in the source details.</string>
     <string name="plex_again_save_failed_body">The sign-in was not renewed. Try again.</string>
     <string name="plex_again_no_server_title">Server not found in this account</string>
     <string name="plex_again_no_server_body">“%1$s” is no longer among the servers of this account. Check that Plex Media Server is signed in with it, then try again.</string>
+    <string name="plex_libraries_row">Choose libraries</string>
+    <string name="plex_libraries_title">Choose libraries</string>
+    <string name="plex_libraries_subtitle">%1$s  ·  the choice applies to every profile that uses this source</string>
+    <string name="plex_library_movies">Movies</string>
+    <string name="plex_library_shows">TV shows</string>
+    <string name="plex_libraries_unsupported">Music and photos are not supported.</string>
+    <string name="plex_libraries_gone">A library chosen before is no longer on the server: it will be removed from this source.</string>
+    <string name="plex_libraries_save_failed">The choice could not be saved. Try again.</string>
 </resources>

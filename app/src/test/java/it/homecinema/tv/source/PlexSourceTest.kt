@@ -452,4 +452,71 @@ class PlexSourceTest {
         JsonSourceStore(file).save(saved().copy(defaultId = plex().id))
         assertNull((repository().resolve() as CurrentSource.Known).source)
     }
+
+    @Test
+    fun `changing libraries from a profile on another source moves nobody`() = runBlocking {
+        val repo = repository()
+        repo.choosePlex(plex())
+        repo.choose(smb)
+        val before = saved()
+        val changed = PlexSource("machine-a", "account-a", "Test server", setOf("3"), listOf("Cartoons"))
+
+        val result = repo.setPlexLibraries(changed)
+
+        assertEquals(changed.id, result?.id)
+        assertEquals(sourceIdOf(smb), choices.map["default"])
+        assertEquals(sourceIdOf(smb), (repo.current.value as CurrentSource.Known).source?.id)
+        assertEquals(before.defaultId, saved().defaultId)
+        assertEquals(before.sources.map { it.id }, saved().sources.map { it.id })
+        assertEquals(before.sources.first().addedMs, saved().sources.first().addedMs)
+        val read = repository().source(changed.id) as PlexSource
+        assertEquals(setOf("3"), read.sections)
+        assertEquals(listOf("Cartoons"), read.sectionNames)
+    }
+
+    @Test
+    fun `changing the libraries of the source in use publishes it, and unchanged ones write nothing`() = runBlocking {
+        val repo = repository()
+        repo.choosePlex(plex())
+
+        repo.setPlexLibraries(plex(sections = setOf("1")))
+        assertEquals(setOf("1"), ((repo.current.value as CurrentSource.Known).source as PlexSource).sections)
+
+        val text = file.readText()
+        file.setLastModified(1_000)
+        assertNull(repo.setPlexLibraries(plex(sections = setOf("1"), name = "Renamed")))
+        assertEquals(text, file.readText())
+        assertEquals(1_000L, file.lastModified())
+    }
+
+    @Test
+    fun `the guest, a missing source and a failed write change no library`() = runBlocking {
+        val repo = repository()
+        repo.choosePlex(plex())
+        val text = file.readText()
+
+        guest = true
+        assertNull(repo.setPlexLibraries(plex(sections = setOf("9"))))
+        guest = false
+        assertNull(repo.setPlexLibraries(plex(account = "account-b", sections = setOf("9"))))
+        assertEquals(text, file.readText())
+
+        File(file.path + ".tmp").mkdirs() // the write cannot be made
+        assertTrue(runCatching { repo.setPlexLibraries(plex(sections = setOf("9"))) }.isFailure)
+        assertEquals(text, file.readText())
+        assertEquals(setOf("1", "2"), (repo.saved.value.single().plex!!).sections)
+    }
+
+    @Test
+    fun `changing libraries never assigns plex to a profile without a source`() = runBlocking {
+        repository().choosePlex(plex())
+        choices.map.clear()
+        val repo = repository()
+
+        repo.setPlexLibraries(plex(sections = setOf("1")))
+
+        assertTrue(choices.map.isEmpty())
+        assertNull(saved().defaultId)
+        assertNull((repo.current.value as CurrentSource.Known).source)
+    }
 }

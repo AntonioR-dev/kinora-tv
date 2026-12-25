@@ -130,6 +130,7 @@ import it.homecinema.tv.ui.settings.plexName
 import it.homecinema.tv.ui.settings.PlexReportPrefs
 import it.homecinema.tv.ui.settings.PlexSignInSaver
 import it.homecinema.tv.ui.settings.PlexSignInScreen
+import it.homecinema.tv.ui.settings.PlexLibrariesScreen
 import it.homecinema.tv.ui.settings.PlexSignedIn
 import it.homecinema.tv.ui.settings.SourcesScreen
 import it.homecinema.tv.ui.settings.plexReporting
@@ -149,6 +150,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import it.homecinema.tv.data.plex.PlexPlayFailure
@@ -203,6 +205,9 @@ private sealed interface Screen {
     data class SpeedTest(val entry: SmbEntry) : Screen
     /** Adding a Plex source, or signing in again to [sourceId]. Holds nothing of the sign-in. */
     data class PlexSignIn(val sourceId: String? = null) : Screen
+
+    /** The libraries a saved Plex source reads. */
+    data class PlexLibraries(val sourceId: String) : Screen
     /** Where the player was when its server stopped answering; [savedMs] null = no position was saved. */
     data class ServerLost(val savedMs: Long?) : Screen
     /** Where the player was when its drive was taken out; [savedMs] null = no position was saved. */
@@ -241,6 +246,7 @@ private fun screenKeyOf(screen: Screen): String = when (screen) {
     is Screen.Playback -> "playback:${mediaKeyOf(screen.source, screen.entry.path)}"
     is Screen.SpeedTest -> "speedtest:${screen.entry.path}"
     is Screen.PlexSignIn -> "plexSignIn:${screen.sourceId.orEmpty()}"
+    is Screen.PlexLibraries -> "plexLibraries:${screen.sourceId}"
     is Screen.ServerLost -> "serverLost"
     is Screen.DriveRemoved -> "driveRemoved"
 }
@@ -277,6 +283,7 @@ fun FilmApp(prefill: NetworkPrefill) {
     var saving by remember { mutableStateOf(false) }
     var saveFailed by remember { mutableStateOf(false) }
     var plexSaveFailed by remember { mutableStateOf(false) }
+    var librariesSaveFailed by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val activity = LocalActivity.current
     val session = remember { ProfileGraph.session(context) }
@@ -414,6 +421,7 @@ fun FilmApp(prefill: NetworkPrefill) {
             useFailedId = null
         }
         if (removed is Screen.PlexSignIn) plexSaveFailed = false
+        if (removed is Screen.PlexLibraries) librariesSaveFailed = false
         if (removed is Screen.NetworkLogin) {
             closeBrowser()
             loginFields = null
@@ -569,6 +577,34 @@ fun FilmApp(prefill: NetworkPrefill) {
                 if (!again && stack.lastOrNull() == Screen.Sources) pop()
             }
             // Last: until the screen is gone it cannot be left.
+            saving = false
+        }
+    }
+
+    /**
+     * The libraries chosen for a saved Plex source are saved and, if they changed, read again. The profile keeps
+     * the source it was using.
+     */
+    fun saveLibraries(chosen: PlexSource) {
+        val screen = stack.lastOrNull() as? Screen.PlexLibraries ?: return
+        if (saving) return
+        saving = true
+        librariesSaveFailed = false
+        scope.launch {
+            try {
+                // Whole even if the caller is cancelled: a saved choice is never left unread.
+                withContext(NonCancellable) {
+                    sources.setPlexLibraries(chosen)?.let { repo.contentsChanged(it, inUse = sources.stillInUse(it)) }
+                }
+            } catch (e: CancellationException) {
+                saving = false
+                throw e
+            } catch (_: Exception) {
+                saving = false
+                if (stack.lastOrNull() === screen) librariesSaveFailed = true
+                return@launch
+            }
+            if (stack.lastOrNull() === screen) pop()
             saving = false
         }
     }
@@ -993,6 +1029,7 @@ fun FilmApp(prefill: NetworkPrefill) {
                                 },
                                 sharedAccount = sharesAccount(saved, savedSources),
                                 onSignInAgain = { open(Screen.PlexSignIn(saved.id)) },
+                                onLibraries = { open(Screen.PlexLibraries(saved.id)) },
                                 scanStatus = scanStatus,
                                 useFailed = useFailedId == saved.id,
                                 removeFailed = removeFailedId == saved.id,
@@ -1220,6 +1257,22 @@ fun FilmApp(prefill: NetworkPrefill) {
                                     (who as? Active.User)?.let { PlexReportPrefs.get(context, id, it.profile.id) } == false
                                 },
                                 onSignedIn = { finishPlex(it, again = again != null) },
+                                onLeave = ::pop,
+                            )
+                        }
+                    }
+                    is Screen.PlexLibraries -> {
+                        val plex = savedSources.firstOrNull { it.id == screen.sourceId }?.plex
+                        if (who == Active.Guest || plex == null) {
+                            // The guest cannot change a source, and a removed one has no libraries.
+                            LaunchedEffect(screen) { if (stack.lastOrNull() == screen) pop() }
+                        } else {
+                            PlexLibrariesScreen(
+                                source = plex,
+                                saving = saving,
+                                saveFailed = librariesSaveFailed,
+                                onSave = ::saveLibraries,
+                                onSignInAgain = { open(Screen.PlexSignIn(plex.id)) },
                                 onLeave = ::pop,
                             )
                         }

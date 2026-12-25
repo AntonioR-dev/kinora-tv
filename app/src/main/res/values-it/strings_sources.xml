@@ -127,7 +127,6 @@
     <string name="plex_failed_body">Attendi un momento e riprova.</string>
     <string name="plex_servers_title">Scegli il server</string>
     <string name="plex_servers_subtitle">Ogni sorgente Plex usa un solo server</string>
-    <string name="plex_servers_libraries">Vengono incluse tutte le sue librerie di film e serie TV.</string>
     <string name="plex_server_owned">Il tuo server</string>
     <string name="plex_server_shared">Condiviso con te</string>
     <string name="plex_server_here">su questa rete</string>
@@ -156,9 +155,17 @@
     <string name="plex_lost_title">Server non più raggiungibile</string>
     <string name="plex_lost_body">Controlla che il server sia acceso e sulla stessa rete di questo dispositivo.</string>
     <string name="home_status_sign_in">Accedi di nuovo a Plex</string>
-    <string name="plex_use_body_new">Questa sorgente è collegata a un account Plex: %1$s vedrà tutto ciò che vede quell’account nelle sue librerie di film e serie TV. Ciò che guarda %1$s viene segnalato a Plex; puoi disattivarlo nei dettagli della sorgente.</string>
-    <string name="plex_use_body_new_off">Questa sorgente è collegata a un account Plex: %1$s vedrà tutto ciò che vede quell’account nelle sue librerie di film e serie TV. Ciò che guarda %1$s non viene segnalato a Plex, come scelto in precedenza; puoi attivarlo nei dettagli della sorgente.</string>
+    <string name="plex_use_body_new">Questa sorgente è collegata a un account Plex: %1$s vedrà tutto ciò che vede quell’account nelle librerie scelte. Ciò che guarda %1$s viene segnalato a Plex; puoi disattivarlo nei dettagli della sorgente.</string>
+    <string name="plex_use_body_new_off">Questa sorgente è collegata a un account Plex: %1$s vedrà tutto ciò che vede quell’account nelle librerie scelte. Ciò che guarda %1$s non viene segnalato a Plex, come scelto in precedenza; puoi attivarlo nei dettagli della sorgente.</string>
     <string name="plex_again_save_failed_body">L’accesso non è stato rinnovato. Riprova.</string>
     <string name="plex_again_no_server_title">Server non trovato in questo account</string>
     <string name="plex_again_no_server_body">“%1$s” non è più tra i server di questo account. Controlla che Plex Media Server abbia effettuato l’accesso con lo stesso account e riprova.</string>
+    <string name="plex_libraries_row">Scegli librerie</string>
+    <string name="plex_libraries_title">Scegli le librerie</string>
+    <string name="plex_libraries_subtitle">%1$s  ·  la scelta vale per tutti i profili che usano questa sorgente</string>
+    <string name="plex_library_movies">Film</string>
+    <string name="plex_library_shows">Serie TV</string>
+    <string name="plex_libraries_unsupported">Musica e foto non sono supportate.</string>
+    <string name="plex_libraries_gone">Una libreria scelta prima non è più sul server: verrà tolta da questa sorgente.</string>
+    <string name="plex_libraries_save_failed">Impossibile salvare la scelta. Riprova.</string>
 </resources>

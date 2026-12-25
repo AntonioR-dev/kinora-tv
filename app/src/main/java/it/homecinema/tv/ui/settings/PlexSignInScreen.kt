@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -56,7 +57,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /** A button of a message page. */
-private class Choice(val label: Int, val onClick: () -> Unit)
+internal class Choice(val label: Int, val onClick: () -> Unit)
 
 /**
  * Adds a Plex source, or signs in again to [again]. [onSignedIn] saves what was chosen: while [saving] the screen
@@ -74,9 +75,14 @@ fun PlexSignInScreen(
     onLeave: () -> Unit,
 ) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val context = LocalContext.current.applicationContext
     val flow = remember {
         PlexSignInFlow(
             SourceGraph.plexHttp(), SourceGraph.plexAuth(), again,
+            savedSections = { machineId, accountId ->
+                SourceGraph.repository(context).saved.value.mapNotNull { it.plex }
+                    .firstOrNull { it.machineId == machineId && it.accountId == accountId }?.sections
+            },
             awaitVisible = { lifecycle.currentStateFlow.first { it.isAtLeast(Lifecycle.State.STARTED) } },
         )
     }
@@ -227,6 +233,14 @@ fun PlexSignInScreen(
                 focus,
             )
             is PlexStep.Servers -> ServerChoice(s.rows, focus) { id -> start { flow.pick(id) } }
+            is PlexStep.Libraries -> LibraryChoicePage(
+                serverName = s.serverName,
+                choice = s.choice,
+                notes = emptyList(),
+                focus = focus,
+                onToggle = flow::toggle,
+                onContinue = flow::confirmLibraries,
+            )
         }
     }
     (step as? PlexStep.Code)?.let { CodePage(title, it, focus, onLeave) }
@@ -240,7 +254,7 @@ fun PlexSignInScreen(
 
 /** Heading, text and buttons, the first of them focused. */
 @Composable
-private fun Message(title: String, heading: String, body: List<String>, choices: List<Choice>, focus: FocusRequester) {
+internal fun Message(title: String, heading: String, body: List<String>, choices: List<Choice>, focus: FocusRequester) {
     ScreenScaffold(title, titleMaxLines = 1) {
         Column(Modifier.padding(horizontal = 16.dp).widthIn(max = 720.dp)) {
             Text(heading, style = MaterialTheme.typography.titleLarge, color = Light)
@@ -324,10 +338,7 @@ private fun CodePage(title: String, code: PlexStep.Code, focus: FocusRequester, 
 private fun ServerChoice(rows: List<PlexServerRow>, focus: FocusRequester, onPick: (String) -> Unit) {
     ScreenScaffold(
         title = stringResource(R.string.plex_servers_title),
-        subtitle = {
-            SecondaryText(stringResource(R.string.plex_servers_subtitle))
-            SecondaryText(stringResource(R.string.plex_servers_libraries))
-        },
+        subtitle = { SecondaryText(stringResource(R.string.plex_servers_subtitle)) },
     ) {
         LazyColumn(Modifier.fillMaxWidth()) {
             itemsIndexed(rows, key = { _, row -> row.machineId }) { index, row ->

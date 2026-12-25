@@ -210,27 +210,57 @@ class SourceRepository(
     suspend fun choosePlex(source: PlexSource): LibrarySource {
         check(!isGuest()) { "the guest cannot add an account" }
         require(source.machineId.isNotEmpty() && source.accountId.isNotEmpty())
-        // Saved as one string: see [plexOf].
-        require(source.sections.isNotEmpty() && source.sections.none { it.isEmpty() || SECTION_SEPARATOR in it })
+        requireSections(source)
         mutex.withLock { accountCleanupDue = false }
         return choose(source) { old ->
             SourceEntry(
                 id = source.id,
                 type = SourceEntry.TYPE_PLEX,
-                // Strings only: a value of another kind would make earlier versions set the whole registry aside.
-                fields = buildMap {
-                    put(MACHINE_ID, source.machineId)
-                    put(ACCOUNT_ID, source.accountId)
-                    put(SERVER_NAME, source.serverName)
-                    put(SECTIONS, source.sections.sorted().joinToString(SECTION_SEPARATOR))
-                    // A JSON array inside the string: a name may hold any character.
-                    if (source.sectionNames.isNotEmpty()) {
-                        put(SECTION_NAMES, Json.encodeToString(NAMES, source.sectionNames))
-                    }
-                },
+                fields = plexFields(source),
                 addedMs = old?.addedMs ?: clock(),
             )
         }
+    }
+
+    /**
+     * Changes the libraries read by a saved Plex source, for every profile that uses it. Nobody's choice changes,
+     * and the default neither. Returns the source as saved, or null if nothing changed: the same libraries, a
+     * source that is not there, or the guest. Throws if the registry cannot be read or written, and then nothing
+     * has changed.
+     */
+    suspend fun setPlexLibraries(source: PlexSource): PlexSource? {
+        requireSections(source)
+        // Read before any wait, as in [choose].
+        val guest = isGuest()
+        if (guest) return null
+        return mutex.withLock {
+            val file = load()
+            val old = file.sources.firstOrNull { it.id == source.id && it.type == SourceEntry.TYPE_PLEX }
+                ?: return@withLock null
+            if (plexOf(old)?.sections == source.sections) return@withLock null
+            if (readOnly) throw NewerRegistryException()
+            val entry = old.copy(fields = old.fields - SECTION_NAMES + plexFields(source))
+            val next = file.copy(sources = file.sources.map { if (it.id == entry.id) entry else it })
+            withContext(NonCancellable) {
+                commit(next)
+                publish(sourceInUse(next))
+            }
+            source
+        }
+    }
+
+    /** Saved as one string: see [plexOf]. */
+    private fun requireSections(source: PlexSource) =
+        require(source.sections.isNotEmpty() && source.sections.none { it.isEmpty() || SECTION_SEPARATOR in it })
+
+    /** Strings only: a value of another kind would make earlier versions set the whole registry aside. */
+    private fun plexFields(source: PlexSource): Map<String, String> = buildMap {
+        put(MACHINE_ID, source.machineId)
+        put(ACCOUNT_ID, source.accountId)
+        put(SERVER_NAME, source.serverName)
+        put(SECTIONS, source.sections.sorted().joinToString(SECTION_SEPARATOR))
+        // A JSON array inside the string: a name may hold any character.
+        if (source.sectionNames.isNotEmpty()) put(SECTION_NAMES, Json.encodeToString(NAMES, source.sectionNames))
     }
 
     private suspend fun choose(source: LibrarySource, entryFor: suspend (old: SourceEntry?) -> SourceEntry): LibrarySource {

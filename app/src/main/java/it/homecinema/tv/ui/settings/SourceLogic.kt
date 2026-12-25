@@ -74,12 +74,13 @@ const val ADD_LOCAL = "+local"
 const val ADD_PLEX = "+plex"
 
 /** The rows of a source's page, in the order they are shown. */
-enum class SourceAction { USE, SIGN_IN, CHANGE_FOLDER, REPORT, VERIFY, REMOVE, OPEN }
+enum class SourceAction { USE, SIGN_IN, LIBRARIES, CHANGE_FOLDER, REPORT, VERIFY, REMOVE, OPEN }
 
 /**
  * [usable]: this version can read the entry. The guest cannot remove. [browsable]: reached from the Network
- * screen, for the source in use, whose folder can then be opened. [plex]: a server, which has no folder to change
- * and can be told what is watched and signed in to again ([signInExpired]), never by the guest.
+ * screen, for the source in use, whose folder can then be opened. [plex]: a server, which has no folder to change;
+ * its libraries can be chosen, and it can be told what is watched and signed in to again ([signInExpired]), never
+ * by the guest.
  */
 fun sourceActions(
     usable: Boolean,
@@ -91,6 +92,7 @@ fun sourceActions(
     if (usable) {
         add(SourceAction.USE)
         if (plex && !guest && signInExpired) add(SourceAction.SIGN_IN)
+        if (plex && !guest) add(SourceAction.LIBRARIES)
         if (!plex) add(SourceAction.CHANGE_FOLDER)
         if (plex && !guest) add(SourceAction.REPORT)
         add(SourceAction.VERIFY)

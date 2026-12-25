@@ -191,6 +191,37 @@ class LibraryRepository(
     }
 
     /**
+     * What [source] reads has changed (its chosen libraries). Its saved library is first marked as partial, so it is
+     * scanned however recent it is, even if the process ends before that is done. It is scanned at once if [inUse]
+     * or active, else the next time it is activated.
+     */
+    fun contentsChanged(source: LibrarySource, inUse: Boolean): Job = synchronized(epochLock) {
+        unreadSources += source.id
+        val earlier = clearing
+        // Queued like a deletion: a run started from now on waits for it, and a change of source does not cancel it.
+        val mark = scope.launch {
+            earlier?.join()
+            try {
+                stateLock.withLock {
+                    val store = storeFor(source.id)
+                    val saved = store.load()?.takeIf { it.sourceId == source.id } ?: return@withLock
+                    store.save(saved.copy(partialScan = true))
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                log("marking the store failed: ${e.javaClass.simpleName}")
+            }
+        }
+        clearing = mark
+        if (!inUse && active?.id != source.id) return@synchronized mark
+        val scan = refresh(source, restart = true)
+        // The library in memory is what a failed or interrupted run would save again: it carries the mark too.
+        _library.value?.takeIf { it.sourceId == source.id }?.let { _library.value = it.copy(partialScan = true) }
+        scan
+    }
+
+    /**
      * The user picked [source] as the library folder, in place of [previous]. A changed folder or login is always
      * scanned, however recent its saved library (which shows at once). The same one is scanned again only if
      * [busyOrOffline], read before the shared session was reset: a running scan has lost its connection.

@@ -150,9 +150,11 @@ fun CheckboxRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    supporting: String? = null,
 ) {
     MenuRow(
         label = label,
+        supporting = supporting,
         onClick = { onCheckedChange(!checked) },
         modifier = modifier.semantics(mergeDescendants = true) {
             role = Role.Checkbox

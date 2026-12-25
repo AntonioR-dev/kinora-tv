@@ -112,13 +112,19 @@ class SourceLogicTest {
     @Test
     fun `a Plex server has no folder to change, and only a profile can report to it`() {
         val profile = sourceActions(usable = true, guest = false, browsable = false, plex = true)
-        assertEquals(listOf(SourceAction.USE, SourceAction.REPORT, SourceAction.VERIFY, SourceAction.REMOVE), profile)
+        assertEquals(
+            listOf(SourceAction.USE, SourceAction.LIBRARIES, SourceAction.REPORT, SourceAction.VERIFY, SourceAction.REMOVE),
+            profile,
+        )
         val guest = sourceActions(usable = true, guest = true, browsable = false, plex = true)
         assertEquals(listOf(SourceAction.USE, SourceAction.VERIFY), guest)
         // The source in use: never on the disabled "Use" row.
-        assertEquals(SourceAction.REPORT, sourceActionFocus(profile, inUse = true, last = null))
+        assertEquals(SourceAction.LIBRARIES, sourceActionFocus(profile, inUse = true, last = null))
         assertEquals(SourceAction.VERIFY, sourceActionFocus(guest, inUse = true, last = null))
-        assertEquals(SourceAction.REPORT, sourceActionFocus(profile, inUse = true, last = SourceAction.CHANGE_FOLDER))
+        assertEquals(SourceAction.LIBRARIES, sourceActionFocus(profile, inUse = true, last = SourceAction.CHANGE_FOLDER))
+        // Choosing libraries is for profiles only, before the report switch.
+        assertEquals(SourceAction.LIBRARIES, profile[profile.indexOf(SourceAction.REPORT) - 1])
+        assertFalse(SourceAction.LIBRARIES in guest)
         assertEquals(SourceAction.USE, sourceActionFocus(profile, inUse = false, last = null))
     }
 

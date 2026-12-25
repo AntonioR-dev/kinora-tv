@@ -82,6 +82,8 @@ fun PillButton(
             focusedContentColor = accent ?: Dark,
             pressedContainerColor = Light,
             pressedContentColor = accent ?: Dark,
+            disabledContainerColor = Glass,
+            disabledContentColor = Light.copy(alpha = 0.5f),
         )
     }
     Button(
@@ -107,6 +109,8 @@ fun PillButton(
                     Border(BorderStroke(GlassStrokeWidth, GlassStroke), shape = CircleShape)
                 },
                 focusedBorder = Border.None,
+                // A disabled button can still hold focus: keep it visible.
+                focusedDisabledBorder = Border(BorderStroke(2.dp, Light), inset = (-4).dp, shape = CircleShape),
             )
         },
         contentPadding = PaddingValues(horizontal = ActionPaddingH, vertical = 8.dp),

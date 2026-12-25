@@ -9,7 +9,6 @@ import it.homecinema.tv.data.plex.PlexConnection
 import it.homecinema.tv.data.plex.PlexException
 import it.homecinema.tv.data.plex.PlexHttp
 import it.homecinema.tv.data.plex.PlexPin
-import it.homecinema.tv.data.plex.PlexSection
 import it.homecinema.tv.data.plex.PlexServer
 import it.homecinema.tv.data.plex.PlexSession
 import it.homecinema.tv.data.plex.SavedServer
@@ -78,6 +77,11 @@ sealed interface PlexStep {
         override fun toString() = "Unreachable"
     }
 
+    /** The libraries of the picked server: all checked at first, or those of the source already saved. */
+    class Libraries(val serverName: String, val choice: PlexLibraryChoice) : PlexStep {
+        override fun toString() = "Libraries"
+    }
+
     class NoLibraries(val serverName: String) : PlexStep {
         override fun toString() = "NoLibraries"
     }
@@ -92,12 +96,14 @@ sealed interface PlexStep {
 
 /**
  * [again]: the source to sign in again to; null to add one. [clock] must be the one of [auth]. [awaitVisible]
- * returns once the screen is in sight: plex.tv is not asked while it is not.
+ * returns once the screen is in sight: plex.tv is not asked while it is not. [savedSections]: the libraries of the
+ * source already saved for that server and account, null if there is none.
  */
 class PlexSignInFlow(
     private val http: PlexHttp,
     private val auth: PlexAuth,
     private val again: PlexSource? = null,
+    private val savedSections: (machineId: String, accountId: String) -> Set<String>? = { _, _ -> null },
     private val clock: () -> Long = { System.nanoTime() / 1_000_000 },
     private val awaitVisible: suspend () -> Unit = {},
     private val wait: suspend (ms: Long) -> Unit = { delay(it) },
@@ -125,7 +131,10 @@ class PlexSignInFlow(
         }
     }
 
-    /** One of the reachable servers of [PlexStep.Servers]: all its movie and TV libraries are taken. */
+    /** The server picked, with its address, while its libraries are chosen. */
+    private var picked: Pair<String, SavedServer>? = null
+
+    /** One of the reachable servers of [PlexStep.Servers]: its libraries are then chosen. */
     suspend fun pick(machineId: String) {
         val signed = claim ?: return
         val picked = found.firstOrNull { it.server.machineId == machineId } ?: return
@@ -141,20 +150,33 @@ class PlexSignInFlow(
             }
             return
         }
-        val libraries = sections.filter(::isLibrary)
+        val libraries = plexLibraries(sections)
         if (libraries.isEmpty()) {
             _step.value = PlexStep.NoLibraries(picked.server.name)
             return
         }
-        val titles = libraries.map { it.title.orEmpty() }
-        done(
-            signed,
-            SavedServer(machineId, picked.server.token, connection.address),
-            PlexSource(
-                machineId, accountId, picked.server.name, libraries.mapNotNull { it.key }.toSet(),
-                sectionNames = titles.filter { it.isNotBlank() },
-            ),
+        this.picked = picked.server.name to SavedServer(machineId, picked.server.token, connection.address)
+        // A saved source keeps its choice: adding it again must not widen it for every profile that uses it.
+        val all = libraries.mapTo(HashSet()) { it.key }
+        val kept = savedSections(machineId, accountId).orEmpty().filterTo(HashSet()) { it in all }
+        _step.value = PlexStep.Libraries(
+            picked.server.name, PlexLibraryChoice(libraries, kept.ifEmpty { all }),
         )
+    }
+
+    /** Checks or unchecks one library of [PlexStep.Libraries]. */
+    fun toggle(key: String) {
+        val now = _step.value as? PlexStep.Libraries ?: return
+        _step.value = PlexStep.Libraries(now.serverName, now.choice.toggle(key))
+    }
+
+    /** Ends the sign-in with the checked libraries; nothing happens while none is checked. */
+    fun confirmLibraries() {
+        val now = _step.value as? PlexStep.Libraries ?: return
+        val signed = claim ?: return
+        val (serverName, server) = picked ?: return
+        if (!now.choice.canContinue) return
+        done(signed, server, now.choice.source(server.machineId, accountId, serverName))
     }
 
     /** The claimed token, or null once the code has expired. */
@@ -235,11 +257,6 @@ class PlexSignInFlow(
         if (error.kind == PlexException.Kind.UNAUTHORIZED) claim = null
         _step.value = if (error.kind == PlexException.Kind.NETWORK) PlexStep.Offline else PlexStep.Failed
     }
-
-    /** A movie or TV library whose key can be saved. */
-    private fun isLibrary(section: PlexSection): Boolean =
-        (section.type == "movie" || section.type == "show") &&
-            section.key.let { !it.isNullOrEmpty() && ',' !in it }
 
     private companion object {
         const val POLL_MS = 1000L

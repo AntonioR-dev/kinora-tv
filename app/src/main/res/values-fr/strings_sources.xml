@@ -127,7 +127,6 @@
     <string name="plex_failed_body">Patientez un instant et réessayez.</string>
     <string name="plex_servers_title">Choisissez le serveur</string>
     <string name="plex_servers_subtitle">Chaque source Plex utilise un seul serveur</string>
-    <string name="plex_servers_libraries">Toutes ses bibliothèques de films et de séries sont incluses.</string>
     <string name="plex_server_owned">Votre serveur</string>
     <string name="plex_server_shared">Partagé avec vous</string>
     <string name="plex_server_here">sur ce réseau</string>
@@ -156,9 +155,17 @@
     <string name="plex_lost_title">Le serveur ne répond plus</string>
     <string name="plex_lost_body">Vérifiez que le serveur est allumé et sur le même réseau que cet appareil.</string>
     <string name="home_status_sign_in">Reconnectez-vous à Plex</string>
-    <string name="plex_use_body_new">Cette source est liée à un compte Plex : %1$s verra tout ce que ce compte voit dans ses bibliothèques de films et de séries. Ce que regarde %1$s est signalé à Plex ; vous pouvez le désactiver dans les détails de la source.</string>
-    <string name="plex_use_body_new_off">Cette source est liée à un compte Plex : %1$s verra tout ce que ce compte voit dans ses bibliothèques de films et de séries. Ce que regarde %1$s n’est pas signalé à Plex, comme choisi auparavant ; vous pouvez l’activer dans les détails de la source.</string>
+    <string name="plex_use_body_new">Cette source est liée à un compte Plex : %1$s verra tout ce que ce compte voit dans les bibliothèques choisies. Ce que regarde %1$s est signalé à Plex ; vous pouvez le désactiver dans les détails de la source.</string>
+    <string name="plex_use_body_new_off">Cette source est liée à un compte Plex : %1$s verra tout ce que ce compte voit dans les bibliothèques choisies. Ce que regarde %1$s n’est pas signalé à Plex, comme choisi auparavant ; vous pouvez l’activer dans les détails de la source.</string>
     <string name="plex_again_save_failed_body">La connexion n’a pas été renouvelée. Réessayez.</string>
     <string name="plex_again_no_server_title">Serveur introuvable dans ce compte</string>
     <string name="plex_again_no_server_body">« %1$s » ne figure plus parmi les serveurs de ce compte. Vérifiez que Plex Media Server est connecté avec ce compte, puis réessayez.</string>
+    <string name="plex_libraries_row">Choisir les bibliothèques</string>
+    <string name="plex_libraries_title">Choisissez les bibliothèques</string>
+    <string name="plex_libraries_subtitle">%1$s  ·  le choix vaut pour tous les profils qui utilisent cette source</string>
+    <string name="plex_library_movies">Films</string>
+    <string name="plex_library_shows">Séries</string>
+    <string name="plex_libraries_unsupported">La musique et les photos ne sont pas prises en charge.</string>
+    <string name="plex_libraries_gone">Une bibliothèque choisie auparavant n’est plus sur le serveur : elle sera retirée de cette source.</string>
+    <string name="plex_libraries_save_failed">Impossible d’enregistrer le choix. Réessayez.</string>
 </resources>

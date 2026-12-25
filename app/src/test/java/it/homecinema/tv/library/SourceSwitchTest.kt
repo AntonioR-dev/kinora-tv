@@ -427,6 +427,64 @@ class SourceSwitchTest {
     }
 
     @Test
+    fun `a source changed while not in use is rescanned on its next activation`() = runTest {
+        val e = env()
+        e.repo.activate(a)
+        advanceUntilIdle()
+        e.repo.activate(b)
+        advanceUntilIdle()
+
+        e.repo.contentsChanged(a, inUse = false)
+        advanceUntilIdle()
+        assertEquals("nothing is scanned yet", 1, e.scans["A"])
+        assertEquals(b.id, e.repo.library.value!!.sourceId)
+        assertTrue("the mark outlives the process", e.store(a.id).saved!!.partialScan)
+
+        e.repo.activate(a)
+        advanceUntilIdle()
+
+        assertEquals(2, e.scans["A"])
+        assertFalse(e.store(a.id).saved!!.partialScan)
+    }
+
+    @Test
+    fun `a source changed while in use stays marked until a scan completes`() = runTest {
+        val e = env()
+        e.repo.activate(a)
+        advanceUntilIdle()
+        var markedAtWalk: Boolean? = null
+        // The process ends, or the server goes away, during the walk: nothing more is saved.
+        e.onList = {
+            markedAtWalk = e.store(a.id).saved!!.partialScan
+            throw IOException("gone")
+        }
+
+        e.repo.contentsChanged(a, inUse = true)
+        advanceUntilIdle()
+
+        assertEquals("saved before the walk", true, markedAtWalk)
+        assertTrue(e.store(a.id).saved!!.partialScan)
+        assertTrue(e.repo.library.value!!.partialScan)
+
+        e.onList = {}
+        e.repo.refresh(a)
+        advanceUntilIdle()
+        assertFalse(e.store(a.id).saved!!.partialScan)
+    }
+
+    @Test
+    fun `a source changed while in use is rescanned at once`() = runTest {
+        val e = env()
+        e.repo.activate(a)
+        advanceUntilIdle()
+
+        e.repo.contentsChanged(a, inUse = true)
+        advanceUntilIdle()
+
+        assertEquals(2, e.scans["A"])
+    }
+
+    @Test
     fun `a source whose last scan failed is rescanned on return`() = runTest {
         val e = env()
         e.repo.activate(a)

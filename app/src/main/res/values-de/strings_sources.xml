@@ -123,7 +123,6 @@
     <string name="plex_failed_body">Warte einen Moment und versuche es erneut.</string>
     <string name="plex_servers_title">Server auswählen</string>
     <string name="plex_servers_subtitle">Jede Plex-Quelle nutzt einen einzigen Server</string>
-    <string name="plex_servers_libraries">Alle seine Film- und Serienmediatheken werden übernommen.</string>
     <string name="plex_server_owned">Dein Server</string>
     <string name="plex_server_shared">Mit dir geteilt</string>
     <string name="plex_server_here">in diesem Netzwerk</string>
@@ -152,9 +151,17 @@
     <string name="plex_lost_title">Server nicht mehr erreichbar</string>
     <string name="plex_lost_body">Prüfe, ob der Server eingeschaltet und im selben Netzwerk wie dieses Gerät ist.</string>
     <string name="home_status_sign_in">Erneut bei Plex anmelden</string>
-    <string name="plex_use_body_new">Diese Quelle ist mit einem Plex-Konto verbunden: %1$s sieht alles, was dieses Konto in seinen Film- und Serienmediatheken sieht. Was %1$s ansieht, wird an Plex gemeldet; das kannst du in den Quellendetails ausschalten.</string>
-    <string name="plex_use_body_new_off">Diese Quelle ist mit einem Plex-Konto verbunden: %1$s sieht alles, was dieses Konto in seinen Film- und Serienmediatheken sieht. Was %1$s ansieht, wird wie zuvor gewählt nicht an Plex gemeldet; du kannst das in den Quellendetails einschalten.</string>
+    <string name="plex_use_body_new">Diese Quelle ist mit einem Plex-Konto verbunden: %1$s sieht alles, was dieses Konto in den gewählten Mediatheken sieht. Was %1$s ansieht, wird an Plex gemeldet; das kannst du in den Quellendetails ausschalten.</string>
+    <string name="plex_use_body_new_off">Diese Quelle ist mit einem Plex-Konto verbunden: %1$s sieht alles, was dieses Konto in den gewählten Mediatheken sieht. Was %1$s ansieht, wird wie zuvor gewählt nicht an Plex gemeldet; du kannst das in den Quellendetails einschalten.</string>
     <string name="plex_again_save_failed_body">Die Anmeldung wurde nicht erneuert. Versuche es erneut.</string>
     <string name="plex_again_no_server_title">Server in diesem Konto nicht gefunden</string>
     <string name="plex_again_no_server_body">„%1$s“ gehört nicht mehr zu den Servern dieses Kontos. Prüfe, ob Plex Media Server mit diesem Konto angemeldet ist, und versuche es erneut.</string>
+    <string name="plex_libraries_row">Mediatheken wählen</string>
+    <string name="plex_libraries_title">Mediatheken wählen</string>
+    <string name="plex_libraries_subtitle">%1$s  ·  die Auswahl gilt für alle Profile, die diese Quelle nutzen</string>
+    <string name="plex_library_movies">Filme</string>
+    <string name="plex_library_shows">Serien</string>
+    <string name="plex_libraries_unsupported">Musik und Fotos werden nicht unterstützt.</string>
+    <string name="plex_libraries_gone">Eine zuvor gewählte Mediathek ist nicht mehr auf dem Server: Sie wird aus dieser Quelle entfernt.</string>
+    <string name="plex_libraries_save_failed">Die Auswahl konnte nicht gespeichert werden. Versuche es erneut.</string>
 </resources>

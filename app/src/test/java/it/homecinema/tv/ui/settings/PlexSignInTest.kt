@@ -108,10 +108,11 @@ class PlexSignInTest {
     private suspend fun signedIn(flow: PlexSignInFlow = flow()): PlexSignedIn {
         flow.run()
         flow.pick(MACHINE)
+        flow.confirmLibraries()
         return (flow.step.value as PlexStep.Done).result
     }
 
-    @Test fun aCodeTypedLeadsToTheServersAndAllTheirVideoLibraries() = runBlocking {
+    @Test fun aCodeTypedLeadsToTheServersAndTheirVideoLibrariesAllChecked() = runBlocking {
         val flow = flow()
         flow.run()
         val rows = (flow.step.value as PlexStep.Servers).rows
@@ -122,12 +123,55 @@ class PlexSignInTest {
 
         flow.pick(MACHINE)
 
+        val libraries = flow.step.value as PlexStep.Libraries
+        assertEquals(listOf("1", "2"), libraries.choice.rows.map { it.key })
+        assertEquals(setOf("1", "2"), libraries.choice.checked)
+        assertNoSecret(libraries)
+        assertNoSecret(libraries.choice.rows)
+        flow.confirmLibraries()
+
         val result = (flow.step.value as PlexStep.Done).result
         assertEquals(setOf("1", "2"), result.source.sections)
         assertEquals(listOf("Films", "Series"), result.source.sectionNames)
         assertEquals(ACCOUNT, result.accountId)
         assertNoSecret(flow.step.value)
         assertNoSecret(result)
+    }
+
+    @Test fun onlyTheCheckedLibrariesAreTakenAndNoneDoesNotProceed() = runBlocking {
+        val flow = flow()
+        flow.run()
+        flow.pick(MACHINE)
+
+        flow.toggle("1")
+        flow.toggle("2")
+        assertTrue(!(flow.step.value as PlexStep.Libraries).choice.canContinue)
+        flow.confirmLibraries()
+        assertTrue(flow.step.value is PlexStep.Libraries)
+
+        flow.toggle("2")
+        flow.confirmLibraries()
+
+        val source = (flow.step.value as PlexStep.Done).result.source
+        assertEquals(setOf("2"), source.sections)
+        assertEquals(listOf("Series"), source.sectionNames)
+    }
+
+    @Test fun aSourceAlreadySavedKeepsItsLibrariesChecked() = runBlocking {
+        suspend fun checkedWith(saved: Set<String>): Set<String> {
+            polls = 0
+            val flow = PlexSignInFlow(
+                http, auth,
+                savedSections = { machine, account -> saved.takeIf { machine == MACHINE && account == ACCOUNT } },
+                clock = { now },
+            ) { now += it }
+            flow.run()
+            flow.pick(MACHINE)
+            return (flow.step.value as PlexStep.Libraries).choice.checked
+        }
+
+        assertEquals(setOf("2"), checkedWith(setOf("2", "9")))
+        assertEquals(setOf("1", "2"), checkedWith(setOf("9")))
     }
 
     @Test fun anUntypedCodeExpires() = runBlocking {
