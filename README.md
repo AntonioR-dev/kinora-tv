@@ -6,7 +6,8 @@
 
 <p align="center">
   A modern, Apple&nbsp;TV&#8209;style media player for <b>Fire&nbsp;TV</b> and <b>Android&nbsp;TV</b><br>
-  that plays the movies and TV shows stored on your own computer or NAS (SMB&nbsp;share) or on the device itself.
+  that plays the movies and TV shows stored on your own computer or NAS (SMB&nbsp;share), on your Plex server
+  or on the device itself.
 </p>
 
 <p align="center">
@@ -52,7 +53,9 @@ logos and video frames belong to their respective owners; artwork and metadata c
 - **Local library**: a built-in explorer for the **internal storage and USB drives**. Play any video file, or use a
   folder as the library. Files are only read, never changed or deleted. If the drive is unplugged the saved library
   stays, and it is scanned again when the drive comes back.
-- **Saved sources**: network and local folders are remembered, and each profile opens its own.
+- **Plex server** (in the source code, not yet in a released APK): see [Plex support](#plex-support).
+- **Saved sources**: network folders, local folders and Plex servers are remembered, and each profile uses the one it
+  chose. A Plex server is never assigned to a profile automatically.
 - **Automatic library scan**: movies and TV shows are recognised from folder and file names
   (title, year, `SxxEyy`), including multi-episode files, specials and movie collections.
 - **Metadata and artwork from TMDB**: posters, backdrops, title logos, overviews, genres, content
@@ -69,7 +72,8 @@ logos and video frames belong to their respective owners; artwork and metadata c
 - Up to **8 profiles**, each with a name and an avatar, chosen at launch and switched from the round avatar on
   the Home screen. The data saved before profiles goes to the first one you create.
 - Each profile keeps its own watched state, resume points, favorites, interface and metadata language, subtitle
-  style, view choices and library source. The saved sources and the TMDB key are shared.
+  style, view choices and library source. The saved sources and the TMDB key are shared. A guest cannot add a Plex
+  server.
 - **Continue as Guest** and nothing is saved, except the sources you add. There is no PIN: profiles separate preferences, they do not protect them.
 
 **A player built for the living room**
@@ -86,6 +90,7 @@ logos and video frames belong to their respective owners; artwork and metadata c
 - **Skip intro / Skip recap**: a pill appears at the bottom right when an intro or recap starts, taken from named
   chapters in MKV files and from the community database [TheIntroDB](https://theintrodb.org) (which can be
   switched off in Settings > Library > External databases > TheIntroDB). OK skips it, Back dismisses it.
+  Not offered on videos played from Plex.
 - **Preferences per profile**: audio language (including the title's original one), subtitle mode and language,
   automatic next episode and its delay, and skip step (Settings > *Audio and subtitles* and *Playback*).
   Choices made in the player are **remembered per title** and take priority.
@@ -94,6 +99,37 @@ logos and video frames belong to their respective owners; artwork and metadata c
 - Short logo animation at launch (about 4 s, not skippable), can be turned off in Settings.
 - Resilient SMB streaming: tuned read-ahead for high-bitrate files, recovery from dropped connections,
   and the decoder is released when the app goes to the background.
+
+## Plex support
+
+> Available when you build from the source. It is **not** in the `v0.10.0-beta` APK.
+
+Kinora can use a [Plex Media Server](https://www.plex.tv/) on your home network as a library source.
+
+**What it does**
+- **Sign-in with a code**: Kinora shows a code that you enter at `plex.tv/link` from a phone or computer. Your Plex
+  password is never typed on the TV. The sign-in token is stored encrypted with the Android Keystore.
+- **One server per source**, over HTTPS. You choose which movie and TV show libraries are included.
+- **Direct play**: files are played as they are, without conversion.
+- **Progress and watched state**: while you watch, the server receives the title and your position, and marking a
+  title as watched or unwatched is passed on. It is on for the profile that signed in and off for the others; change
+  it in the source details with *Report to Plex what I watch*. A guest never reports.
+- Posters, titles and plots come from TMDB, as for the other sources, so you still need your TMDB key.
+- Favorites, watched state and resume points are kept in Kinora, per profile.
+
+**To set it up:** **Menu → Settings → Library → Source → Add Plex**, then enter the code, pick the server and the
+libraries. To remove the device from your account, use the list of authorized devices on the Plex website.
+
+**Limits**
+- Home network only: no remote access and no relay. The sign-in needs an internet connection.
+- No transcoding: a file the device cannot play will not play.
+- What you already watched on Plex is not imported.
+- No *Skip intro* / *Skip recap* on Plex videos. The next-episode card still works.
+- Tried on a Fire TV Stick 4K Max with one Linux server and a small library. Android TV and other servers are
+  untested.
+
+Kinora is an independent project: it is not affiliated with or endorsed by Plex, and does not use its logo. Use it
+with your own media and according to the Plex terms of service.
 
 ## Current limitations
 
@@ -110,7 +146,7 @@ This is a beta. Known gaps, all planned:
   depends on the device).
 - **USB drives**: which formats can be read depends on the device, and a FAT32 drive cannot hold files over 4 GB.
   USB drives on Fire TV sticks have not been tested.
-- **No other sources**: no NFS, WebDAV, UPnP/DLNA, Jellyfin or Plex.
+- **No other sources**: no NFS, WebDAV, UPnP/DLNA or Jellyfin.
 - **No external subtitle files** (`.srt`, `.ass`) yet; only subtitles embedded in the video file.
 - **No automatic refresh-rate switching** (24 Hz / 50 Hz); 24p content plays on whatever mode the
   stick outputs.
@@ -133,8 +169,9 @@ This is a beta. Known gaps, all planned:
   verified.
 - Some rough edges: poster-cropped tiles can still show the title twice when TMDB has no poster without
   text for that title, and always on collection tiles (TMDB has no textless poster for collections).
-- No telemetry, no accounts, no ads. The only network traffic besides your SMB share is to TMDB
-  (metadata and images) and, unless you turn it off in Settings, to TheIntroDB for skip intro / recap and end-credits times
+- No telemetry, no ads and no Kinora account. The only network traffic besides your SMB share is to TMDB
+  (metadata and images); if you add a Plex source, to `plex.tv` (sign-in and server address) and to your Plex server
+  (library, video and, where enabled, what you watch); and, unless you turn it off in Settings, to TheIntroDB for skip intro / recap and end-credits times
   (the request carries the show's TMDB id plus the season and episode number: no duration, no account and no
   TMDB key; as with any HTTPS request, the standard app User-Agent with the app name and version and your
   device's IP address are visible to the service). Turning the setting off also deletes the local cache of
@@ -166,6 +203,7 @@ API key (*Settings → API*), then in Kinora open **Menu → Settings → Librar
   your videos folder and press **Use as library folder**.
 - **From this device or a USB drive:** **Menu → Settings → Library → Local library**: allow access, browse to your
   videos folder and press **Use as library folder**.
+- **From a Plex server:** see [Plex support](#plex-support).
 
 Let the first scan finish.
 
@@ -217,7 +255,7 @@ Kinora stands on the shoulders of many open-source projects. Thank you!
 *This product uses the TMDB API but is not endorsed or certified by TMDB.*
 
 The visual design is inspired by Apple TV's tvOS interface. Kinora is an independent project and is **not
-affiliated with or endorsed by Apple, Amazon, Netflix or any other company** mentioned here.
+affiliated with or endorsed by Apple, Amazon, Netflix, Plex or any other company** mentioned here.
 
 ## License
 
