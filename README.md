@@ -11,12 +11,12 @@
 </p>
 
 <p align="center">
-  <img alt="version" src="https://img.shields.io/badge/version-0.10.0--beta-yellow">
+  <img alt="version" src="https://img.shields.io/badge/version-0.11.0--beta-yellow">
   <img alt="platform" src="https://img.shields.io/badge/platform-Fire%20OS%207%20%2F%20Android%20TV-blue">
   <img alt="license" src="https://img.shields.io/badge/license-GPL--3.0-green">
 </p>
 
-> **Status: beta (`v0.10.0-beta`).** Kinora already plays and organises a real library every day,
+> **Status: beta (`v0.11.0-beta`).** Kinora already plays and organises a real library every day,
 > but it is an early release: several screens are unfinished and some rough edges remain.
 > See [Current limitations](#current-limitations) and the [Roadmap](#roadmap).
 
@@ -53,7 +53,7 @@ logos and video frames belong to their respective owners; artwork and metadata c
 - **Local library**: a built-in explorer for the **internal storage and USB drives**. Play any video file, or use a
   folder as the library. Files are only read, never changed or deleted. If the drive is unplugged the saved library
   stays, and it is scanned again when the drive comes back.
-- **Plex server** (in the source code, not yet in a released APK): see [Plex support](#plex-support).
+- **Plex server** on your home network: see [Plex support](#plex-support).
 - **Saved sources**: network folders, local folders and Plex servers are remembered, and each profile uses the one it
   chose. A Plex server is never assigned to a profile automatically.
 - **Automatic library scan**: movies and TV shows are recognised from folder and file names
@@ -102,7 +102,7 @@ logos and video frames belong to their respective owners; artwork and metadata c
 
 ## Plex support
 
-> Available when you build from the source. It is **not** in the `v0.10.0-beta` APK.
+> New in `v0.11.0-beta`.
 
 Kinora can use a [Plex Media Server](https://www.plex.tv/) on your home network as a library source.
 
@@ -188,7 +188,7 @@ Download the APK from the [Releases](../../releases) page (when available) or bu
 
 ```bash
 adb connect <stick-ip>:5555
-adb install -r kinora-0.10.0-beta.apk
+adb install -r kinora-0.11.0-beta.apk
 ```
 
 ### 3. Add your TMDB key
