@@ -7,13 +7,14 @@ import okhttp3.Request
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import java.io.IOException
+import java.util.concurrent.CopyOnWriteArrayList
 import org.junit.Assert.assertFalse
 
 /** Answers in place of the network and records what would have been sent. All values are invented. */
 class FakeNet(var answer: (Request) -> Reply = { Reply(404) }) : Interceptor {
     class Reply(val code: Int, val body: String = "", val headers: Map<String, String> = emptyMap())
 
-    val requests = mutableListOf<Request>()
+    val requests = CopyOnWriteArrayList<Request>() // connections are tried at once
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()

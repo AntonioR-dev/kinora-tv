@@ -35,12 +35,15 @@ class PlexServer(
 
 /** A failed Plex request. It carries a kind and an HTTP status only: no message from the network, no cause. */
 class PlexException(val kind: Kind, val code: Int = 0, val retryAfterS: Int? = null) : IOException(kind.name) {
-    enum class Kind { NETWORK, UNAUTHORIZED, RATE_LIMITED, HTTP, BAD_RESPONSE, INVALID_REQUEST }
+    enum class Kind { NETWORK, UNAUTHORIZED, RATE_LIMITED, HTTP, BAD_RESPONSE, INVALID_REQUEST, NO_SERVER }
 
     override fun toString() = "PlexException(${kind.name}, $code)"
 }
 
-/** True for the only addresses a server is reached at: HTTPS to a `plex.direct` name, nothing else in the URL. */
+/**
+ * True for the only addresses a server is reached at: HTTPS to a `plex.direct` name of a private address, nothing
+ * else in the URL.
+ */
 internal fun HttpUrl.isPlexDirect(): Boolean =
-    isHttps && host.endsWith(".plex.direct") && username.isEmpty() && password.isEmpty() &&
+    isHttps && plexDirectAddress(host) != null && username.isEmpty() && password.isEmpty() &&
         encodedPath == "/" && query == null && fragment == null

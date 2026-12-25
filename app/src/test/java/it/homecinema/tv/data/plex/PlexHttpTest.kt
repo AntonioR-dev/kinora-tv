@@ -5,7 +5,6 @@ import java.net.InetAddress
 import java.net.Proxy
 import java.net.ServerSocket
 import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -83,8 +82,7 @@ class PlexHttpTest {
     @Test fun nextAddressIsTried() = runTest {
         val other = "https://10-0-0-1.secrethash.plex.direct:32400"
         net.answer = { if (it.url.host == HOST) FakeNet.Reply(200, identity()) else offline() }
-        assertNotNull(http.connect(server(other, ADDRESS), CLIENT))
-        assertEquals(2, net.requests.size)
+        assertEquals(ADDRESS.toHttpUrl(), http.connect(server(other, ADDRESS), CLIENT)!!.address)
     }
 
     @Test fun headersNameTheProductOnly() = runTest {
@@ -101,7 +99,7 @@ class PlexHttpTest {
     @Test fun clientsFollowNoRedirectKeepTlsChecksAndSkipTheProxyOnTheLan() {
         val real = PlexHttp()
         val stock = OkHttpClient()
-        for (client in listOf(real.cloudClient, real.lanClient)) {
+        for (client in listOf(real.cloudClient, real.lanClient, real.probeClient)) {
             assertFalse(client.followRedirects)
             assertFalse(client.followSslRedirects)
             assertSame(stock.hostnameVerifier, client.hostnameVerifier)
@@ -111,6 +109,13 @@ class PlexHttpTest {
             assertEquals(1, client.interceptors.size)
         }
         assertEquals(Proxy.NO_PROXY, real.lanClient.proxy)
+        assertSame(PlexDirectDns, real.lanClient.dns)
+        assertSame(PlexDirectDns, real.probeClient.dns)
+        assertSame(stock.dns, real.cloudClient.dns)
+        assertEquals(8_000, real.cloudClient.callTimeoutMillis)
+        assertEquals(0, real.lanClient.callTimeoutMillis)
+        assertEquals(3_000, real.probeClient.connectTimeoutMillis)
+        assertEquals(5_000, real.probeClient.callTimeoutMillis)
     }
 
     /** A plain loopback socket: no request leaves the machine. A followed redirect would reach `/next`. */
@@ -148,10 +153,8 @@ class PlexHttpTest {
     private class Hanging : Interceptor {
         val started = CompletableDeferred<Unit>()
         val cancelled = CompletableDeferred<Unit>()
-        val asked = AtomicInteger()
 
         override fun intercept(chain: Interceptor.Chain): Response {
-            asked.incrementAndGet()
             started.complete(Unit)
             val limit = System.nanoTime() + 5_000_000_000
             while (!chain.call().isCanceled() && System.nanoTime() < limit) Thread.sleep(5)
@@ -160,7 +163,7 @@ class PlexHttpTest {
         }
     }
 
-    private fun cancelling(block: suspend (PlexHttp) -> Unit): Hanging = runBlocking {
+    private fun cancelling(block: suspend (PlexHttp) -> Unit) = runBlocking<Unit> {
         val net = Hanging()
         var returned = false
         val job = launch(Dispatchers.Default) {
@@ -171,7 +174,6 @@ class PlexHttpTest {
         job.cancelAndJoin()
         withTimeout(5_000) { net.cancelled.await() }
         assertFalse(returned)
-        net
     }
 
     @Test fun cancellingARequestCancelsTheCall() {
@@ -182,10 +184,27 @@ class PlexHttpTest {
         cancelling { PlexAuth(it).poll(PlexPin(1, CODE, CLIENT, 900, Long.MAX_VALUE)) }
     }
 
-    @Test fun cancellingAConnectionTriesNoOtherAddress() {
+    /** One after the other, the second address would wait for the first one's timeout. */
+    @Test fun addressesAreAskedAtOnceAndTheOthersCancelled() = runBlocking<Unit> {
+        val hanging = Hanging()
+        val first = Interceptor { chain ->
+            if (chain.request().url.host == HOST) {
+                hanging.intercept(chain)
+            } else {
+                // Answers once the first request is under way.
+                runBlocking { hanging.started.await() }
+                FakeNet { FakeNet.Reply(200, identity()) }.intercept(chain)
+            }
+        }
         val other = "https://10-0-0-1.secrethash.plex.direct:32400"
-        val net = cancelling { it.connect(server(ADDRESS, other), CLIENT) }
-        assertEquals(1, net.asked.get())
+        val connected = withTimeout(3_000) { PlexHttp(fake = first).connect(server(ADDRESS, other), CLIENT) }
+        assertEquals(other.toHttpUrl(), connected!!.address)
+        withTimeout(1_000) { hanging.cancelled.await() }
+    }
+
+    @Test fun cancellingAConnectionReturnsNothing() {
+        val other = "https://10-0-0-1.secrethash.plex.direct:32400"
+        cancelling { it.connect(server(ADDRESS, other), CLIENT) }
     }
 
     @Test fun failuresCarryNoSecret() = runTest {

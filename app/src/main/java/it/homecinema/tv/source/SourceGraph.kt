@@ -3,6 +3,9 @@ package it.homecinema.tv.source
 import android.content.Context
 import it.homecinema.tv.data.KeystoreSecretBox
 import it.homecinema.tv.data.plex.PlexAccountStore
+import it.homecinema.tv.data.plex.PlexAuth
+import it.homecinema.tv.data.plex.PlexHttp
+import it.homecinema.tv.data.plex.PlexSession
 import it.homecinema.tv.data.smb.SmbStore
 import it.homecinema.tv.library.LibraryGraph
 import it.homecinema.tv.profile.ActiveProfilePrefs
@@ -23,6 +26,14 @@ object SourceGraph {
             ).also { accounts = it }
         }
 
+    @Volatile private var session: PlexSession? = null
+
+    /** The connections to the Plex servers, shared by everything that reads from them. */
+    fun plexSession(context: Context): PlexSession =
+        session ?: synchronized(this) {
+            session ?: PlexHttp().let { PlexSession(it, PlexAuth(it), plexAccounts(context)) }.also { session = it }
+        }
+
     fun repository(context: Context): SourceRepository =
         instance ?: synchronized(this) {
             instance ?: create(context.applicationContext).also { instance = it }
@@ -41,10 +52,12 @@ object SourceGraph {
             isGuest = { GuestMode.active },
             plexAccounts = object : PlexAccounts {
                 private val saved = plexAccounts(app)
-                override suspend fun retain(accountIds: Set<String>) = saved.retain(accountIds)
-                override suspend fun remove(accountId: String) = saved.remove(accountId)
+                override suspend fun retain(accountIds: Set<String>) =
+                    plexSession(app).forgetting { saved.retain(accountIds) }
+                override suspend fun remove(accountId: String) =
+                    plexSession(app).forgetting { saved.remove(accountId) }
                 override suspend fun removeServer(accountId: String, machineId: String) =
-                    saved.removeServer(accountId, machineId)
+                    plexSession(app).forgetting { saved.removeServer(accountId, machineId) }
             },
         )
     }

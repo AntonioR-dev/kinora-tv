@@ -4,9 +4,16 @@ import it.homecinema.tv.BuildConfig
 import it.homecinema.tv.data.net.HttpClients
 import java.io.IOException
 import java.net.Proxy
+import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okhttp3.Call
@@ -50,11 +57,13 @@ private class Verified(
 class PlexHttp(
     base: OkHttpClient = HttpClients.okHttp,
     private val fake: Interceptor? = null,
+    private val cloudTimeoutMs: Long = CLOUD_TIMEOUT_S * 1000,
 ) {
     /** For plex.tv: the system proxy applies, as for any internet host. */
     internal val cloudClient: OkHttpClient = base.newBuilder()
         .followRedirects(false)
         .followSslRedirects(false)
+        .callTimeout(CLOUD_TIMEOUT_S, TimeUnit.SECONDS) // plex.tv down must not hold up the saved address
         .apply {
             interceptors().clear() // the app's User-Agent is replaced, and nothing else may see these requests
             networkInterceptors().clear()
@@ -65,8 +74,18 @@ class PlexHttp(
         }
         .build()
 
-    /** For the server on the home network: never through a proxy. */
-    internal val lanClient: OkHttpClient = cloudClient.newBuilder().proxy(Proxy.NO_PROXY).build()
+    /** For the server on the home network: never through a proxy, its address taken from its name. */
+    internal val lanClient: OkHttpClient = cloudClient.newBuilder()
+        .proxy(Proxy.NO_PROXY)
+        .dns(PlexDirectDns)
+        .callTimeout(0, TimeUnit.SECONDS)
+        .build()
+
+    /** To find which address of a server answers. */
+    internal val probeClient: OkHttpClient = lanClient.newBuilder()
+        .connectTimeout(PROBE_CONNECT_S, TimeUnit.SECONDS)
+        .callTimeout(PROBE_TIMEOUT_S, TimeUnit.SECONDS)
+        .build()
 
     /** GET or, with [post], a POST with an empty body to `clients.plex.tv`. */
     suspend fun plexTv(
@@ -75,27 +94,35 @@ class PlexHttp(
         token: AccountToken? = null,
         query: Map<String, String> = emptyMap(),
         post: Boolean = false,
-    ): PlexResponse = send(cloudClient, clientId, token?.value, post) { url(PLEX_TV.toHttpUrl(), path, query) }
+    ): PlexResponse =
+        // OkHttp's own timeout cannot interrupt a name lookup. A real dispatcher, so that the time is real.
+        withContext(Dispatchers.IO) {
+            withTimeoutOrNull(cloudTimeoutMs) {
+                send(cloudClient, clientId, token?.value, post) { url(PLEX_TV.toHttpUrl(), path, query) }
+            }
+        } ?: throw PlexException(PlexException.Kind.NETWORK)
 
     /**
-     * The first address of [server] that answers `/identity`, asked without a token, with the server's machine
-     * identifier. Null if none does.
+     * The first address of [server] to answer `/identity`, asked without a token, with the server's machine
+     * identifier. All are asked at once. Null if none does.
      */
     suspend fun connect(server: PlexServer, clientId: String): PlexConnection? {
-        for (address in server.addresses) {
-            if (!address.isPlexDirect()) continue
-            val found = try {
-                val response = send(lanClient, clientId, null, false) { url(address, listOf("identity"), emptyMap()) }
-                if (response.code != 200) null
-                else json.decodeFromString<IdentityDto>(response.body).container.machineIdentifier
-            } catch (e: PlexException) {
-                null
-            } catch (e: IllegalArgumentException) { // SerializationException included
-                null
+        val address = channelFlow {
+            server.addresses.filter { it.isPlexDirect() }.distinct().forEach { address ->
+                launch { if (identity(address, clientId) == server.machineId) send(address) }
             }
-            if (found == server.machineId) return Verified(server.machineId, address, server.token)
-        }
-        return null
+        }.firstOrNull() // the other requests are cancelled
+        return address?.let { Verified(server.machineId, it, server.token) }
+    }
+
+    private suspend fun identity(address: HttpUrl, clientId: String): String? = try {
+        val response = send(probeClient, clientId, null, false) { url(address, listOf("identity"), emptyMap()) }
+        if (response.code != 200) null
+        else json.decodeFromString<IdentityDto>(response.body).container.machineIdentifier
+    } catch (e: PlexException) {
+        null
+    } catch (e: IllegalArgumentException) { // SerializationException included
+        null
     }
 
     /** GET from a verified server, with its own token. [path] holds plain segments: it cannot change the host. */
@@ -175,6 +202,9 @@ class PlexHttp(
         const val PLEX_TV = "https://clients.plex.tv/"
         const val PRODUCT = "Kinora"
         const val API_VERSION = "1.0.0"
+        const val CLOUD_TIMEOUT_S = 8L
+        const val PROBE_CONNECT_S = 3L
+        const val PROBE_TIMEOUT_S = 5L
         val USER_AGENT = "$PRODUCT/${BuildConfig.VERSION_NAME} (Android TV)"
         val json = Json { ignoreUnknownKeys = true }
     }

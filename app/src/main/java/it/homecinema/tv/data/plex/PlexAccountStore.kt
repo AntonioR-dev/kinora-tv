@@ -85,9 +85,16 @@ class PlexAccountStore(private val file: File, private val box: SecretBox) {
 
     /**
      * Adds or updates one server of a saved account, reading and writing in one step. A null token or address
-     * keeps the saved one. Does nothing if the account is gone or has signed in again with another [clientId].
+     * keeps the saved one. Does nothing if the account is gone or has signed in again with another [clientId], or
+     * if [stillValid], asked while no one else can write, says no.
      */
-    suspend fun updateServer(accountId: String, clientId: String, server: SavedServer) = locked {
+    suspend fun updateServer(
+        accountId: String,
+        clientId: String,
+        server: SavedServer,
+        stillValid: () -> Boolean = { true },
+    ) = locked {
+        if (!stillValid()) return@locked
         val saved = read()
         val index = saved.accounts.indexOfFirst { it.accountId == accountId && it.clientId == clientId }
         if (index < 0) return@locked
