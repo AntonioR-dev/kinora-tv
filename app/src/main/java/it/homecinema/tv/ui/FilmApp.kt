@@ -154,6 +154,8 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import it.homecinema.tv.data.plex.PlexPlayFailure
+import it.homecinema.tv.data.plex.plexRatingKeys
+import it.homecinema.tv.data.plex.plexRefsToMark
 
 private sealed interface Screen {
     data object Home : Screen
@@ -692,6 +694,14 @@ fun FilmApp(prefill: NetworkPrefill) {
         }
     }
 
+    /** Titles marked by hand in a Plex library are marked on its server too, if [who] reports to it. */
+    fun markOnPlex(who: Active, refs: List<MediaRef>, watched: Boolean) {
+        val from = source as? PlexSource ?: return
+        val profileId = (who as? Active.User)?.profile?.id ?: return
+        val library = lib?.takeIf { it.sourceId == from.id } ?: return
+        SourceGraph.plexReporter(context).setWatched(from, profileId, plexRatingKeys(library, refs), watched)
+    }
+
     fun play(file: FileRef, ref: MediaRef?, startMs: Long, info: PlaybackInfo?) {
         val from = source ?: return
         // The file belongs to the library it was listed in: never opened through another source.
@@ -829,7 +839,13 @@ fun FilmApp(prefill: NetworkPrefill) {
                             model = model,
                             onPlay = { file, startMs -> play(file, model?.ref, startMs, model?.let { PlaybackInfo.movie(it, fmt) }) },
                             onToggleFavorite = { model?.let { userRepo.toggleFavorite(it.ref) } },
-                            onSetWatched = { watched -> model?.let { userRepo.setWatched(listOf(it.ref), watched) } },
+                            onSetWatched = { watched ->
+                                model?.let {
+                                    // Asked before the history changes: it tells what is new.
+                                    markOnPlex(who, plexRefsToMark(userRepo.state.value, listOf(it.ref), watched), watched)
+                                    userRepo.setWatched(listOf(it.ref), watched)
+                                }
+                            },
                             onClearProgress = { model?.let { clearProgress(userRepo, it.ref) } },
                         )
                     }
@@ -841,7 +857,10 @@ fun FilmApp(prefill: NetworkPrefill) {
                                 play(ep.file, ep.ref, startMs, model?.let { PlaybackInfo.episode(it.item, ep, fmt) })
                             },
                             onToggleFavorite = { model?.let { userRepo.toggleFavorite(it.ref) } },
-                            onSetWatched = { refs, watched -> userRepo.setWatched(refs, watched) },
+                            onSetWatched = { refs, watched ->
+                                markOnPlex(who, plexRefsToMark(userRepo.state.value, refs, watched), watched)
+                                userRepo.setWatched(refs, watched)
+                            },
                         )
                     }
                     is Screen.CollectionGrid -> {
@@ -1192,6 +1211,16 @@ fun FilmApp(prefill: NetworkPrefill) {
                                 backends.mediaAccess(screen.source).media(screen.source, screen.entry.path)
                             }
                         }
+                        // Who is watching is fixed here, with the file: the guest and other sources report nothing.
+                        val report = remember(screen.source, screen.entry.path) {
+                            val from = screen.source as? PlexSource
+                            val profileId = (who as? Active.User)?.profile?.id
+                            if (from == null || profileId == null) {
+                                null
+                            } else {
+                                SourceGraph.plexReporter(context).playback(from, screen.entry.path, profileId)
+                            }
+                        }
                         val onDrive = screen.source as? LocalSource
                         val removed = remember(onDrive?.volumeId) {
                             onDrive?.let { from ->
@@ -1200,6 +1229,7 @@ fun FilmApp(prefill: NetworkPrefill) {
                         }
                         if (media == null) Box(Modifier.fillMaxSize().background(Color.Black)) else PlayerScreen(
                             media = media,
+                            report = report,
                             originalLanguage = originalLanguage,
                             path = screen.entry.path,
                             fileSize = screen.entry.size,

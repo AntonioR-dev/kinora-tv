@@ -89,6 +89,41 @@ class PlexSessionTest {
         assertEquals(SERVER_TOKEN, request.header("X-Plex-Token"))
     }
 
+    @Test fun reportsAreSentWithTheTokenInAHeaderOnly() = runTest {
+        val sink = PlexSessionSink { session }
+        sink.timeline(source, mapOf("state" to "playing"), "session-1", last = false)
+        val timeline = net.requests.last()
+        sink.mark(source, "7", watched = true)
+        val scrobble = net.requests.last()
+        sink.mark(source, "7", watched = false)
+        val unscrobble = net.requests.last()
+
+        assertEquals("POST", timeline.method)
+        assertEquals("/:/timeline", timeline.url.encodedPath)
+        assertEquals("session-1", timeline.header("X-Plex-Session-Identifier"))
+        assertEquals("PUT", scrobble.method)
+        assertEquals("/:/scrobble", scrobble.url.encodedPath)
+        assertEquals("7", scrobble.url.queryParameter("key"))
+        assertEquals("com.plexapp.plugins.library", scrobble.url.queryParameter("identifier"))
+        assertEquals("/:/unscrobble", unscrobble.url.encodedPath)
+        for (request in listOf(timeline, scrobble, unscrobble)) {
+            assertTrue(request.url.isHttps)
+            assertEquals(SERVER_TOKEN, request.header("X-Plex-Token"))
+            assertNoSecret(request.url.query)
+        }
+    }
+
+    @Test fun aReportDuringPlaybackNeitherRenewsNorDropsTheConnection() = runTest {
+        get()
+        accepted = "another"
+        val before = cloudCalls()
+
+        val code = PlexSessionSink { session }.timeline(source, emptyMap(), "s", last = false)
+
+        assertEquals(401, code)
+        assertEquals(before, cloudCalls())
+    }
+
     @Test fun connectsOnceAndSavesTokenAndAddress() = runTest {
         assertEquals(200, get().code)
         assertEquals(200, get().code)

@@ -50,6 +50,9 @@ import androidx.media3.exoplayer.source.LoadEventInfo
 import androidx.media3.exoplayer.source.MediaLoadData
 import androidx.media3.ui.PlayerView
 import it.homecinema.tv.R
+import it.homecinema.tv.data.plex.PlaybackReport
+import it.homecinema.tv.data.plex.PlexState
+import it.homecinema.tv.data.plex.plexStateOf
 import it.homecinema.tv.segments.Chapter
 import it.homecinema.tv.segments.ChapterRanges
 import it.homecinema.tv.segments.CreditsMark
@@ -99,6 +102,9 @@ private const val SUBTITLE_LIFT = 0.18f
 /** How often the position is reported during playback. */
 private const val PROGRESS_INTERVAL_MS = 15_000L
 
+/** How often the server's report looks at a playing file; it sends less often (see [PlaybackReport]). */
+private const val REPORT_TICK_MS = 1_000L
+
 /** Limit for each source of segments (chapters over SMB, online lookup). */
 private const val SEGMENT_TIMEOUT_MS = 5_000L
 
@@ -120,6 +126,8 @@ private const val SEGMENT_TIMEOUT_MS = 5_000L
  * gone (asked at the start and on a player error). The player is then released at once: [onSaveNow] is called when
  * the last position has been reported, before the release, and [onRemoved] afterwards with the position that was
  * saved, or null if none was.
+ * [report]: tells the file's server what is played; null where nothing is to be told. The one given with a player
+ * stays with it.
  */
 @Composable
 fun PlayerScreen(
@@ -139,6 +147,7 @@ fun PlayerScreen(
     isRemoved: (suspend () -> Boolean)? = null,
     onRemoved: (savedMs: Long?) -> Unit = {},
     onSaveNow: () -> Unit = {},
+    report: PlaybackReport? = null,
 ) {
     val context = LocalContext.current
     val activity = LocalActivity.current as ComponentActivity
@@ -242,6 +251,23 @@ fun PlayerScreen(
         callback(if (switch.finished) duration else player.currentPosition.coerceIn(0L, duration), duration)
     }
 
+    val reporting = remember(player) { report }
+
+    /** The position to report and the duration, or null while they are not to be trusted. */
+    fun reportable(position: Long): Pair<Long, Long>? {
+        val duration = player.duration
+        if (gone || !readyOnce || duration == C.TIME_UNSET || duration <= 0) return null
+        return (if (switch.finished) duration else position.coerceIn(0L, duration)) to duration
+    }
+
+    /** Tells the server the state the player is in, or [state]. */
+    fun reportState(state: PlexState? = plexStateOf(player.playbackState, player.isPlaying, player.playWhenReady)) {
+        val to = reporting ?: return
+        if (state == null) return
+        val (position, duration) = reportable(player.currentPosition) ?: return
+        to.update(state, position, duration)
+    }
+
     /** Switches to [next]: the screen is replaced (onDispose saves the last progress). */
     fun switchTo(next: EpisodeUi, how: String, finished: Boolean) {
         // Same file (rare case): the screen would not be recreated and the switch would stay stuck.
@@ -327,6 +353,15 @@ fun PlayerScreen(
         }
     }
 
+    if (reporting != null) {
+        LaunchedEffect(player) {
+            while (true) {
+                delay(REPORT_TICK_MS)
+                if (!gone) reportState()
+            }
+        }
+    }
+
     DisposableEffect(player) {
         // Playback starts here and not when the player is created: when switching episode the new screen is composed
         // before the old one is closed, so the old player releases decoders and file before the new one opens them.
@@ -350,6 +385,28 @@ fun PlayerScreen(
                 val namesPlace = isRemoved != null || media.serverLost != null
                 Log.e(TAG, "player error ${playbackError.errorCodeName}", playbackError.takeIf { !namesPlace })
                 error = playbackError.errorCodeName
+                reportState(PlexState.STOPPED)
+            }
+
+            override fun onEvents(player: Player, events: Player.Events) {
+                if (events.containsAny(
+                        Player.EVENT_PLAYBACK_STATE_CHANGED,
+                        Player.EVENT_IS_PLAYING_CHANGED,
+                        Player.EVENT_PLAY_WHEN_READY_CHANGED,
+                    )
+                ) {
+                    reportState()
+                }
+            }
+
+            override fun onPositionDiscontinuity(
+                oldPosition: Player.PositionInfo,
+                newPosition: Player.PositionInfo,
+                reason: Int,
+            ) {
+                if (reason != Player.DISCONTINUITY_REASON_SEEK) return
+                val (position, duration) = reportable(newPosition.positionMs) ?: return
+                reporting?.seek(position, duration)
             }
 
             override fun onTracksChanged(tracks: Tracks) {
@@ -435,6 +492,7 @@ fun PlayerScreen(
             override fun onStop(owner: LifecycleOwner) {
                 player.pause()
                 reportProgress()
+                reportState(PlexState.STOPPED)
                 // In the background decoders, the SMB file and memory are released; stop() keeps position and tracks.
                 Log.i(TAG, "player stop on background pos=${player.currentPosition}")
                 player.stop()
@@ -511,6 +569,7 @@ fun PlayerScreen(
             activity.lifecycle.removeObserver(observer)
             player.removeListener(listener)
             reportProgress()
+            reportState(PlexState.STOPPED)
             if (driveGone) saveNowCallback()
             val saved = savedPosition(
                 hasHistory = progressCallback != null,

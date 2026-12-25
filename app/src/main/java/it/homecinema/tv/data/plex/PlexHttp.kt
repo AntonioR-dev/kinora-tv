@@ -29,6 +29,9 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 
+/** How something is told to plex.tv or to a server; reading is a GET. */
+enum class PlexMethod { POST, PUT }
+
 /** A response of any status. The body may hold tokens. */
 class PlexResponse(val code: Int, val body: String, val retryAfterS: Int?) {
     override fun toString() = "PlexResponse($code)"
@@ -123,7 +126,7 @@ class PlexHttp(
         // OkHttp's own timeout cannot interrupt a name lookup. A real dispatcher, so that the time is real.
         withContext(Dispatchers.IO) {
             withTimeoutOrNull(cloudTimeoutMs) {
-                send(cloudClient, clientId, token?.value, post) { url(PLEX_TV.toHttpUrl(), path, query) }
+                send(cloudClient, clientId, token?.value, PlexMethod.POST.takeIf { post }) { url(PLEX_TV.toHttpUrl(), path, query) }
             }
         } ?: throw PlexException(PlexException.Kind.NETWORK)
 
@@ -141,7 +144,7 @@ class PlexHttp(
     }
 
     private suspend fun identity(address: HttpUrl, clientId: String): String? = try {
-        val response = send(probeClient, clientId, null, false) { url(address, listOf("identity"), emptyMap()) }
+        val response = send(probeClient, clientId, null) { url(address, listOf("identity"), emptyMap()) }
         if (response.code != 200) null
         else json.decodeFromString<IdentityDto>(response.body).container.machineIdentifier
     } catch (e: PlexException) {
@@ -158,7 +161,24 @@ class PlexHttp(
         query: Map<String, String> = emptyMap(),
         page: PlexPage? = null,
     ): PlexResponse = when (connection) {
-        is Verified -> send(lanClient, clientId, connection.token.value, false, page) {
+        is Verified -> send(lanClient, clientId, connection.token.value, page = page) {
+            url(connection.address, path, query)
+        }
+    }
+
+    /**
+     * A POST or PUT with an empty body to a verified server, as [server]: what is played or watched is told to it.
+     * [sessionId] names one playback.
+     */
+    suspend fun command(
+        connection: PlexConnection,
+        method: PlexMethod,
+        path: List<String>,
+        clientId: String,
+        query: Map<String, String>,
+        sessionId: String? = null,
+    ): PlexResponse = when (connection) {
+        is Verified -> send(lanClient, clientId, connection.token.value, method, sessionId = sessionId) {
             url(connection.address, path, query)
         }
     }
@@ -231,11 +251,12 @@ class PlexHttp(
         client: OkHttpClient,
         clientId: String,
         token: String?,
-        post: Boolean,
+        method: PlexMethod? = null,
         page: PlexPage? = null,
+        sessionId: String? = null,
         url: () -> HttpUrl,
     ): PlexResponse {
-        val request = request(clientId, token, post, page, url)
+        val request = request(clientId, token, method, page, sessionId, url)
         val call = client.newCall(request)
         return suspendCancellableCoroutine { cont ->
             cont.invokeOnCancellation { call.cancel() }
@@ -263,8 +284,9 @@ class PlexHttp(
     private fun request(
         clientId: String,
         token: String?,
-        post: Boolean = false,
+        method: PlexMethod? = null,
         page: PlexPage? = null,
+        sessionId: String? = null,
         url: () -> HttpUrl,
     ): Request {
         return try {
@@ -284,7 +306,8 @@ class PlexHttp(
                     header("X-Plex-Container-Size", page.size.toString())
                 }
                 if (token != null) header("X-Plex-Token", token)
-                if (post) post(ByteArray(0).toRequestBody())
+                if (sessionId != null) header("X-Plex-Session-Identifier", sessionId)
+                if (method != null) method(method.name, ByteArray(0).toRequestBody())
             }.build()
         } catch (e: IllegalArgumentException) {
             // OkHttp's message quotes the value of a bad header, the token included.

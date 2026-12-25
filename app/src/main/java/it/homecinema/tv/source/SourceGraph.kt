@@ -5,11 +5,17 @@ import it.homecinema.tv.data.KeystoreSecretBox
 import it.homecinema.tv.data.plex.PlexAccountStore
 import it.homecinema.tv.data.plex.PlexAuth
 import it.homecinema.tv.data.plex.PlexHttp
+import it.homecinema.tv.data.plex.PlexReporter
+import it.homecinema.tv.data.plex.PlexSessionSink
 import it.homecinema.tv.data.plex.PlexSession
 import it.homecinema.tv.data.smb.SmbStore
 import it.homecinema.tv.library.LibraryGraph
 import it.homecinema.tv.profile.ActiveProfilePrefs
 import it.homecinema.tv.profile.GuestMode
+import it.homecinema.tv.ui.settings.PlexReportPrefs
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 
 /** Manual wiring (no Hilt): a single source repository per process. */
 object SourceGraph {
@@ -39,6 +45,23 @@ object SourceGraph {
     fun plexSession(context: Context): PlexSession =
         session ?: synchronized(this) {
             session ?: PlexSession(http, auth, plexAccounts(context)).also { session = it }
+        }
+
+    @Volatile private var reporter: PlexReporter? = null
+
+    /**
+     * What tells the Plex servers what is watched. It outlives the screens: the end of a playback is sent after its
+     * player is gone.
+     */
+    fun plexReporter(context: Context): PlexReporter =
+        reporter ?: synchronized(this) {
+            reporter ?: context.applicationContext.let { app ->
+                PlexReporter(
+                    sink = PlexSessionSink { plexSession(app) },
+                    scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+                    enabled = { sourceId, profileId -> PlexReportPrefs.get(app, sourceId, profileId) == true },
+                )
+            }.also { reporter = it }
         }
 
     fun repository(context: Context): SourceRepository =

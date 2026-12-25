@@ -45,6 +45,31 @@ class PlexSession(
         http.server(link.connection, path, link.clientId, query, page)
     }
 
+    /** As [PlexHttp.command], with the same retries as [get]. */
+    suspend fun command(
+        source: PlexSource,
+        method: PlexMethod,
+        path: List<String>,
+        query: Map<String, String>,
+        sessionId: String? = null,
+    ): PlexResponse = request(source, { it.code }, {}, { it }) { link ->
+        http.command(link.connection, method, path, link.clientId, query, sessionId)
+    }
+
+    /**
+     * As [command], tried once, for what is worth less than the playback going on: a failure or a refusal leaves
+     * the connection that playback is using as it is.
+     */
+    suspend fun commandOnce(
+        source: PlexSource,
+        method: PlexMethod,
+        path: List<String>,
+        query: Map<String, String>,
+        sessionId: String? = null,
+    ): PlexResponse = link(source).let { link ->
+        http.command(link.connection, method, path, link.clientId, query, sessionId)
+    }
+
     /**
      * Part of a file of the server, as [PlexHttp.stream], with the same retries as [get]. If the token is refused
      * and no other can be had for lack of network it is [PlexException.Kind.RENEWAL_FAILED]: the server is there.
