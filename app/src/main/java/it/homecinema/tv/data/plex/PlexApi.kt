@@ -27,7 +27,7 @@ class PlexContainer(
 )
 
 @Serializable
-class PlexSection(val key: String? = null, val type: String? = null)
+class PlexSection(val key: String? = null, val type: String? = null, val title: String? = null)
 
 /** A movie, a show or an episode. For an episode [index] is its number and [parentIndex] the season. */
 @Serializable

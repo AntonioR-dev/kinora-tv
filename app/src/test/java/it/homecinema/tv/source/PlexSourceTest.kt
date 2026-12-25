@@ -405,4 +405,51 @@ class PlexSourceTest {
             assertEquals(emptyList<String>(), repo.saved.value.single().plex!!.sectionNames)
         }
     }
+
+    @Test
+    fun `plex is never the default, a later folder is`() = runBlocking {
+        val repo = repository()
+        repo.choosePlex(plex())
+        assertNull(saved().defaultId)
+        assertEquals(plex().id, choices.map["default"])
+
+        repo.choose(smb)
+
+        assertEquals(sourceIdOf(smb), saved().defaultId)
+    }
+
+    @Test
+    fun `plex is not copied to a new profile`() = runBlocking {
+        val repo = repository()
+        repo.choosePlex(plex())
+
+        repo.saveChoiceFor("new")
+
+        assertNull(choices.map["new"])
+    }
+
+    @Test
+    fun `the guest does not start on plex but may choose it`() = runBlocking {
+        val repo = repository()
+        repo.choose(smb)
+        repo.choosePlex(plex())
+        guest = true
+        assertEquals(sourceIdOf(smb), (repo.resolve() as CurrentSource.Known).source?.id)
+
+        repo.use(plex().id)
+
+        assertEquals(plex().id, (repo.resolve() as CurrentSource.Known).source?.id)
+    }
+
+    @Test
+    fun `without a folder the guest starts on nothing, and a plex default is ignored`() = runBlocking {
+        repository().choosePlex(plex())
+        guest = true
+        assertNull((repository().resolve() as CurrentSource.Known).source)
+
+        guest = false
+        choices.map.clear()
+        JsonSourceStore(file).save(saved().copy(defaultId = plex().id))
+        assertNull((repository().resolve() as CurrentSource.Known).source)
+    }
 }

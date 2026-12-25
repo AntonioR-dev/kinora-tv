@@ -26,12 +26,19 @@ object SourceGraph {
             ).also { accounts = it }
         }
 
+    private val http by lazy { PlexHttp() }
+    private val auth by lazy { PlexAuth(http) }
+
+    fun plexHttp(): PlexHttp = http
+
+    fun plexAuth(): PlexAuth = auth
+
     @Volatile private var session: PlexSession? = null
 
     /** The connections to the Plex servers, shared by everything that reads from them. */
     fun plexSession(context: Context): PlexSession =
         session ?: synchronized(this) {
-            session ?: PlexHttp().let { PlexSession(it, PlexAuth(it), plexAccounts(context)) }.also { session = it }
+            session ?: PlexSession(http, auth, plexAccounts(context)).also { session = it }
         }
 
     fun repository(context: Context): SourceRepository =

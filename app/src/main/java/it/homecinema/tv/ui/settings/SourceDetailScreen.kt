@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -36,6 +37,7 @@ import it.homecinema.tv.source.LocalSource
 import it.homecinema.tv.source.PlexSource
 import it.homecinema.tv.source.SavedSource
 import it.homecinema.tv.source.SourceGraph
+import it.homecinema.tv.source.SourceProblem
 import it.homecinema.tv.ui.components.ConfirmDialog
 import it.homecinema.tv.ui.components.InitialFocus
 import it.homecinema.tv.ui.components.MenuRow
@@ -59,7 +61,7 @@ private sealed interface Verify {
     data object Running : Verify
     data class Ok(val count: Int) : Verify
     data object Reachable : Verify
-    data class Failed(@StringRes val message: Int) : Verify
+    data class Failed(@StringRes val message: Int, val signInExpired: Boolean = false) : Verify
 }
 
 /**
@@ -114,7 +116,8 @@ private suspend fun checkPlex(reader: PlexLibraryReader, source: PlexSource): Ve
     } catch (e: Exception) {
         // The kind only: nothing of the server may be logged.
         Log.w("FilmPerf", "plex verify failed: ${(e as? PlexException)?.kind ?: e.javaClass.simpleName}")
-        Verify.Failed(reader.problem(source, e).message)
+        val problem = reader.problem(source, e)
+        Verify.Failed(problem.message, signInExpired = problem.kind == SourceProblem.Kind.SIGN_IN)
     }
 }
 
@@ -146,23 +149,26 @@ fun SourceDetailScreen(
     leftOut: Int = 0,
     reporting: Boolean = false,
     onReporting: (Boolean) -> Unit = {},
+    onSignInAgain: () -> Unit = {},
     sharedAccount: Boolean = false,
 ) {
     val server = source.server
     val local = source.local
     val plex = source.plex
     val context = LocalContext.current.applicationContext
-    val actions = sourceActions(
-        usable = server != null || local != null || plex != null,
-        guest = profileName == null,
-        browsable = onOpen != null,
-        plex = plex != null,
-    )
     // The notice shown before a Plex source is taken into use.
     var notice by remember { mutableStateOf(false) }
     var last by rememberSaveable { mutableStateOf<SourceAction?>(null) }
     var verify by remember { mutableStateOf<Verify>(Verify.Idle) }
     var verifying by remember { mutableStateOf<Job?>(null) }
+    val actions = sourceActions(
+        usable = server != null || local != null || plex != null,
+        guest = profileName == null,
+        browsable = onOpen != null,
+        plex = plex != null,
+        signInExpired = (verify as? Verify.Failed)?.signInExpired == true ||
+            (inUse && (scanStatus as? ScanStatus.Offline)?.kind == SourceProblem.Kind.SIGN_IN),
+    )
     // Non-null while the removal is being confirmed: the other profiles using the source.
     var confirm by remember { mutableStateOf<List<String>?>(null) }
     val scope = rememberCoroutineScope()
@@ -251,59 +257,71 @@ fun SourceDetailScreen(
             Text(status, style = MaterialTheme.typography.bodySmall, color = Light.copy(alpha = 0.85f))
         }
         Spacer(Modifier.height(16.dp))
+        // Keyed: a row added above must not recreate the focused one.
         actions.forEach { action ->
-            when (action) {
-                SourceAction.USE -> MenuRow(
-                    stringResource(if (profileName == null) R.string.source_use_guest else R.string.source_use),
-                    {
-                        // Whoever takes a Plex source is first told what they will see and what is reported.
-                        if (plex != null) notice = true else use()
-                    },
-                    row(action),
-                    enabled = !inUse,
-                )
-                SourceAction.REPORT -> MenuRow(
-                    stringResource(R.string.plex_report_row),
-                    {
-                        last = action
-                        onReporting(!reporting)
-                    },
-                    row(action),
-                    value = stringResource(if (reporting) R.string.settings_on else R.string.settings_off),
-                )
-                SourceAction.CHANGE_FOLDER -> MenuRow(
-                    stringResource(R.string.network_change_folder),
-                    {
-                        last = action
-                        onChangeFolder()
-                    },
-                    row(action),
-                )
-                SourceAction.VERIFY -> MenuRow(
-                    stringResource(R.string.source_verify),
-                    {
-                        last = action
-                        runVerify()
-                    },
-                    row(action),
-                )
-                SourceAction.REMOVE -> MenuRow(
-                    stringResource(R.string.remove),
-                    {
-                        last = action
-                        dropVerify()
-                        scope.launch { confirm = otherUsers() }
-                    },
-                    row(action),
-                )
-                SourceAction.OPEN -> MenuRow(
-                    stringResource(R.string.open),
-                    {
-                        last = action
-                        server?.let { onOpen?.invoke(it) }
-                    },
-                    row(action),
-                )
+            key(action) {
+                when (action) {
+                    SourceAction.USE -> MenuRow(
+                        stringResource(if (profileName == null) R.string.source_use_guest else R.string.source_use),
+                        {
+                            // Whoever takes a Plex source is first told what they will see and what is reported.
+                            if (plex != null) notice = true else use()
+                        },
+                        row(action),
+                        enabled = !inUse,
+                    )
+                    SourceAction.SIGN_IN -> MenuRow(
+                        stringResource(R.string.plex_again_button),
+                        {
+                            last = action
+                            dropVerify()
+                            onSignInAgain()
+                        },
+                        row(action),
+                    )
+                    SourceAction.REPORT -> MenuRow(
+                        stringResource(R.string.plex_report_row),
+                        {
+                            last = action
+                            onReporting(!reporting)
+                        },
+                        row(action),
+                        value = stringResource(if (reporting) R.string.settings_on else R.string.settings_off),
+                    )
+                    SourceAction.CHANGE_FOLDER -> MenuRow(
+                        stringResource(R.string.network_change_folder),
+                        {
+                            last = action
+                            onChangeFolder()
+                        },
+                        row(action),
+                    )
+                    SourceAction.VERIFY -> MenuRow(
+                        stringResource(R.string.source_verify),
+                        {
+                            last = action
+                            runVerify()
+                        },
+                        row(action),
+                    )
+                    SourceAction.REMOVE -> MenuRow(
+                        stringResource(R.string.remove),
+                        {
+                            last = action
+                            dropVerify()
+                            scope.launch { confirm = otherUsers() }
+                        },
+                        row(action),
+                    )
+                    SourceAction.OPEN -> MenuRow(
+                        stringResource(R.string.open),
+                        {
+                            last = action
+                            server?.let { onOpen?.invoke(it) }
+                        },
+                        row(action),
+                    )
+                }
             }
         }
         // Shown for the source being watched, and wherever reporting is on.
@@ -323,7 +341,7 @@ fun SourceDetailScreen(
         }
     }
     // Also after "Use", whose row can no longer hold the focus.
-    if (focused != null) InitialFocus(requesters.getValue(focused), key = inUse)
+    if (focused != null) InitialFocus(requesters.getValue(focused), key = inUse to (SourceAction.SIGN_IN in actions))
 
     if (notice) {
         fun cancel() {

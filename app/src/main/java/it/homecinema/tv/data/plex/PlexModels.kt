@@ -29,6 +29,8 @@ class PlexServer(
     val name: String,
     val token: ServerToken,
     val addresses: List<HttpUrl>,
+    /** False for a server shared with the account by someone else. */
+    val owned: Boolean = false,
 ) {
     override fun toString() = "PlexServer"
 }

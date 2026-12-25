@@ -53,6 +53,7 @@ import it.homecinema.tv.source.LocalSource
 import it.homecinema.tv.source.PlexSource
 import it.homecinema.tv.source.PlayableMedia
 import it.homecinema.tv.source.SourceGraph
+import it.homecinema.tv.source.SourceProblem
 import it.homecinema.tv.source.SwitchAction
 import it.homecinema.tv.source.driveMissing
 import it.homecinema.tv.source.refreshesLibrary
@@ -120,7 +121,11 @@ import it.homecinema.tv.ui.settings.NetworkScreen
 import it.homecinema.tv.ui.settings.SmbLogin
 import it.homecinema.tv.ui.settings.SettingsScreen
 import it.homecinema.tv.ui.settings.SourceDetailScreen
+import it.homecinema.tv.ui.settings.PlexNoPlaybackScreen
 import it.homecinema.tv.ui.settings.PlexReportPrefs
+import it.homecinema.tv.ui.settings.PlexSignInSaver
+import it.homecinema.tv.ui.settings.PlexSignInScreen
+import it.homecinema.tv.ui.settings.PlexSignedIn
 import it.homecinema.tv.ui.settings.SourcesScreen
 import it.homecinema.tv.ui.settings.plexReporting
 import it.homecinema.tv.ui.settings.sharesAccount
@@ -190,6 +195,10 @@ private sealed interface Screen {
         val fileKey: String? = null,
     ) : Screen
     data class SpeedTest(val entry: SmbEntry) : Screen
+    /** Adding a Plex source, or signing in again to [sourceId]. Holds nothing of the sign-in. */
+    data class PlexSignIn(val sourceId: String? = null) : Screen
+    /** A title of a Plex source was chosen: it cannot be played yet. */
+    data object PlexNoPlayback : Screen
     /** Where the player was when its drive was taken out; [savedMs] null = no position was saved. */
     data class DriveRemoved(val savedMs: Long?) : Screen
 }
@@ -225,6 +234,8 @@ private fun screenKeyOf(screen: Screen): String = when (screen) {
     is Screen.CollectionGrid -> "collection:${screen.collectionId}"
     is Screen.Playback -> "playback:${mediaKeyOf(screen.source, screen.entry.path)}"
     is Screen.SpeedTest -> "speedtest:${screen.entry.path}"
+    is Screen.PlexSignIn -> "plexSignIn:${screen.sourceId.orEmpty()}"
+    Screen.PlexNoPlayback -> "plexNoPlayback"
     is Screen.DriveRemoved -> "driveRemoved"
 }
 
@@ -259,6 +270,7 @@ fun FilmApp(prefill: NetworkPrefill) {
     var browser by remember { mutableStateOf<SmbBrowser?>(null) }
     var saving by remember { mutableStateOf(false) }
     var saveFailed by remember { mutableStateOf(false) }
+    var plexSaveFailed by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val activity = LocalActivity.current
     val session = remember { ProfileGraph.session(context) }
@@ -395,6 +407,7 @@ fun FilmApp(prefill: NetworkPrefill) {
             removeFailedId = null
             useFailedId = null
         }
+        if (removed is Screen.PlexSignIn) plexSaveFailed = false
         if (removed is Screen.NetworkLogin) {
             closeBrowser()
             loginFields = null
@@ -510,6 +523,50 @@ fun FilmApp(prefill: NetworkPrefill) {
         }
     }
 
+    /**
+     * A finished Plex sign-in is saved. A new source is chosen for this profile, which tells the server what it
+     * watches, and its library read; signing in again reads the library of the source in use again.
+     */
+    fun finishPlex(signed: PlexSignedIn, again: Boolean) {
+        val profileId = (active as? Active.User)?.profile?.id ?: return
+        val screen = stack.lastOrNull() as? Screen.PlexSignIn ?: return
+        if (saving) return
+        saving = true
+        plexSaveFailed = false
+        val previous = source
+        scope.launch {
+            try {
+                val saver = PlexSignInSaver(
+                    SourceGraph.plexAccounts(context), SourceGraph.plexSession(context), sources,
+                )
+                if (again) saver.renew(signed) else saver.add(signed)
+            } catch (e: CancellationException) {
+                saving = false
+                throw e
+            } catch (_: Exception) {
+                saving = false
+                if (stack.lastOrNull() === screen) plexSaveFailed = true
+                return@launch
+            }
+            // An "off" already chosen by this profile stays.
+            if (!again && PlexReportPrefs.get(context, signed.source.id, profileId) == null) {
+                PlexReportPrefs.set(context, signed.source.id, profileId, true)
+            }
+            val offline = repo.status.value.let { it is ScanStatus.Offline || it is ScanStatus.Scanning }
+            if (sources.stillInUse(signed.source)) {
+                // A renewed token does not change the access: only a restart reads with it.
+                if (again) repo.refresh(signed.source, restart = true) else repo.choose(signed.source, previous, offline)
+            }
+            if (stack.lastOrNull() === screen) {
+                pop()
+                // A new source: back to the library page, which shows it being read.
+                if (!again && stack.lastOrNull() == Screen.Sources) pop()
+            }
+            // Last: until the screen is gone it cannot be left.
+            saving = false
+        }
+    }
+
     /** The saved source becomes the one of who is using the app, and its library is shown. */
     fun useSource(id: String) {
         useFailedId = null
@@ -565,6 +622,11 @@ fun FilmApp(prefill: NetworkPrefill) {
 
     /** Opens the player, or first asks for the drive the file is on. [retry]: asked again from that dialog. */
     fun openPlayback(screen: Screen.Playback, retry: Boolean = false) {
+        if (screen.source is PlexSource) {
+            // Not playable yet: the player has no way to read it.
+            if (stack.lastOrNull() != Screen.PlexNoPlayback) open(Screen.PlexNoPlayback)
+            return
+        }
         val from = screen.source as? LocalSource ?: return open(screen)
         // A double OK must not open two players.
         if (lookingForDrive) return
@@ -774,7 +836,16 @@ fun FilmApp(prefill: NetworkPrefill) {
                             lastScanMs = lib?.lastScanMs,
                             movies = movies.size,
                             shows = shows.size,
-                            onUpdate = { source?.let { repo.refresh(it, force = true) } },
+                            onUpdate = {
+                                source?.let {
+                                    val expired = (scanStatus as? ScanStatus.Offline)?.kind == SourceProblem.Kind.SIGN_IN
+                                    if (it is PlexSource && expired && who != Active.Guest) {
+                                        open(Screen.PlexSignIn(it.id))
+                                    } else {
+                                        repo.refresh(it, force = true)
+                                    }
+                                }
+                            },
                             onSource = { open(Screen.Sources) },
                             onLocal = { open(Screen.LocalLibrary()) },
                             onNetwork = { open(Screen.Network) },
@@ -875,6 +946,7 @@ fun FilmApp(prefill: NetworkPrefill) {
                             onSource = { open(Screen.SourceDetail(it, fromNetwork = false)) },
                             onAddLocal = { open(Screen.LocalLibrary()) },
                             onAddNetwork = { open(Screen.Network) },
+                            onAddPlex = { open(Screen.PlexSignIn()) },
                         )
                     }
                     is Screen.SourceDetail -> {
@@ -915,6 +987,7 @@ fun FilmApp(prefill: NetworkPrefill) {
                                     }
                                 },
                                 sharedAccount = sharesAccount(saved, savedSources),
+                                onSignInAgain = { open(Screen.PlexSignIn(saved.id)) },
                                 scanStatus = scanStatus,
                                 useFailed = useFailedId == saved.id,
                                 removeFailed = removeFailedId == saved.id,
@@ -1106,6 +1179,27 @@ fun FilmApp(prefill: NetworkPrefill) {
                         SpeedTestScreen(it, screen.entry.path, screen.entry.size)
                     }
                     is Screen.DriveRemoved -> DriveRemovedScreen(screen.savedMs, onClose = ::pop)
+                    is Screen.PlexSignIn -> {
+                        val again = screen.sourceId?.let { id -> savedSources.firstOrNull { it.id == id }?.plex }
+                        val name = profileName(who, registry.profiles)
+                        if (name == null || (screen.sourceId != null && again == null)) {
+                            // The guest cannot sign in, and a removed source has nothing to sign in to.
+                            LaunchedEffect(screen) { if (stack.lastOrNull() == screen) pop() }
+                        } else {
+                            PlexSignInScreen(
+                                again = again,
+                                profileName = name,
+                                saving = saving,
+                                saveFailed = plexSaveFailed,
+                                reportingOff = { id ->
+                                    (who as? Active.User)?.let { PlexReportPrefs.get(context, id, it.profile.id) } == false
+                                },
+                                onSignedIn = { finishPlex(it, again = again != null) },
+                                onLeave = ::pop,
+                            )
+                        }
+                    }
+                    Screen.PlexNoPlayback -> PlexNoPlaybackScreen(onClose = ::pop)
                 }
             }
             needsDrive?.let { waiting ->

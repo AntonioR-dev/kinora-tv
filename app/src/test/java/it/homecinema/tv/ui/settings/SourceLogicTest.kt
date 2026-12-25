@@ -173,4 +173,19 @@ class SourceLogicTest {
         assertEquals(PlexUseNotice.GUEST, plexUseNotice(guest = true, reporting = false))
         assertEquals(PlexUseNotice.GUEST, plexUseNotice(guest = true, reporting = true))
     }
+
+    @Test
+    fun `back from adding plex returns to its row`() {
+        assertEquals(4, sourceListFocus(listOf("a", "b"), ADD_PLEX, "a"))
+    }
+
+    @Test
+    fun `signing in again is offered for plex to profiles only`() {
+        fun actions(guest: Boolean, plex: Boolean) =
+            sourceActions(usable = true, guest = guest, browsable = false, plex = plex, signInExpired = true)
+        assertTrue(SourceAction.SIGN_IN in actions(guest = false, plex = true))
+        assertFalse(SourceAction.SIGN_IN in actions(guest = true, plex = true))
+        assertFalse(SourceAction.SIGN_IN in actions(guest = false, plex = false))
+        assertEquals(SourceAction.SIGN_IN, sourceActionFocus(actions(guest = false, plex = true), inUse = true, last = null))
+    }
 }

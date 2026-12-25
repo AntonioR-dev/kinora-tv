@@ -40,8 +40,8 @@ private const val FOCUS_DELAY_MS = 150L
 
 /**
  * Settings > Library > Source: every saved source, with a check on the one in use, and "Add local folder" and
- * "Add network folder".
- * [profileName] null = the guest.
+ * "Add network folder" and "Add Plex".
+ * [profileName] null = the guest, who cannot add a Plex account.
  */
 @Composable
 fun SourcesScreen(
@@ -51,6 +51,7 @@ fun SourcesScreen(
     onSource: (String) -> Unit,
     onAddLocal: () -> Unit,
     onAddNetwork: () -> Unit,
+    onAddPlex: () -> Unit,
 ) {
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
     val focus = remember { FocusRequester() }
@@ -132,6 +133,19 @@ fun SourcesScreen(
                         onAddNetwork()
                     },
                     modifier = if (target == sources.size + 1) Modifier.focusRequester(focus) else Modifier,
+                )
+            }
+            item {
+                MenuRow(
+                    label = stringResource(R.string.source_add_plex),
+                    supporting = if (profileName == null) stringResource(R.string.source_add_plex_guest) else null,
+                    leadingIcon = R.drawable.ic_server,
+                    enabled = profileName != null,
+                    onClick = {
+                        opened = ADD_PLEX
+                        onAddPlex()
+                    },
+                    modifier = if (target == sources.size + 2) Modifier.focusRequester(focus) else Modifier,
                 )
             }
         }

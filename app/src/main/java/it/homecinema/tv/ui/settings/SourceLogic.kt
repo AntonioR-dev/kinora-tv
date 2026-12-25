@@ -18,11 +18,12 @@ fun sourceLabel(server: SmbServer): String = "${folderName(server)} · ${server.
 
 /**
  * Row of the source list that gets the focus: the one that was opened (coming back), else the source in use,
- * else the first. [ids].size is the "Add local folder" row, the one after it "Add network folder".
+ * else the first. [ids].size is the "Add local folder" row, then "Add network folder" and "Add Plex".
  */
 fun sourceListFocus(ids: List<String>, openedId: String?, currentId: String?): Int {
     if (openedId == ADD_LOCAL) return ids.size
     if (openedId == ADD_SOURCE) return ids.size + 1
+    if (openedId == ADD_PLEX) return ids.size + 2
     val opened = ids.indexOf(openedId)
     if (opened >= 0) return opened
     val current = ids.indexOf(currentId)
@@ -70,18 +71,26 @@ fun loginStart(
 /** Stand for the "Add" rows in [sourceListFocus]; no source id looks like these. */
 const val ADD_SOURCE = "+"
 const val ADD_LOCAL = "+local"
+const val ADD_PLEX = "+plex"
 
 /** The rows of a source's page, in the order they are shown. */
-enum class SourceAction { USE, CHANGE_FOLDER, REPORT, VERIFY, REMOVE, OPEN }
+enum class SourceAction { USE, SIGN_IN, CHANGE_FOLDER, REPORT, VERIFY, REMOVE, OPEN }
 
 /**
  * [usable]: this version can read the entry. The guest cannot remove. [browsable]: reached from the Network
  * screen, for the source in use, whose folder can then be opened. [plex]: a server, which has no folder to change
- * and can be told what is watched, never by the guest.
+ * and can be told what is watched and signed in to again ([signInExpired]), never by the guest.
  */
-fun sourceActions(usable: Boolean, guest: Boolean, browsable: Boolean, plex: Boolean = false): List<SourceAction> = buildList {
+fun sourceActions(
+    usable: Boolean,
+    guest: Boolean,
+    browsable: Boolean,
+    plex: Boolean = false,
+    signInExpired: Boolean = false,
+): List<SourceAction> = buildList {
     if (usable) {
         add(SourceAction.USE)
+        if (plex && !guest && signInExpired) add(SourceAction.SIGN_IN)
         if (!plex) add(SourceAction.CHANGE_FOLDER)
         if (plex && !guest) add(SourceAction.REPORT)
         add(SourceAction.VERIFY)

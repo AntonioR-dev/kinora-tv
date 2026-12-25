@@ -1,5 +1,6 @@
 package it.homecinema.tv.data.plex
 
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -150,5 +151,21 @@ class PlexAuthTest {
         net.answer = { FakeNet.Reply(201, pinBody) }
         assertEquals("client-0", two.createPin().clientId)
         assertEquals("client-1", two.createPin().clientId)
+    }
+
+    @Test fun ownershipIsReadLenientlyAndNeverHidesAServer() = runBlocking {
+        fun server(machine: String, owned: String) =
+            """{"provides":"server","clientIdentifier":"$machine","accessToken":"t",$owned"connections":[]}"""
+        val body = listOf(
+            server("a", "\"owned\":true,"),
+            server("b", "\"owned\":1,"),
+            server("c", ""),
+            server("d", "\"owned\":{},"),
+        ).joinToString(",", "[", "]")
+        val net = FakeNet { FakeNet.Reply(200, body) }
+
+        val servers = PlexAuth(PlexHttp(fake = net)).servers(AccountToken(TOKEN), CLIENT)
+
+        assertEquals(listOf("a" to true, "b" to true, "c" to false, "d" to false), servers.map { it.machineId to it.owned })
     }
 }

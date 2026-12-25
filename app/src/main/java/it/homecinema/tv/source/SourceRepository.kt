@@ -90,7 +90,8 @@ sealed interface CurrentSource {
  * The registry of sources and which one is in use. One per process (see SourceGraph).
  *
  * A profile uses the source it chose, else the registry's default. A choice that points to a removed source
- * gives no source: it never falls back to another one. The guest starts on the source of the last profile
+ * gives no source: it never falls back to another one. A Plex source is never given to anyone by itself: it is
+ * never the default, is not copied to a new profile and the guest does not start on it. The guest starts on the source of the last profile
  * ([profile]); what it chooses is only kept in memory, until the next switch ([resetSession]). It may add a
  * source to the registry, but not remove or change one.
  */
@@ -256,7 +257,8 @@ class SourceRepository(
             } else {
                 file.sources.map { if (it.id == entry.id) entry else it }
             }
-            commit(file.copy(sources = sources, defaultId = file.defaultId ?: source.id.takeUnless { guest }))
+            val newDefault = source.id.takeUnless { guest || source is PlexSource }
+            commit(file.copy(sources = sources, defaultId = file.defaultId ?: newDefault))
         }
         if (!guest) choices.set(owner, source.id)
         if (profile() == owner && isGuest() == guest) {
@@ -298,8 +300,8 @@ class SourceRepository(
             val file = attempt { load() } ?: return@withLock
             // A choice made from a partial view would hide the newer version's default after an upgrade.
             if (readOnly) return@withLock
-            val id = sourceInUse(file)?.id ?: return@withLock
-            choices.set(profileId, id)
+            val source = sourceInUse(file) ?: return@withLock
+            if (source !is PlexSource) choices.set(profileId, source.id)
         }
     }
 
@@ -418,7 +420,10 @@ class SourceRepository(
         val guest = isGuest()
         val chosen = session.takeIf { guest }
         if (chosen != null && file.sources.any { it.id == chosen.id }) return chosen
-        val id = choices.get(profile()) ?: file.defaultId
+        fun isPlex(id: String) = file.sources.any { it.id == id && it.type == SourceEntry.TYPE_PLEX }
+        // The guest never starts on the Plex source of the last profile.
+        val own = choices.get(profile())?.takeUnless { guest && isPlex(it) }
+        val id = own ?: file.defaultId?.takeUnless(::isPlex)
         return file.sources.firstOrNull { it.id == id }?.let { sourceOf(it) }
     }
 

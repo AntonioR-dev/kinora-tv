@@ -5,6 +5,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.decodeFromJsonElement
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
@@ -97,9 +98,12 @@ class PlexAuth(
                 .mapNotNull { it.uri?.toHttpUrlOrNull() }
                 .filter { it.isPlexDirect() }
                 .distinct()
-            PlexServer(machineId, r.name.orEmpty(), ServerToken(serverToken), addresses)
-        }
+            PlexServer(machineId, r.name.orEmpty(), ServerToken(serverToken), addresses, r.owned.isTrue())
+        }.distinctBy { it.machineId }
     }
+
+    /** True, "true" or 1: an unexpected form must not hide the server. */
+    private fun JsonElement?.isTrue() = (this as? JsonPrimitive)?.content.let { it == "true" || it == "1" }
 
     private fun checked(response: PlexResponse): PlexResponse = when (response.code) {
         in 200..299 -> response
@@ -139,6 +143,7 @@ class PlexAuth(
         val provides: String? = null,
         val clientIdentifier: String? = null,
         val accessToken: String? = null,
+        val owned: JsonElement? = null,
         val connections: JsonElement? = null,
     )
 
