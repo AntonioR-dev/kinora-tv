@@ -79,4 +79,6 @@
     <string name="drive_needed_episode">To play this episode you need the USB drive with your library. Connect it and press Try again.</string>
     <string name="drive_needed_video">To play this video you need the USB drive it is on. Connect it and press Try again.</string>
     <string name="drive_close">Close</string>
+    <string name="plex_sign_in_again">The sign-in to Plex has expired. Sign in again.</string>
+    <string name="plex_library_missing">A library of this source is no longer on the server.</string>
 </resources>

@@ -131,8 +131,9 @@ class PlexHttp(
         path: List<String>,
         clientId: String,
         query: Map<String, String> = emptyMap(),
+        page: PlexPage? = null,
     ): PlexResponse = when (connection) {
-        is Verified -> send(lanClient, clientId, connection.token.value, false) {
+        is Verified -> send(lanClient, clientId, connection.token.value, false, page) {
             url(connection.address, path, query)
         }
     }
@@ -148,6 +149,7 @@ class PlexHttp(
         clientId: String,
         token: String?,
         post: Boolean,
+        page: PlexPage? = null,
         url: () -> HttpUrl,
     ): PlexResponse {
         val request = try {
@@ -162,6 +164,10 @@ class PlexHttp(
                 header("X-Plex-Platform", "Android")
                 header("X-Plex-Device", "Android TV")
                 header("X-Plex-Device-Name", PRODUCT)
+                if (page != null) {
+                    header("X-Plex-Container-Start", page.start.toString())
+                    header("X-Plex-Container-Size", page.size.toString())
+                }
                 if (token != null) header("X-Plex-Token", token)
                 if (post) post(ByteArray(0).toRequestBody())
             }.build()

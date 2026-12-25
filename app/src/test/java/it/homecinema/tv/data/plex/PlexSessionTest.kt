@@ -80,6 +80,15 @@ class PlexSessionTest {
         assertNoSecret(error)
     }
 
+    @Test fun aPageIsAskedInHeadersBesideTheToken() = runTest {
+        session.get(source, listOf("library"), page = PlexPage(200, 50))
+
+        val request = net.requests.last()
+        assertEquals("200", request.header("X-Plex-Container-Start"))
+        assertEquals("50", request.header("X-Plex-Container-Size"))
+        assertEquals(SERVER_TOKEN, request.header("X-Plex-Token"))
+    }
+
     @Test fun connectsOnceAndSavesTokenAndAddress() = runTest {
         assertEquals(200, get().code)
         assertEquals(200, get().code)

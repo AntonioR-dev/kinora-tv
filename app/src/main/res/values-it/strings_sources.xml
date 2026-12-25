@@ -81,4 +81,6 @@
     <string name="drive_needed_episode">Per riprodurre questo episodio serve l’unità USB con la tua libreria. Collegala e premi Riprova.</string>
     <string name="drive_needed_video">Per riprodurre questo video serve l’unità USB su cui si trova. Collegala e premi Riprova.</string>
     <string name="drive_close">Chiudi</string>
+    <string name="plex_sign_in_again">L’accesso a Plex è scaduto. Accedi di nuovo.</string>
+    <string name="plex_library_missing">Una libreria di questa sorgente non è più sul server.</string>
 </resources>

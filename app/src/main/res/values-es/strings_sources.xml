@@ -81,4 +81,6 @@
     <string name="drive_needed_episode">Para reproducir este episodio necesitas la unidad USB con tu biblioteca. Conéctala y pulsa Reintentar.</string>
     <string name="drive_needed_video">Para reproducir este vídeo necesitas la unidad USB en la que está. Conéctala y pulsa Reintentar.</string>
     <string name="drive_close">Cerrar</string>
+    <string name="plex_sign_in_again">El inicio de sesión en Plex ha caducado. Vuelve a iniciar sesión.</string>
+    <string name="plex_library_missing">Una biblioteca de esta fuente ya no está en el servidor.</string>
 </resources>

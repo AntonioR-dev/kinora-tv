@@ -36,18 +36,23 @@ class PlexSession(
      * request repeated once. After a 401 the server token is read from plex.tv again, once, and the request
      * repeated once. Any other status is returned.
      */
-    suspend fun get(source: PlexSource, path: List<String>, query: Map<String, String> = emptyMap()): PlexResponse {
+    suspend fun get(
+        source: PlexSource,
+        path: List<String>,
+        query: Map<String, String> = emptyMap(),
+        page: PlexPage? = null,
+    ): PlexResponse {
         var link = link(source)
         val response = try {
-            send(source, link, path, query)
+            send(source, link, path, query, page)
         } catch (e: PlexException) {
             if (e.kind != PlexException.Kind.NETWORK) throw e
             link = link(source) // the server may have another address by now
-            send(source, link, path, query)
+            send(source, link, path, query, page)
         }
         if (response.code != 401) return response
         val renewed = renew(source, link)
-        val again = send(source, renewed, path, query)
+        val again = send(source, renewed, path, query, page)
         if (again.code != 401) return again
         links.remove(source.id, renewed)
         throw PlexException(PlexException.Kind.UNAUTHORIZED, 401)
@@ -80,8 +85,14 @@ class PlexSession(
 
     private fun unchangedSince(started: Int) = synchronized(links) { removals == 0 && generation == started }
 
-    private suspend fun send(source: PlexSource, link: Link, path: List<String>, query: Map<String, String>) = try {
-        http.server(link.connection, path, link.clientId, query)
+    private suspend fun send(
+        source: PlexSource,
+        link: Link,
+        path: List<String>,
+        query: Map<String, String>,
+        page: PlexPage?,
+    ) = try {
+        http.server(link.connection, path, link.clientId, query, page)
     } catch (e: PlexException) {
         if (e.kind == PlexException.Kind.NETWORK) links.remove(source.id, link)
         throw e

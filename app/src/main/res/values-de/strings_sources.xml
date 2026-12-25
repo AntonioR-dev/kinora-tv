@@ -79,4 +79,6 @@
     <string name="drive_needed_episode">Für diese Folge brauchst du das USB-Laufwerk mit deiner Mediathek. Schließe es an und drücke Erneut versuchen.</string>
     <string name="drive_needed_video">Für dieses Video brauchst du das USB-Laufwerk, auf dem es liegt. Schließe es an und drücke Erneut versuchen.</string>
     <string name="drive_close">Schließen</string>
+    <string name="plex_sign_in_again">Die Anmeldung bei Plex ist abgelaufen. Melde dich erneut an.</string>
+    <string name="plex_library_missing">Eine Mediathek dieser Quelle ist nicht mehr auf dem Server.</string>
 </resources>

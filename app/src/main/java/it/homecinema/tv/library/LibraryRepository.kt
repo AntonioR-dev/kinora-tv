@@ -2,6 +2,7 @@ package it.homecinema.tv.library
 
 import android.util.Log
 import it.homecinema.tv.data.local.StorageAccess
+import it.homecinema.tv.data.plex.PlexException
 import it.homecinema.tv.library.model.Library
 import it.homecinema.tv.library.model.ScanStatus
 import it.homecinema.tv.library.model.TmdbAvailability
@@ -51,6 +52,9 @@ class LibraryRepository(
     defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
     /** Called (on [ioDispatcher]) after the first successful refresh of the session; only for debug diagnostics. */
     private val afterFirstSuccess: ((LibrarySource) -> Unit)? = null,
+    /** Reads the Plex sources. By default there is no server to read from. */
+    private val plexReader: LibraryReader =
+        PlexLibraryReader({ _, _, _, _ -> throw PlexException(PlexException.Kind.NO_SERVER) }, defaultDispatcher),
 ) {
     private val _library = MutableStateFlow<Library?>(null)
     val library: StateFlow<Library?> = _library.asStateFlow()
@@ -627,7 +631,7 @@ class LibraryRepository(
 
     private fun readerFor(source: LibrarySource): LibraryReader = when (source) {
         is FileTreeSource -> fileTreeReader
-        is PlexSource -> PendingPlexReader
+        is PlexSource -> plexReader
     }
 
     private fun offline(source: LibrarySource, error: Throwable): ScanStatus.Offline {

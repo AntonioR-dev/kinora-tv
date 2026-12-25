@@ -81,4 +81,6 @@
     <string name="drive_needed_episode">Pour lire cet épisode, il faut la clé USB contenant votre bibliothèque. Branchez-la et appuyez sur Réessayer.</string>
     <string name="drive_needed_video">Pour lire cette vidéo, il faut la clé USB sur laquelle elle se trouve. Branchez-la et appuyez sur Réessayer.</string>
     <string name="drive_close">Fermer</string>
+    <string name="plex_sign_in_again">La connexion à Plex a expiré. Reconnectez-vous.</string>
+    <string name="plex_library_missing">Une bibliothèque de cette source n’est plus sur le serveur.</string>
 </resources>
