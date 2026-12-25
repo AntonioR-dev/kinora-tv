@@ -18,6 +18,9 @@ data class SourceProblem(val kind: Kind, @StringRes val message: Int) {
         /** The system does not let the app read the storage. */
         PERMISSION,
 
+        /** The sign-in to the account of the source is missing or no longer accepted. */
+        SIGN_IN,
+
         OTHER,
     }
 }

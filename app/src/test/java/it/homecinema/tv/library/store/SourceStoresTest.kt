@@ -16,6 +16,7 @@ import it.homecinema.tv.library.tmdb.MetadataEnricher
 import it.homecinema.tv.source.SmbScanAccess
 import it.homecinema.tv.source.SmbSource
 import it.homecinema.tv.source.localIdOf
+import it.homecinema.tv.source.plexIdOf
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -186,7 +187,7 @@ class SourceStoresTest {
     @Test
     fun `a first source that is not a network one never owns the top files`() = runBlocking {
         val stores = SourceStores(dir)
-        val others = listOf(localIdOf("volume", "Films"), "x-0123456789abcdef", "anything")
+        val others = listOf(localIdOf("volume", "Films"), plexIdOf("machine", "account"), "x-0123456789abcdef", "anything")
 
         for (id in others) {
             assertFalse(id, stores.isLegacy(id))

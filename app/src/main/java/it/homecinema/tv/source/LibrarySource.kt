@@ -41,6 +41,21 @@ class LocalSource(val volumeId: String, val volumeLabel: String, folder: String)
     override fun sameAccess(other: LibrarySource): Boolean = other is LocalSource && other.id == id
 }
 
+/**
+ * One Plex server as one account sees it, with the libraries chosen on it. It holds no token and no address: those
+ * are in [it.homecinema.tv.data.plex.PlexAccountStore]. [serverName] is only for display.
+ */
+class PlexSource(val machineId: String, val accountId: String, val serverName: String, sections: Set<String>) : LibrarySource {
+    val sections: Set<String> = sections.toSet()
+    override val id: String = plexIdOf(machineId, accountId)
+
+    // Tokens are not compared: a renewed one must not cause a rescan.
+    override fun sameAccess(other: LibrarySource): Boolean =
+        other is PlexSource && other.id == id && other.sections == sections
+
+    override fun toString() = "PlexSource"
+}
+
 /** Identifies one file of one source: the same path in two sources gives two keys. Holds the path: never log it. */
 fun mediaKeyOf(source: LibrarySource, path: String): String = "${source.id}:$path"
 
@@ -60,6 +75,12 @@ const val LOCAL_ID_PREFIX = "l-"
 
 /** "l-" and the first 16 hexadecimal characters of the SHA-256 of "local|volume|folder". */
 fun localIdOf(volumeId: String, folder: String): String = LOCAL_ID_PREFIX + shortHash("local|$volumeId|$folder")
+
+/** Starts every id of a Plex source, and no other. */
+const val PLEX_ID_PREFIX = "p-"
+
+/** "p-" and the first 16 hexadecimal characters of the SHA-256 of "plex|machine|account". */
+fun plexIdOf(machineId: String, accountId: String): String = PLEX_ID_PREFIX + shortHash("plex|$machineId|$accountId")
 
 private fun shortHash(text: String): String {
     val digest = MessageDigest.getInstance("SHA-256").digest(text.toByteArray(Charsets.UTF_8))

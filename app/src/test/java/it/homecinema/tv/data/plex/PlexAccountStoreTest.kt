@@ -53,6 +53,33 @@ class PlexAccountStoreTest {
         assertNoSecret(read.servers.single())
     }
 
+    @Test fun cleanupLeavesANewerFileAsItIs() = runTest {
+        file.parentFile!!.mkdirs()
+        val text = """{"version":2,"accounts":[{"accountId":"$ACCOUNT"}]}"""
+        file.writeText(text)
+        for (cleanup in listOf<suspend () -> Unit>(
+            { store().retain(emptySet()) },
+            { store().removeServer(ACCOUNT, MACHINE) },
+        )) {
+            assertTrue(runCatching { cleanup() }.exceptionOrNull() is NewerPlexAccountsException)
+            assertEquals(text, file.readText())
+        }
+        assertFalse(bad.exists())
+    }
+
+    @Test fun cleanupOfADamagedFileLeavesNoSecretBehind() = runTest {
+        file.parentFile!!.mkdirs()
+        for (cleanup in listOf<suspend () -> Unit>(
+            { store().retain(setOf(ACCOUNT)) },
+            { store().removeServer(ACCOUNT, MACHINE) },
+        )) {
+            file.writeText("{broken $TOKEN")
+            cleanup()
+            assertFalse(file.exists())
+            assertEquals("", bad.readText())
+        }
+    }
+
     @Test fun twoAccountsCoexist() = runTest {
         val store = store()
         store.save(account())

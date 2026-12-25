@@ -111,6 +111,29 @@ class PlexAccountStore(private val file: File, private val box: SecretBox) {
         if (left.size != saved.accounts.size) write(AccountsDto(accounts = left))
     }
 
+    /** Deletes the accounts not in [accountIds]. Nothing is decrypted, and nothing written if all are kept. */
+    suspend fun retain(accountIds: Set<String>) = locked {
+        val saved = read()
+        val kept = saved.accounts.filter { it.accountId in accountIds }
+        if (kept.size != saved.accounts.size) write(AccountsDto(accounts = kept))
+    }
+
+    /** Deletes what is kept of one server; the account stays. */
+    suspend fun removeServer(accountId: String, machineId: String) = locked {
+        val saved = read()
+        var changed = false
+        val accounts = saved.accounts.map { a ->
+            val servers = a.servers.filter { a.accountId != accountId || it.machineId != machineId }
+            if (servers.size == a.servers.size) {
+                a
+            } else {
+                changed = true
+                AccountDto(a.accountId, a.clientId, a.token, servers)
+            }
+        }
+        if (changed) write(AccountsDto(accounts = accounts))
+    }
+
     private suspend fun <T> locked(block: () -> T): T = mutex.withLock { withContext(Dispatchers.IO) { block() } }
 
     private fun open(stored: String?): String? =

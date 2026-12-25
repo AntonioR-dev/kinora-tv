@@ -98,7 +98,8 @@ private fun CompactStatusText(status: ScanStatus, tmdb: TmdbAvailability, modifi
                 SourceProblem.Kind.SERVER -> R.string.home_status_offline
                 SourceProblem.Kind.DRIVE_MISSING -> R.string.home_status_drive
                 SourceProblem.Kind.PERMISSION -> R.string.home_status_no_access
-                SourceProblem.Kind.OTHER -> R.string.home_status_not_updated
+                // Its own wording comes with the screen that signs in again.
+                SourceProblem.Kind.SIGN_IN, SourceProblem.Kind.OTHER -> R.string.home_status_not_updated
             },
         )
         is CompactStatus.Tmdb -> when (s.availability) {

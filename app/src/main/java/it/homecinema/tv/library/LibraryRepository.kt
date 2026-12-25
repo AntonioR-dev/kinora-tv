@@ -11,6 +11,7 @@ import it.homecinema.tv.library.tmdb.MetadataEnricher
 import it.homecinema.tv.source.FileTreeSource
 import it.homecinema.tv.source.LibrarySource
 import it.homecinema.tv.source.LocalSource
+import it.homecinema.tv.source.PlexSource
 import it.homecinema.tv.source.ScanAccess
 import it.homecinema.tv.source.SourceUnavailable
 import it.homecinema.tv.source.UNSTABLE_LISTING
@@ -626,6 +627,7 @@ class LibraryRepository(
 
     private fun readerFor(source: LibrarySource): LibraryReader = when (source) {
         is FileTreeSource -> fileTreeReader
+        is PlexSource -> PendingPlexReader
     }
 
     private fun offline(source: LibrarySource, error: Throwable): ScanStatus.Offline {

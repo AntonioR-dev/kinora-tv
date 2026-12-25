@@ -13,6 +13,27 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
+/**
+ * The signed-in accounts that Plex sources read with, kept apart from the registry, which holds no secret (see
+ * [it.homecinema.tv.data.plex.PlexAccountStore]).
+ */
+interface PlexAccounts {
+    /** Deletes the accounts not in [accountIds]. */
+    suspend fun retain(accountIds: Set<String>)
+
+    /** Deletes one account with its tokens. */
+    suspend fun remove(accountId: String)
+
+    /** Deletes what is kept of one server of an account that stays. */
+    suspend fun removeServer(accountId: String, machineId: String)
+
+    object None : PlexAccounts {
+        override suspend fun retain(accountIds: Set<String>) = Unit
+        override suspend fun remove(accountId: String) = Unit
+        override suspend fun removeServer(accountId: String, machineId: String) = Unit
+    }
+}
+
 /** The folder saved by versions before the registry. Not a data class: nothing of it may end up in toString(). */
 class LegacyFolder(
     val host: String,
@@ -78,12 +99,19 @@ class SourceRepository(
     private val isGuest: () -> Boolean,
     private val clock: () -> Long = System::currentTimeMillis,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val plexAccounts: PlexAccounts = PlexAccounts.None,
 ) {
     private val mutex = Mutex()
     private var registry: SourcesFile? = null // under mutex; null until read
     private var unsaved = false // under mutex: the registry was built but could not be written yet
     /** Under [mutex]: the file is from a newer version; what is in memory is never written. */
     private var readOnly = false
+
+    /**
+     * Under [mutex]: accounts may be cleaned up only by the first attempt to read the registry, before anyone can
+     * have signed in: a new account has no source until it is chosen.
+     */
+    private var accountCleanupDue = true
 
     /** The guest's choice. */
     @Volatile private var session: LibrarySource? = null
@@ -168,6 +196,29 @@ class SourceRepository(
         )
     }
 
+    /** As [choose], for a Plex server whose account is already saved. Not for the guest. */
+    suspend fun choosePlex(source: PlexSource): LibrarySource {
+        check(!isGuest()) { "the guest cannot add an account" }
+        require(source.machineId.isNotEmpty() && source.accountId.isNotEmpty())
+        // Saved as one string: see [plexOf].
+        require(source.sections.isNotEmpty() && source.sections.none { it.isEmpty() || SECTION_SEPARATOR in it })
+        mutex.withLock { accountCleanupDue = false }
+        return choose(source) { old ->
+            SourceEntry(
+                id = source.id,
+                type = SourceEntry.TYPE_PLEX,
+                // Strings only: a value of another kind would make earlier versions set the whole registry aside.
+                fields = mapOf(
+                    MACHINE_ID to source.machineId,
+                    ACCOUNT_ID to source.accountId,
+                    SERVER_NAME to source.serverName,
+                    SECTIONS to source.sections.sorted().joinToString(SECTION_SEPARATOR),
+                ),
+                addedMs = old?.addedMs ?: clock(),
+            )
+        }
+    }
+
     private suspend fun choose(source: LibrarySource, entryFor: suspend (old: SourceEntry?) -> SourceEntry): LibrarySource {
         // Who asked, read before any wait: the profile may change while the registry is being written.
         val owner = profile()
@@ -205,22 +256,26 @@ class SourceRepository(
     }
 
     /**
-     * Deletes a source and its password; false for the guest, or if it is not there. [onRemoved] runs as soon
+     * Deletes a source and its password or account tokens; false for the guest, or if it is not there. [onRemoved] runs as soon
      * as the registry no longer has it. Throws if the registry cannot be read or written.
      */
     suspend fun remove(sourceId: String, onRemoved: () -> Unit = {}): Boolean = mutex.withLock {
         if (isGuest()) return@withLock false
         val file = load()
-        if (file.sources.none { it.id == sourceId }) return@withLock false
+        val removed = file.sources.firstOrNull { it.id == sourceId } ?: return@withLock false
         val next = file.copy(
             sources = file.sources.filterNot { it.id == sourceId },
             defaultId = file.defaultId.takeIf { it != sourceId },
         )
-        commit(next)
-        onRemoved()
-        publish(sourceInUse(next))
-        // If this fails, or the process dies here, the next start finishes it (see load).
-        attempt { clearLegacy { it == sourceId } }
+        // All or nothing: a caller cancelled half way would leave the tokens of the removed source behind.
+        withContext(NonCancellable) {
+            commit(next)
+            onRemoved()
+            publish(sourceInUse(next))
+            // If this fails, or the process dies here, the next start finishes it (see load).
+            attempt { clearLegacy { it == sourceId } }
+            attempt { forgetAccount(removed, next) }
+        }
         true
     }
 
@@ -246,6 +301,8 @@ class SourceRepository(
             if (unsaved) attempt { commit(it) }
             return it
         }
+        val cleanAccounts = accountCleanupDue
+        accountCleanupDue = false
         val saved = try {
             store.load()
         } catch (_: NewerRegistryException) {
@@ -270,8 +327,30 @@ class SourceRepository(
             val ids = saved.sources.mapTo(HashSet()) { it.id }
             attempt { clearLegacy { it !in ids } }
             attempt { sweep(ids) }
+            // An account left without a source: after a crash, or a removal made by an earlier version.
+            if (cleanAccounts) attempt { accountsInUse(saved)?.let { plexAccounts.retain(it) } }
         }
         return saved
+    }
+
+    /** The accounts the Plex entries of [file] name; null if one of them does not say, so none can be judged unused. */
+    private fun accountsInUse(file: SourcesFile): Set<String>? {
+        val plex = file.sources.filter { it.type == SourceEntry.TYPE_PLEX }
+        val ids = plex.mapNotNull { it.fields[ACCOUNT_ID]?.takeIf(String::isNotEmpty) }
+        return if (ids.size == plex.size) ids.toSet() else null
+    }
+
+    /** What [removed] alone used of its account; the account itself goes with its last source. */
+    private suspend fun forgetAccount(removed: SourceEntry, left: SourcesFile) {
+        if (removed.type != SourceEntry.TYPE_PLEX) return
+        val accountId = removed.fields[ACCOUNT_ID]?.takeIf(String::isNotEmpty) ?: return
+        val inUse = accountsInUse(left) ?: return
+        if (accountId !in inUse) {
+            plexAccounts.remove(accountId)
+        } else {
+            // The id of a source is its server and account, so no other source reads this pair.
+            removed.fields[MACHINE_ID]?.let { plexAccounts.removeServer(accountId, it) }
+        }
     }
 
     /** A read failure throws, so that nothing is written. */
@@ -333,6 +412,7 @@ class SourceRepository(
     /** Null for a type this version does not know. */
     private suspend fun sourceOf(entry: SourceEntry): LibrarySource? {
         if (entry.type == SourceEntry.TYPE_LOCAL) return localOf(entry)
+        if (entry.type == SourceEntry.TYPE_PLEX) return plexOf(entry)
         // Undecryptable: the folder is kept and an empty password asks to sign in again.
         val password = entry.password?.takeUnless { entry.fields[GUEST] == "true" }?.let { stored ->
             attempt { withContext(ioDispatcher) { box.decrypt(stored) } }
@@ -346,6 +426,18 @@ class SourceRepository(
         volumeLabel = entry.fields[VOLUME_LABEL].orEmpty(),
         folder = entry.fields[FOLDER] ?: return null,
     )
+
+    /** Null for an entry without a server, an account or a library: no library named never means all of them. */
+    private fun plexOf(entry: SourceEntry): PlexSource? {
+        val sections = entry.fields[SECTIONS].orEmpty().split(SECTION_SEPARATOR).filter(String::isNotEmpty).toSet()
+        if (sections.isEmpty()) return null
+        return PlexSource(
+            machineId = entry.fields[MACHINE_ID]?.takeIf(String::isNotEmpty) ?: return null,
+            accountId = entry.fields[ACCOUNT_ID]?.takeIf(String::isNotEmpty) ?: return null,
+            serverName = entry.fields[SERVER_NAME].orEmpty(),
+            sections = sections,
+        )
+    }
 
     /** Null for a type this version does not know, or an entry without a host or a share. */
     private fun serverOf(entry: SourceEntry, password: String): SmbServer? {
@@ -405,5 +497,10 @@ class SourceRepository(
         const val GUEST = "guest"
         const val VOLUME_ID = "volumeId"
         const val VOLUME_LABEL = "volumeLabel"
+        const val MACHINE_ID = "machineId"
+        const val ACCOUNT_ID = "accountId"
+        const val SERVER_NAME = "serverName"
+        const val SECTIONS = "sections"
+        const val SECTION_SEPARATOR = ","
     }
 }
