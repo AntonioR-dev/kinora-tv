@@ -41,19 +41,54 @@ class PlexSession(
         path: List<String>,
         query: Map<String, String> = emptyMap(),
         page: PlexPage? = null,
-    ): PlexResponse {
+    ): PlexResponse = request(source, { it.code }, {}, { it }) { link ->
+        http.server(link.connection, path, link.clientId, query, page)
+    }
+
+    /**
+     * Part of a file of the server, as [PlexHttp.stream], with the same retries as [get]. If the token is refused
+     * and no other can be had for lack of network it is [PlexException.Kind.RENEWAL_FAILED]: the server is there.
+     */
+    suspend fun stream(source: PlexSource, partKey: String, position: Long, length: Long): PlexStream =
+        request(
+            source,
+            { it.code },
+            { it.close() },
+            { if (it.kind == PlexException.Kind.NETWORK) PlexException(PlexException.Kind.RENEWAL_FAILED, 401) else it },
+        ) { link ->
+            http.stream(link.connection, partKey, link.clientId, position, length)
+        }
+
+    /** Forgets the connection of [source]: the next request chooses it again. */
+    fun drop(source: PlexSource) {
+        links.remove(source.id)
+    }
+
+    private suspend fun <T> request(
+        source: PlexSource,
+        code: (T) -> Int,
+        discard: (T) -> Unit,
+        renewalFailure: (PlexException) -> PlexException,
+        ask: suspend (Link) -> T,
+    ): T {
         var link = link(source)
         val response = try {
-            send(source, link, path, query, page)
+            send(source, link, ask)
         } catch (e: PlexException) {
             if (e.kind != PlexException.Kind.NETWORK) throw e
             link = link(source) // the server may have another address by now
-            send(source, link, path, query, page)
+            send(source, link, ask)
         }
-        if (response.code != 401) return response
-        val renewed = renew(source, link)
-        val again = send(source, renewed, path, query, page)
-        if (again.code != 401) return again
+        if (code(response) != 401) return response
+        discard(response)
+        val renewed = try {
+            renew(source, link)
+        } catch (e: PlexException) {
+            throw renewalFailure(e)
+        }
+        val again = send(source, renewed, ask)
+        if (code(again) != 401) return again
+        discard(again)
         links.remove(source.id, renewed)
         throw PlexException(PlexException.Kind.UNAUTHORIZED, 401)
     }
@@ -85,14 +120,8 @@ class PlexSession(
 
     private fun unchangedSince(started: Int) = synchronized(links) { removals == 0 && generation == started }
 
-    private suspend fun send(
-        source: PlexSource,
-        link: Link,
-        path: List<String>,
-        query: Map<String, String>,
-        page: PlexPage?,
-    ) = try {
-        http.server(link.connection, path, link.clientId, query, page)
+    private suspend fun <T> send(source: PlexSource, link: Link, ask: suspend (Link) -> T): T = try {
+        ask(link)
     } catch (e: PlexException) {
         if (e.kind == PlexException.Kind.NETWORK) links.remove(source.id, link)
         throw e

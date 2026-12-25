@@ -147,8 +147,14 @@
     <string name="plex_other_account_body">Accedi con l’account Plex con cui è stata aggiunta questa sorgente.</string>
     <string name="plex_save_failed_title">Impossibile salvare l’accesso</string>
     <string name="plex_save_failed_body">Non è stato aggiunto nulla. Riprova.</string>
-    <string name="plex_playback_title">La riproduzione da Plex non è ancora disponibile</string>
-    <string name="plex_playback_body">La libreria si può sfogliare; la riproduzione dei suoi video arriverà in una prossima versione.</string>
+    <string name="plex_play_unreachable_title">Server non raggiungibile</string>
+    <string name="plex_play_unreachable_movie">Per riprodurre questo film serve il server “%1$s”. Controlla che sia acceso e sulla stessa rete di questo dispositivo, poi premi Riprova.</string>
+    <string name="plex_play_unreachable_episode">Per riprodurre questo episodio serve il server “%1$s”. Controlla che sia acceso e sulla stessa rete di questo dispositivo, poi premi Riprova.</string>
+    <string name="plex_play_refused_title">Riproduzione diretta non consentita</string>
+    <string name="plex_play_refused_body">Il server “%1$s” non consente la riproduzione diretta di questo file. Kinora non converte i video: controlla le impostazioni del server.</string>
+    <string name="plex_play_gone">Questo file non è più sul server. La libreria viene aggiornata.</string>
+    <string name="plex_lost_title">Server non più raggiungibile</string>
+    <string name="plex_lost_body">Controlla che il server sia acceso e sulla stessa rete di questo dispositivo.</string>
     <string name="home_status_sign_in">Accedi di nuovo a Plex</string>
     <string name="plex_use_body_new">Questa sorgente è collegata a un account Plex: %1$s vedrà tutto ciò che vede quell’account nelle sue librerie di film e serie TV. Ciò che guarda %1$s viene segnalato a Plex; puoi disattivarlo nei dettagli della sorgente.</string>
     <string name="plex_use_body_new_off">Questa sorgente è collegata a un account Plex: %1$s vedrà tutto ciò che vede quell’account nelle sue librerie di film e serie TV. Ciò che guarda %1$s non viene segnalato a Plex, come scelto in precedenza; puoi attivarlo nei dettagli della sorgente.</string>

@@ -19,6 +19,10 @@ class PlayableMedia(
     val factory: DataSource.Factory,
     val readChapters: () -> List<Chapter>,
     val close: () -> Unit = {},
+    /** False where "Skip intro" and "Skip recap" are not offered. The end credits are not affected. */
+    val skipsIntros: Boolean = true,
+    /** Set where the file is on a server: true once reading it has failed because the server cannot be reached. */
+    val serverLost: (() -> Boolean)? = null,
 )
 
 /** Playing a file of a source. */

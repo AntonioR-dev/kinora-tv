@@ -143,8 +143,14 @@
     <string name="plex_other_account_body">Sign in with the Plex account this source was added with.</string>
     <string name="plex_save_failed_title">The sign-in could not be saved</string>
     <string name="plex_save_failed_body">Nothing was added. Try again.</string>
-    <string name="plex_playback_title">Playback from Plex is not available yet</string>
-    <string name="plex_playback_body">The library can be browsed; playing its videos will come in a later version.</string>
+    <string name="plex_play_unreachable_title">Server unreachable</string>
+    <string name="plex_play_unreachable_movie">To play this movie you need the server “%1$s”. Check that it is on and on the same network as this device, then press Try again.</string>
+    <string name="plex_play_unreachable_episode">To play this episode you need the server “%1$s”. Check that it is on and on the same network as this device, then press Try again.</string>
+    <string name="plex_play_refused_title">Direct play not allowed</string>
+    <string name="plex_play_refused_body">The server “%1$s” does not allow direct play of this file. Kinora does not convert videos: check the server’s settings.</string>
+    <string name="plex_play_gone">This file is no longer on the server. The library is being updated.</string>
+    <string name="plex_lost_title">Server no longer reachable</string>
+    <string name="plex_lost_body">Check that the server is on and on the same network as this device.</string>
     <string name="home_status_sign_in">Sign in to Plex again</string>
     <string name="plex_use_body_new">This source is linked to a Plex account: %1$s will see everything that account sees in its movie and TV show libraries. What %1$s watches is reported to Plex; you can turn that off in the source details.</string>
     <string name="plex_use_body_new_off">This source is linked to a Plex account: %1$s will see everything that account sees in its movie and TV show libraries. What %1$s watches is not reported to Plex, as chosen before; you can turn that on in the source details.</string>

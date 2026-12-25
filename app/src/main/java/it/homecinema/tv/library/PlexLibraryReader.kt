@@ -69,7 +69,7 @@ class PlexLibraryReader(
         is PlexException -> when (error.kind) {
             PlexException.Kind.UNAUTHORIZED ->
                 SourceProblem(SourceProblem.Kind.SIGN_IN, R.string.plex_sign_in_again)
-            PlexException.Kind.NO_SERVER, PlexException.Kind.NETWORK ->
+            PlexException.Kind.NO_SERVER, PlexException.Kind.NETWORK, PlexException.Kind.RENEWAL_FAILED ->
                 SourceProblem(SourceProblem.Kind.SERVER, R.string.error_unreachable)
             PlexException.Kind.RATE_LIMITED, PlexException.Kind.HTTP,
             PlexException.Kind.BAD_RESPONSE, PlexException.Kind.INVALID_REQUEST,

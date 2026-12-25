@@ -143,8 +143,14 @@
     <string name="plex_other_account_body">Melde dich mit dem Plex-Konto an, mit dem diese Quelle hinzugefügt wurde.</string>
     <string name="plex_save_failed_title">Die Anmeldung konnte nicht gespeichert werden</string>
     <string name="plex_save_failed_body">Es wurde nichts hinzugefügt. Versuche es erneut.</string>
-    <string name="plex_playback_title">Die Wiedergabe von Plex ist noch nicht verfügbar</string>
-    <string name="plex_playback_body">Die Mediathek kann durchsucht werden; die Wiedergabe folgt in einer späteren Version.</string>
+    <string name="plex_play_unreachable_title">Server nicht erreichbar</string>
+    <string name="plex_play_unreachable_movie">Zum Abspielen dieses Films wird der Server „%1$s“ benötigt. Prüfe, ob er eingeschaltet und im selben Netzwerk wie dieses Gerät ist, und wähle dann „Erneut versuchen“.</string>
+    <string name="plex_play_unreachable_episode">Zum Abspielen dieser Folge wird der Server „%1$s“ benötigt. Prüfe, ob er eingeschaltet und im selben Netzwerk wie dieses Gerät ist, und wähle dann „Erneut versuchen“.</string>
+    <string name="plex_play_refused_title">Direkte Wiedergabe nicht erlaubt</string>
+    <string name="plex_play_refused_body">Der Server „%1$s“ erlaubt keine direkte Wiedergabe dieser Datei. Kinora wandelt keine Videos um: Prüfe die Einstellungen des Servers.</string>
+    <string name="plex_play_gone">Diese Datei ist nicht mehr auf dem Server. Die Mediathek wird aktualisiert.</string>
+    <string name="plex_lost_title">Server nicht mehr erreichbar</string>
+    <string name="plex_lost_body">Prüfe, ob der Server eingeschaltet und im selben Netzwerk wie dieses Gerät ist.</string>
     <string name="home_status_sign_in">Erneut bei Plex anmelden</string>
     <string name="plex_use_body_new">Diese Quelle ist mit einem Plex-Konto verbunden: %1$s sieht alles, was dieses Konto in seinen Film- und Serienmediatheken sieht. Was %1$s ansieht, wird an Plex gemeldet; das kannst du in den Quellendetails ausschalten.</string>
     <string name="plex_use_body_new_off">Diese Quelle ist mit einem Plex-Konto verbunden: %1$s sieht alles, was dieses Konto in seinen Film- und Serienmediatheken sieht. Was %1$s ansieht, wird wie zuvor gewählt nicht an Plex gemeldet; du kannst das in den Quellendetails einschalten.</string>

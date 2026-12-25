@@ -37,7 +37,10 @@ class PlexServer(
 
 /** A failed Plex request. It carries a kind and an HTTP status only: no message from the network, no cause. */
 class PlexException(val kind: Kind, val code: Int = 0, val retryAfterS: Int? = null) : IOException(kind.name) {
-    enum class Kind { NETWORK, UNAUTHORIZED, RATE_LIMITED, HTTP, BAD_RESPONSE, INVALID_REQUEST, NO_SERVER }
+    /** [RENEWAL_FAILED]: the server refused the token, so it is there, but no other one could be had. */
+    enum class Kind {
+        NETWORK, UNAUTHORIZED, RATE_LIMITED, HTTP, BAD_RESPONSE, INVALID_REQUEST, NO_SERVER, RENEWAL_FAILED
+    }
 
     override fun toString() = "PlexException(${kind.name}, $code)"
 }

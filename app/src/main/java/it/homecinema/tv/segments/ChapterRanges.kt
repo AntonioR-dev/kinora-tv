@@ -9,3 +9,7 @@ object ChapterRanges {
             if (end <= c.startMs) null else SkipRange(kind, c.startMs, end)
         }
 }
+
+/** The ranges the player may offer to skip: none where [it.homecinema.tv.source.PlayableMedia.skipsIntros] is false. */
+fun offeredSkips(skipsIntros: Boolean, ranges: List<SkipRange>): List<SkipRange> =
+    if (skipsIntros) ranges else emptyList()

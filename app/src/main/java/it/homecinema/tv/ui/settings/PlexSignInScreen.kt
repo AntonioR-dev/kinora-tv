@@ -238,20 +238,6 @@ fun PlexSignInScreen(
     )
 }
 
-/** Shown in place of the player: Plex titles cannot be played yet. */
-@Composable
-fun PlexNoPlaybackScreen(onClose: () -> Unit) {
-    val focus = remember { FocusRequester() }
-    Message(
-        "Plex",
-        stringResource(R.string.plex_playback_title),
-        listOf(stringResource(R.string.plex_playback_body)),
-        listOf(Choice(R.string.drive_close, onClose)),
-        focus,
-    )
-    InitialFocus(focus, reset = true)
-}
-
 /** Heading, text and buttons, the first of them focused. */
 @Composable
 private fun Message(title: String, heading: String, body: List<String>, choices: List<Choice>, focus: FocusRequester) {

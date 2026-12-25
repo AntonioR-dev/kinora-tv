@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import it.homecinema.tv.R
+import it.homecinema.tv.data.plex.PlexPlayFailure
 import it.homecinema.tv.ui.components.ConfirmDialog
 import it.homecinema.tv.ui.components.PillButton
 import it.homecinema.tv.ui.player.PlayerTime
@@ -41,6 +42,17 @@ import it.homecinema.tv.user.model.UserMediaType
  */
 @Composable
 fun DriveRemovedScreen(savedMs: Long?, onClose: () -> Unit) {
+    LostCard(R.string.drive_removed_title, R.string.drive_removed_body, savedMs, onClose)
+}
+
+/** In place of the player once the server can no longer be reached. */
+@Composable
+fun ServerLostScreen(savedMs: Long?, onClose: () -> Unit) {
+    LostCard(R.string.plex_lost_title, R.string.plex_lost_body, savedMs, onClose)
+}
+
+@Composable
+private fun LostCard(title: Int, unsaved: Int, savedMs: Long?, onClose: () -> Unit) {
     val shape = RoundedCornerShape(18.dp)
     val initialFocus = remember { FocusRequester() }
     Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
@@ -52,14 +64,14 @@ fun DriveRemovedScreen(savedMs: Long?, onClose: () -> Unit) {
                 .padding(24.dp),
         ) {
             Text(
-                stringResource(R.string.drive_removed_title),
+                stringResource(title),
                 style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp, fontWeight = FontWeight.SemiBold),
                 color = Light,
             )
             Spacer(Modifier.height(8.dp))
             Text(
                 if (savedMs == null) {
-                    stringResource(R.string.drive_removed_body)
+                    stringResource(unsaved)
                 } else {
                     stringResource(R.string.drive_removed_saved, PlayerTime.format(savedMs))
                 },
@@ -76,6 +88,49 @@ fun DriveRemovedScreen(savedMs: Long?, onClose: () -> Unit) {
         }
     }
     LaunchedEffect(Unit) { runCatching { initialFocus.requestFocus() } }
+}
+
+/**
+ * A file of a Plex server that cannot be played. [onConfirm] null: only "Close"; else [confirm] is the other
+ * button.
+ */
+@Composable
+fun PlexPlayDialog(
+    failure: PlexPlayFailure,
+    server: String,
+    type: UserMediaType?,
+    confirm: Int?,
+    onConfirm: () -> Unit,
+    onClose: () -> Unit,
+) {
+    val title = when (failure) {
+        PlexPlayFailure.UNREACHABLE -> R.string.plex_play_unreachable_title
+        PlexPlayFailure.NOT_ALLOWED -> R.string.plex_play_refused_title
+        PlexPlayFailure.SIGN_IN, PlexPlayFailure.GONE, PlexPlayFailure.OTHER -> R.string.player_error_title
+    }
+    val body = when (failure) {
+        PlexPlayFailure.UNREACHABLE -> stringResource(
+            if (type == UserMediaType.EPISODE) {
+                R.string.plex_play_unreachable_episode
+            } else {
+                R.string.plex_play_unreachable_movie
+            },
+            server,
+        )
+        PlexPlayFailure.NOT_ALLOWED -> stringResource(R.string.plex_play_refused_body, server)
+        PlexPlayFailure.SIGN_IN -> stringResource(R.string.plex_sign_in_again)
+        PlexPlayFailure.GONE -> stringResource(R.string.plex_play_gone)
+        PlexPlayFailure.OTHER -> stringResource(R.string.error_generic)
+    }
+    val close = stringResource(R.string.drive_close)
+    ConfirmDialog(
+        title = stringResource(title),
+        body = body,
+        confirm = confirm?.let { stringResource(it) } ?: close,
+        cancel = confirm?.let { close },
+        onConfirm = if (confirm == null) onClose else onConfirm,
+        onCancel = onClose,
+    )
 }
 
 /** Asked to play a file of a drive that is not connected. [type] null = a file outside the library. */

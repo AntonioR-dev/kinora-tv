@@ -15,6 +15,6 @@ class SourceBackends(
     fun mediaAccess(source: LibrarySource): MediaAccess = when (source) {
         is SmbSource -> smbMedia
         is LocalSource -> local
-        is PlexSource -> error("playing from Plex is not supported yet")
+        is PlexSource -> error("asked first: see PlexMediaAccess")
     }
 }

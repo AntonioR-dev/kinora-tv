@@ -44,7 +44,8 @@ fun ConfirmDialog(
     title: String,
     body: String,
     confirm: String,
-    cancel: String,
+    /** Null: a notice with [confirm] alone. */
+    cancel: String?,
     onConfirm: () -> Unit,
     onCancel: () -> Unit,
     destructive: Boolean = false,
@@ -78,7 +79,7 @@ fun ConfirmDialog(
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (destructive) {
                         PillButton(
-                            text = cancel,
+                            text = cancel.orEmpty(),
                             icon = null,
                             onClick = onCancel,
                             modifier = Modifier.widthIn(min = 100.dp).focusRequester(initialFocus),
@@ -97,7 +98,9 @@ fun ConfirmDialog(
                             onClick = onConfirm,
                             modifier = Modifier.focusRequester(initialFocus),
                         )
-                        PillButton(text = cancel, icon = null, onClick = onCancel, primary = false)
+                        if (cancel != null) {
+                            PillButton(text = cancel, icon = null, onClick = onCancel, primary = false)
+                        }
                     }
                 }
             }

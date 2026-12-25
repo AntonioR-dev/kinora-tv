@@ -59,6 +59,7 @@ import it.homecinema.tv.segments.Segments
 import it.homecinema.tv.segments.SegmentsGraph
 import it.homecinema.tv.segments.SkipRange
 import it.homecinema.tv.segments.SkipRanges
+import it.homecinema.tv.segments.offeredSkips
 import it.homecinema.tv.source.PlayableMedia
 import it.homecinema.tv.ui.catalog.EpisodeUi
 import it.homecinema.tv.ui.settings.LanguagePrefs
@@ -115,10 +116,10 @@ private const val SEGMENT_TIMEOUT_MS = 5_000L
  * episode". [onPlayEpisode]: called to switch to another episode (from the tab or at the end of the file); whoever
  * receives it replaces this screen with a new one for that file, so a new player is created.
  * [originalLanguage]: the title's original language according to TMDb, null if unknown.
- * [removed] emits when the drive holding the file is taken out, and [isRemoved] says whether it is gone (asked at
- * the start and on a player error). The player is then released at once: [onSaveNow] is called when the last
- * position has been reported, before the release, and [onRemoved] afterwards with the position that was saved, or
- * null if none was.
+ * [removed] emits when the drive holding the file is taken out, and [isRemoved] says whether it, or the server, is
+ * gone (asked at the start and on a player error). The player is then released at once: [onSaveNow] is called when
+ * the last position has been reported, before the release, and [onRemoved] afterwards with the position that was
+ * saved, or null if none was.
  */
 @Composable
 fun PlayerScreen(
@@ -270,7 +271,7 @@ fun PlayerScreen(
         suspend fun publish() {
             // Ranges must never leak to another episode: only publish while this player's effect is alive.
             if (!currentCoroutineContext().isActive) return
-            val ranges = SkipRanges.merge(chapterRanges, onlineSegments.skips, duration)
+            val ranges = offeredSkips(media.skipsIntros, SkipRanges.merge(chapterRanges, onlineSegments.skips, duration))
             ui.skipRanges = ranges
             Log.i(TAG, "skip ranges count=${ranges.size}")
             val fromDb = CreditsRules.pick(onlineSegments.credits, null, duration)
@@ -345,8 +346,9 @@ fun PlayerScreen(
         var choice: TrackChoice? = null
         val listener = object : Player.Listener {
             override fun onPlayerError(playbackError: PlaybackException) {
-                // A local file's cause names the file: only the code is logged.
-                Log.e(TAG, "player error ${playbackError.errorCodeName}", playbackError.takeIf { isRemoved == null })
+                // A local file's cause names the file, a server's the host: for those only the code is logged.
+                val namesPlace = isRemoved != null || media.serverLost != null
+                Log.e(TAG, "player error ${playbackError.errorCodeName}", playbackError.takeIf { !namesPlace })
                 error = playbackError.errorCodeName
             }
 
@@ -539,6 +541,7 @@ fun PlayerScreen(
     LaunchedEffect(player) {
         withContext(Dispatchers.Main.immediate) { removed?.collect { closer.onRemoved() } }
     }
+    // For a server, [isRemoved] only reads what the reading has found.
     // A pulled drive can fail the reading before it is announced, or have gone before this screen was listening.
     LaunchedEffect(player, error) {
         if (isRemoved?.invoke() == true) closer.onRemoved()

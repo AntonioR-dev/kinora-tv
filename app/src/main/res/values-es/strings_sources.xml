@@ -147,8 +147,14 @@
     <string name="plex_other_account_body">Accede con la cuenta de Plex con la que se añadió esta fuente.</string>
     <string name="plex_save_failed_title">No se ha podido guardar el acceso</string>
     <string name="plex_save_failed_body">No se ha añadido nada. Inténtalo de nuevo.</string>
-    <string name="plex_playback_title">La reproducción desde Plex aún no está disponible</string>
-    <string name="plex_playback_body">Puedes explorar la biblioteca; la reproducción llegará en una versión posterior.</string>
+    <string name="plex_play_unreachable_title">No se puede acceder al servidor</string>
+    <string name="plex_play_unreachable_movie">Para reproducir esta película se necesita el servidor “%1$s”. Comprueba que esté encendido y en la misma red que este dispositivo y pulsa Reintentar.</string>
+    <string name="plex_play_unreachable_episode">Para reproducir este episodio se necesita el servidor “%1$s”. Comprueba que esté encendido y en la misma red que este dispositivo y pulsa Reintentar.</string>
+    <string name="plex_play_refused_title">Reproducción directa no permitida</string>
+    <string name="plex_play_refused_body">El servidor “%1$s” no permite la reproducción directa de este archivo. Kinora no convierte vídeos: revisa los ajustes del servidor.</string>
+    <string name="plex_play_gone">Este archivo ya no está en el servidor. La biblioteca se está actualizando.</string>
+    <string name="plex_lost_title">Se ha perdido la conexión con el servidor</string>
+    <string name="plex_lost_body">Comprueba que el servidor esté encendido y en la misma red que este dispositivo.</string>
     <string name="home_status_sign_in">Vuelve a iniciar sesión en Plex</string>
     <string name="plex_use_body_new">Esta fuente está vinculada a una cuenta de Plex: %1$s verá todo lo que esa cuenta ve en sus bibliotecas de películas y series. Lo que ve %1$s se comunica a Plex; puedes desactivarlo en los detalles de la fuente.</string>
     <string name="plex_use_body_new_off">Esta fuente está vinculada a una cuenta de Plex: %1$s verá todo lo que esa cuenta ve en sus bibliotecas de películas y series. Lo que ve %1$s no se comunica a Plex, como se eligió antes; puedes activarlo en los detalles de la fuente.</string>

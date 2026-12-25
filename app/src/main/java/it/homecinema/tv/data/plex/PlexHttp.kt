@@ -2,8 +2,11 @@ package it.homecinema.tv.data.plex
 
 import it.homecinema.tv.BuildConfig
 import it.homecinema.tv.data.net.HttpClients
+import java.io.Closeable
 import java.io.IOException
+import java.io.InputStream
 import java.net.Proxy
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -29,6 +32,28 @@ import okhttp3.Response
 /** A response of any status. The body may hold tokens. */
 class PlexResponse(val code: Int, val body: String, val retryAfterS: Int?) {
     override fun toString() = "PlexResponse($code)"
+}
+
+/**
+ * The answer to a request for part of a file, its body unread. [cancel] may be called from any thread; [close]
+ * from the one that reads.
+ */
+class PlexStream internal constructor(private val call: Call, private val response: Response) : Closeable {
+    val code: Int = response.code
+    val contentRange: String? = response.header("Content-Range")
+
+    /** -1 if the server does not say. */
+    val contentLength: Long = response.body.contentLength()
+    val input: InputStream = response.body.byteStream()
+
+    fun cancel() = call.cancel()
+
+    override fun close() {
+        call.cancel() // the rest of the body is not wanted: not read to the end
+        runCatching { response.close() }
+    }
+
+    override fun toString() = "PlexStream($code)"
 }
 
 /** A server whose identity has been checked. Only [PlexHttp.connect] makes one. */
@@ -138,6 +163,64 @@ class PlexHttp(
         }
     }
 
+    /**
+     * GET of [partKey], the path of a file as the server's metadata gives it, from [position]: [length] bytes, or
+     * to the end if it is negative.
+     */
+    suspend fun stream(
+        connection: PlexConnection,
+        partKey: String,
+        clientId: String,
+        position: Long,
+        length: Long,
+    ): PlexStream = when (connection) {
+        is Verified -> {
+            val request = request(clientId, connection.token.value) {
+                partUrl(connection.address, partKey)
+            }
+            val last = if (length > 0) (position + length - 1).toString() else ""
+            open(
+                lanClient,
+                request.newBuilder()
+                    .header("Accept", "*/*")
+                    .header("Accept-Encoding", "identity") // positions are those of the file
+                    .header("Range", "bytes=$position-$last")
+                    .build(),
+            )
+        }
+    }
+
+    /** The key is taken as it is, encoded; one that could leave the parts of the server is refused. */
+    private fun partUrl(base: HttpUrl, key: String): HttpUrl {
+        val segments = key.lowercase(Locale.ROOT).replace("%2e", ".").split('/', '\\')
+        val odd = !key.startsWith(PARTS) || '?' in key || '#' in key || segments.any { it == "." || it == ".." }
+        if (odd) throw PlexException(PlexException.Kind.INVALID_REQUEST)
+        return base.newBuilder().encodedPath(key).build()
+    }
+
+    private suspend fun open(client: OkHttpClient, request: Request): PlexStream {
+        val call = client.newCall(request)
+        return suspendCancellableCoroutine { cont ->
+            cont.invokeOnCancellation { call.cancel() }
+            call.enqueue(object : Callback {
+                override fun onFailure(call: Call, e: IOException) {
+                    cont.resumeWithException(PlexException(PlexException.Kind.NETWORK))
+                }
+
+                override fun onResponse(call: Call, response: Response) {
+                    val stream = try {
+                        PlexStream(call, response)
+                    } catch (e: Exception) { // anything thrown here would be logged by OkHttp with the URL
+                        runCatching { response.close() }
+                        cont.resumeWithException(PlexException(PlexException.Kind.NETWORK))
+                        return
+                    }
+                    cont.resume(stream) { _, _, _ -> stream.close() }
+                }
+            })
+        }
+    }
+
     private fun url(base: HttpUrl, path: List<String>, query: Map<String, String>): HttpUrl =
         base.newBuilder().apply {
             path.forEach { addPathSegment(it) }
@@ -152,29 +235,7 @@ class PlexHttp(
         page: PlexPage? = null,
         url: () -> HttpUrl,
     ): PlexResponse {
-        val request = try {
-            val target = url()
-            if (!target.isHttps) throw PlexException(PlexException.Kind.INVALID_REQUEST)
-            Request.Builder().url(target).apply {
-                header("Accept", "application/json")
-                header("X-Plex-Pms-Api-Version", API_VERSION)
-                header("X-Plex-Client-Identifier", clientId)
-                header("X-Plex-Product", PRODUCT)
-                header("X-Plex-Version", BuildConfig.VERSION_NAME)
-                header("X-Plex-Platform", "Android")
-                header("X-Plex-Device", "Android TV")
-                header("X-Plex-Device-Name", PRODUCT)
-                if (page != null) {
-                    header("X-Plex-Container-Start", page.start.toString())
-                    header("X-Plex-Container-Size", page.size.toString())
-                }
-                if (token != null) header("X-Plex-Token", token)
-                if (post) post(ByteArray(0).toRequestBody())
-            }.build()
-        } catch (e: IllegalArgumentException) {
-            // OkHttp's message quotes the value of a bad header, the token included.
-            throw PlexException(PlexException.Kind.INVALID_REQUEST)
-        }
+        val request = request(clientId, token, post, page, url)
         val call = client.newCall(request)
         return suspendCancellableCoroutine { cont ->
             cont.invokeOnCancellation { call.cancel() }
@@ -198,6 +259,39 @@ class PlexHttp(
         }
     }
 
+    /** The one place a token is put in a request. */
+    private fun request(
+        clientId: String,
+        token: String?,
+        post: Boolean = false,
+        page: PlexPage? = null,
+        url: () -> HttpUrl,
+    ): Request {
+        return try {
+            val target = url()
+            if (!target.isHttps) throw PlexException(PlexException.Kind.INVALID_REQUEST)
+            Request.Builder().url(target).apply {
+                header("Accept", "application/json")
+                header("X-Plex-Pms-Api-Version", API_VERSION)
+                header("X-Plex-Client-Identifier", clientId)
+                header("X-Plex-Product", PRODUCT)
+                header("X-Plex-Version", BuildConfig.VERSION_NAME)
+                header("X-Plex-Platform", "Android")
+                header("X-Plex-Device", "Android TV")
+                header("X-Plex-Device-Name", PRODUCT)
+                if (page != null) {
+                    header("X-Plex-Container-Start", page.start.toString())
+                    header("X-Plex-Container-Size", page.size.toString())
+                }
+                if (token != null) header("X-Plex-Token", token)
+                if (post) post(ByteArray(0).toRequestBody())
+            }.build()
+        } catch (e: IllegalArgumentException) {
+            // OkHttp's message quotes the value of a bad header, the token included.
+            throw PlexException(PlexException.Kind.INVALID_REQUEST)
+        }
+    }
+
     @Serializable
     private class IdentityDto(@kotlinx.serialization.SerialName("MediaContainer") val container: Container) {
         @Serializable
@@ -206,6 +300,7 @@ class PlexHttp(
 
     private companion object {
         const val PLEX_TV = "https://clients.plex.tv/"
+        const val PARTS = "/library/parts/"
         const val PRODUCT = "Kinora"
         const val API_VERSION = "1.0.0"
         const val CLOUD_TIMEOUT_S = 8L

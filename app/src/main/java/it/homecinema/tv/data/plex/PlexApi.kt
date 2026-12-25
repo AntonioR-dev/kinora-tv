@@ -24,6 +24,9 @@ class PlexContainer(
     val offset: Int? = null,
     @SerialName("Directory") val directories: List<PlexSection>? = null,
     @SerialName("Metadata") val items: List<PlexItem>? = null,
+    /** Of a playback decision; 1000 means direct play. */
+    val generalDecisionCode: Int? = null,
+    val directPlayDecisionCode: Int? = null,
 )
 
 @Serializable
@@ -53,7 +56,14 @@ class PlexGuid(val id: String? = null)
 class PlexMedia(@SerialName("Part") val parts: List<PlexPart>? = null)
 
 @Serializable
-class PlexPart(val id: String? = null, val key: String? = null, val file: String? = null, val size: Long? = null)
+class PlexPart(
+    val id: String? = null,
+    val key: String? = null,
+    val file: String? = null,
+    val size: Long? = null,
+    /** Of a playback decision: "directplay", "transcode"... */
+    val decision: String? = null,
+)
 
 @Serializable
 private class PlexReply(@SerialName("MediaContainer") val container: PlexContainer)
