@@ -149,6 +149,9 @@ class PlexReporter(
     private class Playback(val source: PlexSource, val profileId: String, val ratingKey: String) {
         val sessionId = UUID.randomUUID().toString()
 
+        /** Something of it has been queued. Guarded by the queue. */
+        var started = false
+
         /** The account was refused: asking again would only ask plex.tv again. */
         var refused = false
     }
@@ -157,12 +160,19 @@ class PlexReporter(
         class Timeline(val playback: Playback, val state: PlexState, val positionMs: Long, val durationMs: Long) :
             Job(playback.source, playback.profileId)
 
-        /** [ratingKeys] are those still to be sent. Guarded by the queue, like [failures]. */
-        class Mark(source: PlexSource, profileId: String, val ratingKeys: ArrayDeque<String>, val watched: Boolean) :
-            Job(source, profileId) {
-            /** In a row. */
-            var failures = 0
-        }
+        /** [ratingKeys] are those still to be sent. Guarded by the queue, like [tally]. */
+        class Mark(
+            source: PlexSource,
+            profileId: String,
+            val ratingKeys: ArrayDeque<String>,
+            val watched: Boolean,
+            val tally: Tally = Tally(),
+        ) : Job(source, profileId)
+    }
+
+    /** The failures in a row of one mark, shared by the parts it has been split into. */
+    private class Tally {
+        var failures = 0
     }
 
     private val queue = ArrayDeque<Job>() // guarded by itself
@@ -206,6 +216,12 @@ class PlexReporter(
                         it.ratingKeys.removeAll(job.ratingKeys.toSet()) && it.ratingKeys.isEmpty()
                 }
             }
+            // A mark still waiting for the title now being played goes out first: sent later, it would clear the
+            // resume point this playback leaves.
+            if (job is Job.Timeline && !job.playback.started) {
+                job.playback.started = true
+                sendNext(job.source.id, job.playback.ratingKey)
+            }
             queue.addLast(job)
             // A server that does not answer must not make the queue grow: progress goes first, then marks.
             while (queue.size > MAX_PENDING) {
@@ -215,6 +231,17 @@ class PlexReporter(
             }
         }
         wake.trySend(Unit)
+    }
+
+    /** Splits [ratingKey] off the mark it waits in, to the end of the queue. Called with the queue held. */
+    private fun sendNext(sourceId: String, ratingKey: String) {
+        val mark = queue.filterIsInstance<Job.Mark>()
+            .firstOrNull { it.source.id == sourceId && ratingKey in it.ratingKeys } ?: return
+        mark.ratingKeys.remove(ratingKey)
+        if (mark.ratingKeys.isEmpty()) queue.remove(mark)
+        queue.addLast(
+            Job.Mark(mark.source, mark.profileId, ArrayDeque(listOf(ratingKey)), mark.watched, mark.tally),
+        )
     }
 
     private suspend fun run(job: Job) {
@@ -246,8 +273,9 @@ class PlexReporter(
         } ?: return
         val answered = attempt(finalTimeoutMs, {}) { sink.mark(job.source, ratingKey, job.watched) }
         synchronized(queue) {
-            job.failures = if (answered) 0 else job.failures + 1
-            if (job.failures >= MAX_FAILURES) queue.remove(job)
+            val tally = job.tally
+            tally.failures = if (answered) 0 else tally.failures + 1
+            if (tally.failures >= MAX_FAILURES) queue.removeAll { it is Job.Mark && it.tally === tally }
         }
     }
 

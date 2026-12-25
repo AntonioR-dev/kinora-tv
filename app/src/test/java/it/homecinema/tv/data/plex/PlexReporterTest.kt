@@ -259,6 +259,23 @@ class PlexReporterTest {
         assertEquals(listOf("scrobble 1", "scrobble 2", "7 playing 0/100", "scrobble 3"), sink.sent)
     }
 
+    @Test fun aWaitingMarkOfTheTitleBeingPlayedGoesBeforeItsReports() = runTest {
+        val reporter = reporter()
+        sink.behave = { delay(100); 200 }
+        reporter.setWatched(source, "anna", listOf("1", "2", "3", "4"), true)
+        runCurrent() // "1" is on its way
+        val report = reporter.play("4")!!
+        report.update(PlexState.PLAYING, 0, 100)
+        report.update(PlexState.STOPPED, 50, 100)
+        advanceTimeBy(1_000)
+
+        assertEquals(
+            listOf("scrobble 1", "scrobble 2", "scrobble 4", "4 stopped 50/100", "scrobble 3"),
+            sink.sent.filter { it != "4 playing 0/100" },
+        )
+        assertEquals(1, sink.sent.count { it == "scrobble 4" })
+    }
+
     @Test fun aLaterOppositeMarkWins() = runTest {
         val reporter = reporter()
         sink.behave = { delay(100); 200 }
