@@ -83,4 +83,28 @@
     <string name="drive_close">Fermer</string>
     <string name="plex_sign_in_again">La connexion à Plex a expiré. Reconnectez-vous.</string>
     <string name="plex_library_missing">Une bibliothèque de cette source n’est plus sur le serveur.</string>
+    <string name="plex_report_row">Signaler à Plex ce que je regarde</string>
+    <string name="plex_report_note_on">Le serveur reçoit le titre et la position atteinte par %1$s, et met à jour l’état « vu » dans le compte Plex lié à cette source.</string>
+    <string name="plex_report_note_off">Désactivé pour %1$s : ce que ce profil regarde n’est pas signalé à Plex.</string>
+    <string name="plex_report_note_guest">En tant qu’invité, rien n’est signalé à Plex.</string>
+    <plurals name="plex_left_out">
+        <item quantity="one">%1$d vidéo répartie en plusieurs fichiers n’est pas affichée.</item>
+        <item quantity="many">%1$d vidéos réparties en plusieurs fichiers ne sont pas affichées.</item>
+        <item quantity="other">%1$d vidéos réparties en plusieurs fichiers ne sont pas affichées.</item>
+    </plurals>
+    <string name="plex_remove_access">La bibliothèque enregistrée et la connexion à Plex sur cet appareil sont supprimées ; l’historique et les favoris sont conservés.</string>
+    <string name="plex_remove_files">Les fichiers du serveur ne sont pas modifiés.</string>
+    <string name="plex_remove_devices">Pour retirer aussi l’appareil du compte, utilisez la liste des appareils autorisés sur le site de Plex.</string>
+    <string name="plex_verify_ok">Connexion réussie : les bibliothèques choisies sont disponibles.</string>
+    <string name="plex_use_title">Utiliser « %1$s » pour %2$s ?</string>
+    <string name="plex_use_title_guest">Utiliser « %1$s » dans cette session ?</string>
+    <string name="plex_use_body">Cette source est liée à un compte Plex : %1$s verra tout ce que voit ce compte dans les bibliothèques choisies. Ce que regarde %1$s n’est pas signalé à Plex tant que vous ne l’activez pas ici.</string>
+    <string name="plex_use_body_reporting">Cette source est liée à un compte Plex : %1$s verra tout ce que voit ce compte dans les bibliothèques choisies. Ce que regarde %1$s est signalé à Plex ; vous pouvez le désactiver ici.</string>
+    <string name="plex_use_body_guest">Cette source est liée à un compte Plex : en tant qu’invité, on voit tout ce que voit ce compte dans les bibliothèques choisies. En tant qu’invité, rien n’est signalé à Plex.</string>
+    <string name="plex_use_confirm">Utiliser la source</string>
+    <plurals name="plex_titles_read">
+        <item quantity="one">Lecture depuis Plex : %1$d titre</item>
+        <item quantity="many">Lecture depuis Plex : %1$d titres</item>
+        <item quantity="other">Lecture depuis Plex : %1$d titres</item>
+    </plurals>
 </resources>

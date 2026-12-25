@@ -46,6 +46,23 @@ class PlexLibraryReader(
         }
     }
 
+    /** Throws unless the server answers with every chosen library. */
+    suspend fun check(source: PlexSource) {
+        withContext(dispatcher) { chosenSections(source) }
+    }
+
+    /** Every chosen library, with its type. One that is missing is not an empty one. */
+    private suspend fun chosenSections(source: PlexSource): List<Pair<String, String>> {
+        val listed = server.get(source, listOf("library", "sections"), emptyMap(), null)
+            .container().directories.orEmpty()
+        if (source.sections.isEmpty()) throw SourceUnavailable(SECTION_MISSING)
+        return source.sections.sorted().map { key ->
+            val type = listed.firstOrNull { it.key == key }?.type
+            if (type != MOVIE && type != SHOW) throw SourceUnavailable(SECTION_MISSING)
+            key to type
+        }
+    }
+
     override fun problem(source: LibrarySource, error: Throwable): SourceProblem = when (error) {
         is SourceUnavailable -> error.reason
         // A PlexException is an IOException; a failure of the accounts file is any other one.
@@ -74,25 +91,13 @@ class PlexLibraryReader(
 
         suspend fun run(): ReadResult {
             val t0 = System.nanoTime()
-            for ((key, type) in chosenSections()) {
+            for ((key, type) in chosenSections(source)) {
                 if (type == MOVIE) readMovies(key) else readShows(key)
             }
             if (lost * 2 > examined) bad()
             val recognized = mergeMovies(movies) + mergeShows(shows)
             log("plex: items=${recognized.size} unread=${unread.size} left_out=$leftOut time_ms=${(System.nanoTime() - t0) / 1_000_000}")
             return ReadResult(recognized, unread.toList(), access = null, leftOut = leftOut)
-        }
-
-        /** Every chosen library, with its type. One that is missing is not an empty one. */
-        private suspend fun chosenSections(): List<Pair<String, String>> {
-            val listed = server.get(source, listOf("library", "sections"), emptyMap(), null)
-                .container().directories.orEmpty()
-            if (source.sections.isEmpty()) throw SourceUnavailable(SECTION_MISSING)
-            return source.sections.sorted().map { key ->
-                val type = listed.firstOrNull { it.key == key }?.type
-                if (type != MOVIE && type != SHOW) throw SourceUnavailable(SECTION_MISSING)
-                key to type
-            }
         }
 
         private suspend fun readMovies(section: String) {

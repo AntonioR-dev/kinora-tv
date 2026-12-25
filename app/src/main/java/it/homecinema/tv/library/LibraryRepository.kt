@@ -508,7 +508,7 @@ class LibraryRepository(
             // 2) merge
             val level = read.access
             val merged = LibraryMerger.merge(previous, sourceId, read.failedDirs, read.recognized, clock())
-            return Scan(level, merged.copy(library = merged.library.copy(scanAccess = level?.name)))
+            return Scan(level, merged.copy(library = merged.library.copy(scanAccess = level?.name, leftOut = read.leftOut)))
         }
 
         val merged = try {

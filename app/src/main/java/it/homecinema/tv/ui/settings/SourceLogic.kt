@@ -72,16 +72,18 @@ const val ADD_SOURCE = "+"
 const val ADD_LOCAL = "+local"
 
 /** The rows of a source's page, in the order they are shown. */
-enum class SourceAction { USE, CHANGE_FOLDER, VERIFY, REMOVE, OPEN }
+enum class SourceAction { USE, CHANGE_FOLDER, REPORT, VERIFY, REMOVE, OPEN }
 
 /**
  * [usable]: this version can read the entry. The guest cannot remove. [browsable]: reached from the Network
- * screen, for the source in use, whose folder can then be opened.
+ * screen, for the source in use, whose folder can then be opened. [plex]: a server, which has no folder to change
+ * and can be told what is watched, never by the guest.
  */
-fun sourceActions(usable: Boolean, guest: Boolean, browsable: Boolean): List<SourceAction> = buildList {
+fun sourceActions(usable: Boolean, guest: Boolean, browsable: Boolean, plex: Boolean = false): List<SourceAction> = buildList {
     if (usable) {
         add(SourceAction.USE)
-        add(SourceAction.CHANGE_FOLDER)
+        if (!plex) add(SourceAction.CHANGE_FOLDER)
+        if (plex && !guest) add(SourceAction.REPORT)
         add(SourceAction.VERIFY)
     }
     if (!guest) add(SourceAction.REMOVE)
@@ -90,12 +92,34 @@ fun sourceActions(usable: Boolean, guest: Boolean, browsable: Boolean): List<Sou
 
 /**
  * The row with the focus: [last] (the one selected before) if it can still take it, else "Use", or "Change
- * folder" for the source already in use, whose "Use" row is disabled. null if there is no row.
+ * folder" (else the next row) for the source already in use, whose "Use" row is disabled. null if there is no row.
  */
 fun sourceActionFocus(actions: List<SourceAction>, inUse: Boolean, last: SourceAction?): SourceAction? = when {
     last != null && last in actions && !(inUse && last == SourceAction.USE) -> last
     inUse && SourceAction.CHANGE_FOLDER in actions -> SourceAction.CHANGE_FOLDER
-    else -> actions.firstOrNull()
+    else -> actions.firstOrNull { !(inUse && it == SourceAction.USE) }
+}
+
+/** What the notice before taking a Plex source says about reporting. */
+enum class PlexUseNotice { GUEST, REPORTING, NOT_REPORTING }
+
+fun plexUseNotice(guest: Boolean, reporting: Boolean): PlexUseNotice = when {
+    guest -> PlexUseNotice.GUEST
+    reporting -> PlexUseNotice.REPORTING
+    else -> PlexUseNotice.NOT_REPORTING
+}
+
+/** A Plex server in one line: the word "Plex", then the chosen libraries if their names are known. */
+fun plexLine(sectionNames: List<String>): String =
+    if (sectionNames.isEmpty()) "Plex" else "Plex  ·  " + sectionNames.joinToString(", ")
+
+/** The name of a Plex source. */
+fun plexName(serverName: String): String = serverName.ifBlank { "Plex" }
+
+/** True if another saved source signs in with the account of [source]: removing [source] keeps the sign-in. */
+fun sharesAccount(source: SavedSource, saved: List<SavedSource>): Boolean {
+    val account = source.plex?.accountId ?: return false
+    return saved.any { it.id != source.id && it.plex?.accountId == account }
 }
 
 /**

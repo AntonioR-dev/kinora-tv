@@ -81,4 +81,26 @@
     <string name="drive_close">Close</string>
     <string name="plex_sign_in_again">The sign-in to Plex has expired. Sign in again.</string>
     <string name="plex_library_missing">A library of this source is no longer on the server.</string>
+    <string name="plex_report_row">Report to Plex what I watch</string>
+    <string name="plex_report_note_on">The server receives the title and the position %1$s has reached, and updates the “watched” state in the Plex account linked to this source.</string>
+    <string name="plex_report_note_off">Off for %1$s: what they watch is not reported to Plex.</string>
+    <string name="plex_report_note_guest">As a guest, nothing is reported to Plex.</string>
+    <plurals name="plex_left_out">
+        <item quantity="one">%1$d video split into several files is not shown.</item>
+        <item quantity="other">%1$d videos split into several files are not shown.</item>
+    </plurals>
+    <string name="plex_remove_access">The saved library and the Plex sign-in on this device are deleted; history and favorites are kept.</string>
+    <string name="plex_remove_files">The files on the server are not touched.</string>
+    <string name="plex_remove_devices">To remove the device from the account too, use the list of authorized devices on the Plex website.</string>
+    <string name="plex_verify_ok">Connection successful: the chosen libraries are available.</string>
+    <string name="plex_use_title">Use “%1$s” for %2$s?</string>
+    <string name="plex_use_title_guest">Use “%1$s” in this session?</string>
+    <string name="plex_use_body">This source is linked to a Plex account: %1$s will see everything that account sees in the chosen libraries. What %1$s watches is not reported to Plex until you turn it on here.</string>
+    <string name="plex_use_body_reporting">This source is linked to a Plex account: %1$s will see everything that account sees in the chosen libraries. What %1$s watches is reported to Plex; you can turn that off here.</string>
+    <string name="plex_use_body_guest">This source is linked to a Plex account: as a guest you see everything that account sees in the chosen libraries. As a guest, nothing is reported to Plex.</string>
+    <string name="plex_use_confirm">Use source</string>
+    <plurals name="plex_titles_read">
+        <item quantity="one">Reading from Plex: %1$d title</item>
+        <item quantity="other">Reading from Plex: %1$d titles</item>
+    </plurals>
 </resources>

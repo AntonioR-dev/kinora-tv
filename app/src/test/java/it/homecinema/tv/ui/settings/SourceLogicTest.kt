@@ -2,6 +2,9 @@ package it.homecinema.tv.ui.settings
 
 import it.homecinema.tv.data.smb.LoginValidation
 import it.homecinema.tv.data.smb.SmbServer
+import it.homecinema.tv.profile.ProfileSweep
+import it.homecinema.tv.profile.ProfilesFile
+import it.homecinema.tv.source.PlexSource
 import it.homecinema.tv.source.SavedSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -104,5 +107,70 @@ class SourceLogicTest {
         assertEquals("Giulia", joinNames(listOf("Giulia"), and))
         assertEquals("Giulia and Marco", joinNames(listOf("Giulia", "Marco"), and))
         assertEquals("Anna, Giulia and Marco", joinNames(listOf("Anna", "Giulia", "Marco"), and))
+    }
+
+    @Test
+    fun `a Plex server has no folder to change, and only a profile can report to it`() {
+        val profile = sourceActions(usable = true, guest = false, browsable = false, plex = true)
+        assertEquals(listOf(SourceAction.USE, SourceAction.REPORT, SourceAction.VERIFY, SourceAction.REMOVE), profile)
+        val guest = sourceActions(usable = true, guest = true, browsable = false, plex = true)
+        assertEquals(listOf(SourceAction.USE, SourceAction.VERIFY), guest)
+        // The source in use: never on the disabled "Use" row.
+        assertEquals(SourceAction.REPORT, sourceActionFocus(profile, inUse = true, last = null))
+        assertEquals(SourceAction.VERIFY, sourceActionFocus(guest, inUse = true, last = null))
+        assertEquals(SourceAction.REPORT, sourceActionFocus(profile, inUse = true, last = SourceAction.CHANGE_FOLDER))
+        assertEquals(SourceAction.USE, sourceActionFocus(profile, inUse = false, last = null))
+    }
+
+    @Test
+    fun `the guest never reports and nothing saved means no`() {
+        assertTrue(plexReporting(guest = false, stored = true))
+        assertFalse(plexReporting(guest = false, stored = false))
+        assertFalse(plexReporting(guest = false, stored = null))
+        assertFalse(plexReporting(guest = true, stored = true))
+    }
+
+    @Test
+    fun `a report setting belongs to one source and one profile`() {
+        val first = plexReportKey("p-1", "default")
+        val second = plexReportKey("p-1", "p2")
+        val other = plexReportKey("p-2", "p2")
+        assertTrue(isPlexReportOfSource(first, "p-1") && isPlexReportOfSource(second, "p-1"))
+        assertFalse(isPlexReportOfSource(other, "p-1"))
+        assertTrue(isPlexReportOfProfile(first, "default"))
+        assertTrue(isPlexReportOfProfile(second, "p2") && isPlexReportOfProfile(other, "p2"))
+        assertFalse(isPlexReportOfProfile(second, "default"))
+        assertFalse(isPlexReportOfProfile(first, "p2"))
+        // Seen by the cleanup of deleted profiles.
+        val registry = ProfilesFile(nextId = 3)
+        assertTrue("p2" in ProfileSweep.orphans(registry, emptyList(), listOf(second)))
+    }
+
+    @Test
+    fun `a Plex server is shown by name and libraries`() {
+        assertEquals("Plex", plexLine(emptyList()))
+        assertEquals("Plex  ·  Films, Shows", plexLine(listOf("Films", "Shows")))
+        assertEquals("Plex", plexName(""))
+        assertEquals("Studio", plexName("Studio"))
+    }
+
+    @Test
+    fun `the sign-in stays while another source uses the account`() {
+        fun saved(machine: String, account: String): SavedSource {
+            val plex = PlexSource(machine, account, "Server", setOf("1"))
+            return SavedSource(plex.id, "plex", null, plex = plex)
+        }
+        val one = saved("a", "x")
+        assertFalse(sharesAccount(one, listOf(one, saved("b", "y"), SavedSource("a", "smb", server("Film")))))
+        assertTrue(sharesAccount(one, listOf(one, saved("b", "x"))))
+        assertFalse(sharesAccount(SavedSource("a", "smb", server("Film")), listOf(one)))
+    }
+
+    @Test
+    fun `the notice before using a Plex source says whether the profile reports`() {
+        assertEquals(PlexUseNotice.NOT_REPORTING, plexUseNotice(guest = false, reporting = false))
+        assertEquals(PlexUseNotice.REPORTING, plexUseNotice(guest = false, reporting = true))
+        assertEquals(PlexUseNotice.GUEST, plexUseNotice(guest = true, reporting = false))
+        assertEquals(PlexUseNotice.GUEST, plexUseNotice(guest = true, reporting = true))
     }
 }

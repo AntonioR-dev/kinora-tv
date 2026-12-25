@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -17,19 +18,24 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import it.homecinema.tv.R
+import it.homecinema.tv.data.plex.PlexException
 import it.homecinema.tv.data.smb.SmbBrowser
 import it.homecinema.tv.data.smb.SmbServer
 import it.homecinema.tv.data.smb.SmbStage
 import it.homecinema.tv.data.smb.smbErrorMessage
 import it.homecinema.tv.data.smb.smbLogDescription
+import it.homecinema.tv.library.PlexLibraryReader
 import it.homecinema.tv.library.model.ScanStatus
 import it.homecinema.tv.source.LocalBackend
 import it.homecinema.tv.source.LocalSource
+import it.homecinema.tv.source.PlexSource
 import it.homecinema.tv.source.SavedSource
+import it.homecinema.tv.source.SourceGraph
 import it.homecinema.tv.ui.components.ConfirmDialog
 import it.homecinema.tv.ui.components.InitialFocus
 import it.homecinema.tv.ui.components.MenuRow
@@ -52,6 +58,7 @@ private sealed interface Verify {
     data object Idle : Verify
     data object Running : Verify
     data class Ok(val count: Int) : Verify
+    data object Reachable : Verify
     data class Failed(@StringRes val message: Int) : Verify
 }
 
@@ -95,10 +102,29 @@ private suspend fun checkLocal(backend: LocalBackend, source: LocalSource): Veri
     )
 }
 
+/** The server answers and still has every chosen library. */
+private suspend fun checkPlex(reader: PlexLibraryReader, source: PlexSource): Verify {
+    return try {
+        withTimeoutOrNull(LIST_TIMEOUT_MS) {
+            reader.check(source)
+            Verify.Reachable
+        } ?: Verify.Failed(R.string.error_slow)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        // The kind only: nothing of the server may be logged.
+        Log.w("FilmPerf", "plex verify failed: ${(e as? PlexException)?.kind ?: e.javaClass.simpleName}")
+        Verify.Failed(reader.problem(source, e).message)
+    }
+}
+
 /**
  * One saved source (from the source list or the Network screen). [profileName] null = the guest.
  * [movies]/[shows]: what its saved library holds. [otherUsers] is asked when "Remove" is chosen: the names of the
  * other profiles that read this source. [onOpen] null = its folder cannot be opened from here.
+ *
+ * For a Plex server: [leftOut] counts its videos that cannot be played, [reporting] is whether the profile tells it
+ * what it watches (never true for the guest), and [sharedAccount] whether another source uses the same sign-in.
  */
 @Composable
 fun SourceDetailScreen(
@@ -117,15 +143,23 @@ fun SourceDetailScreen(
     onChangeFolder: () -> Unit,
     onRemove: () -> Unit,
     onOpen: ((SmbServer) -> Unit)?,
+    leftOut: Int = 0,
+    reporting: Boolean = false,
+    onReporting: (Boolean) -> Unit = {},
+    sharedAccount: Boolean = false,
 ) {
     val server = source.server
     val local = source.local
+    val plex = source.plex
     val context = LocalContext.current.applicationContext
     val actions = sourceActions(
-        usable = server != null || local != null,
+        usable = server != null || local != null || plex != null,
         guest = profileName == null,
         browsable = onOpen != null,
+        plex = plex != null,
     )
+    // The notice shown before a Plex source is taken into use.
+    var notice by remember { mutableStateOf(false) }
     var last by rememberSaveable { mutableStateOf<SourceAction?>(null) }
     var verify by remember { mutableStateOf<Verify>(Verify.Idle) }
     var verifying by remember { mutableStateOf<Job?>(null) }
@@ -134,7 +168,8 @@ fun SourceDetailScreen(
     val scope = rememberCoroutineScope()
     val requesters = remember { SourceAction.entries.associateWith { FocusRequester() } }
     val focused = sourceActionFocus(actions, inUse, last)
-    val name = server?.let(::folderName) ?: local?.let { localName(it) } ?: source.type
+    val name = server?.let(::folderName) ?: local?.let { localName(it) }
+        ?: plex?.let { plexName(it.serverName) } ?: source.type
 
     fun row(action: SourceAction) = Modifier.focusRequester(requesters.getValue(action))
 
@@ -144,6 +179,8 @@ fun SourceDetailScreen(
         verifying = scope.launch {
             val result = if (local != null) {
                 checkLocal(LocalBackend(context), local)
+            } else if (plex != null) {
+                checkPlex(PlexLibraryReader(SourceGraph.plexSession(context)::get), plex)
             } else {
                 val full = withPassword()
                 if (full == null) Verify.Failed(R.string.error_generic) else check(full)
@@ -160,13 +197,24 @@ fun SourceDetailScreen(
         verify = Verify.Idle
     }
 
-    ScreenScaffold(name) {
+    fun use() {
+        last = SourceAction.CHANGE_FOLDER
+        // An earlier check must not hide a failure of this.
+        dropVerify()
+        onUse()
+    }
+
+    // A server's name is not ours and its libraries may be many: both are cut, so that the rows stay on screen.
+    ScreenScaffold(name, titleMaxLines = if (plex != null) 1 else Int.MAX_VALUE) {
         Text(
             server?.let(::sourcePath)
                 ?: local?.let { localFolderPath(volumeName(it.volumeId, it.volumeLabel), it.folder) }
+                ?: plex?.let { plexLine(it.sectionNames) }
                 ?: stringResource(R.string.source_unsupported),
             style = MaterialTheme.typography.bodyLarge,
             color = Light,
+            maxLines = if (plex != null) 2 else Int.MAX_VALUE,
+            overflow = TextOverflow.Ellipsis,
         )
         val counts = listOfNotNull(
             movies.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.catalog_movies, it, it) },
@@ -179,9 +227,17 @@ fun SourceDetailScreen(
             else -> stringResource(R.string.source_not_in_use, profileName)
         }
         SecondaryText((counts + use).joinToString("  ·  "))
+        if (plex != null && leftOut > 0) {
+            Text(
+                pluralStringResource(R.plurals.plex_left_out, leftOut, leftOut),
+                style = MaterialTheme.typography.bodySmall,
+                color = Light.copy(alpha = 0.85f),
+            )
+        }
         val status = when (val v = verify) {
             Verify.Running -> stringResource(R.string.verify_running)
             is Verify.Ok -> pluralStringResource(R.plurals.verify_ok, v.count, v.count)
+            Verify.Reachable -> stringResource(R.string.plex_verify_ok)
             is Verify.Failed -> stringResource(v.message)
             Verify.Idle -> when {
                 removeFailed -> stringResource(R.string.error_remove)
@@ -200,13 +256,20 @@ fun SourceDetailScreen(
                 SourceAction.USE -> MenuRow(
                     stringResource(if (profileName == null) R.string.source_use_guest else R.string.source_use),
                     {
-                        last = SourceAction.CHANGE_FOLDER
-                        // An earlier check must not hide a failure of this.
-                        dropVerify()
-                        onUse()
+                        // Whoever takes a Plex source is first told what they will see and what is reported.
+                        if (plex != null) notice = true else use()
                     },
                     row(action),
                     enabled = !inUse,
+                )
+                SourceAction.REPORT -> MenuRow(
+                    stringResource(R.string.plex_report_row),
+                    {
+                        last = action
+                        onReporting(!reporting)
+                    },
+                    row(action),
+                    value = stringResource(if (reporting) R.string.settings_on else R.string.settings_off),
                 )
                 SourceAction.CHANGE_FOLDER -> MenuRow(
                     stringResource(R.string.network_change_folder),
@@ -243,9 +306,50 @@ fun SourceDetailScreen(
                 )
             }
         }
+        // Shown for the source being watched, and wherever reporting is on.
+        if (plex != null && (inUse || reporting)) {
+            Spacer(Modifier.height(8.dp))
+            // It wraps: a single line would cut the longer languages.
+            Text(
+                when {
+                    profileName == null -> stringResource(R.string.plex_report_note_guest)
+                    reporting -> stringResource(R.string.plex_report_note_on, profileName)
+                    else -> stringResource(R.string.plex_report_note_off, profileName)
+                },
+                Modifier.padding(horizontal = 16.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = Light.copy(alpha = 0.6f),
+            )
+        }
     }
     // Also after "Use", whose row can no longer hold the focus.
     if (focused != null) InitialFocus(requesters.getValue(focused), key = inUse)
+
+    if (notice) {
+        fun cancel() {
+            notice = false
+            runCatching { requesters.getValue(SourceAction.USE).requestFocus() }
+        }
+        ConfirmDialog(
+            title = if (profileName == null) {
+                stringResource(R.string.plex_use_title_guest, name)
+            } else {
+                stringResource(R.string.plex_use_title, name, profileName)
+            },
+            body = when (plexUseNotice(guest = profileName == null, reporting = reporting)) {
+                PlexUseNotice.GUEST -> stringResource(R.string.plex_use_body_guest)
+                PlexUseNotice.REPORTING -> stringResource(R.string.plex_use_body_reporting, profileName.orEmpty())
+                PlexUseNotice.NOT_REPORTING -> stringResource(R.string.plex_use_body, profileName.orEmpty())
+            },
+            confirm = stringResource(R.string.plex_use_confirm),
+            cancel = stringResource(R.string.cancel),
+            onConfirm = {
+                notice = false
+                use()
+            },
+            onCancel = ::cancel,
+        )
+    }
 
     confirm?.let { users ->
         fun cancel() {
@@ -254,7 +358,7 @@ fun SourceDetailScreen(
         }
         ConfirmDialog(
             title = stringResource(R.string.source_remove_title, name),
-            body = removeBody(users, server, local != null),
+            body = removeBody(users, server, local != null, plex != null, sharedAccount),
             confirm = stringResource(R.string.remove),
             cancel = stringResource(R.string.cancel),
             onConfirm = {
@@ -269,11 +373,21 @@ fun SourceDetailScreen(
 
 /** What removing does, and to whom. */
 @Composable
-private fun removeBody(users: List<String>, server: SmbServer?, local: Boolean): String {
+private fun removeBody(
+    users: List<String>,
+    server: SmbServer?,
+    local: Boolean,
+    plex: Boolean,
+    sharedAccount: Boolean,
+): String {
     val names = joinNames(users, stringResource(R.string.source_names_and))
+    // The sign-in of a Plex account goes only with its last source.
+    val signsOut = plex && !sharedAccount
     return listOfNotNull(
         if (users.isEmpty()) null else pluralStringResource(R.plurals.source_remove_used_by, users.size, names),
-        stringResource(R.string.source_remove_kept),
+        stringResource(if (signsOut) R.string.plex_remove_access else R.string.source_remove_kept),
+        if (plex) stringResource(R.string.plex_remove_files) else null,
+        if (signsOut) stringResource(R.string.plex_remove_devices) else null,
         server?.let { stringResource(R.string.source_remove_files) },
         if (local) stringResource(R.string.source_remove_files_drive) else null,
         // A guest login has no password to delete.

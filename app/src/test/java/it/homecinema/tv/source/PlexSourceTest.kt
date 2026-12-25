@@ -377,4 +377,32 @@ class PlexSourceTest {
         repository().resolve()
         assertEquals(emptySet<String>(), accountIds())
     }
+
+    @Test
+    fun `library names are saved for display, commas included, and listed`() = runBlocking {
+        signIn("account-a", "machine-a")
+        val names = listOf("Films, HD", "Shows \"new\"")
+        val source = PlexSource("machine-a", "account-a", "Test server", setOf("1", "2"), names)
+        repository().choosePlex(source)
+
+        val next = repository()
+        next.resolve()
+
+        assertEquals(names, next.saved.value.single().plex!!.sectionNames)
+        assertEquals("Test server", next.saved.value.single().plex!!.serverName)
+        assertNull(next.saved.value.single().server)
+        assertEquals(names, (next.source(source.id) as PlexSource).sectionNames)
+        assertTrue(source.sameAccess(plex()))
+    }
+
+    @Test
+    fun `an entry without names or with unreadable ones is still usable`() = runBlocking {
+        val fields = arrayOf("machineId" to "machine-a", "accountId" to "account-a", "sections" to "1")
+        for (extra in listOf(emptyArray(), arrayOf("sectionNames" to "not json"))) {
+            write(entry(plex().id, SourceEntry.TYPE_PLEX, *fields, *extra))
+            val repo = repository()
+            repo.resolve()
+            assertEquals(emptyList<String>(), repo.saved.value.single().plex!!.sectionNames)
+        }
+    }
 }

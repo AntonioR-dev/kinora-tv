@@ -43,9 +43,16 @@ class LocalSource(val volumeId: String, val volumeLabel: String, folder: String)
 
 /**
  * One Plex server as one account sees it, with the libraries chosen on it. It holds no token and no address: those
- * are in [it.homecinema.tv.data.plex.PlexAccountStore]. [serverName] is only for display.
+ * are in [it.homecinema.tv.data.plex.PlexAccountStore]. [serverName] and [sectionNames], the names of the chosen
+ * libraries, are only for display.
  */
-class PlexSource(val machineId: String, val accountId: String, val serverName: String, sections: Set<String>) : LibrarySource {
+class PlexSource(
+    val machineId: String,
+    val accountId: String,
+    val serverName: String,
+    sections: Set<String>,
+    val sectionNames: List<String> = emptyList(),
+) : LibrarySource {
     val sections: Set<String> = sections.toSet()
     override val id: String = plexIdOf(machineId, accountId)
 

@@ -434,6 +434,17 @@ class PlexLibraryReaderTest {
         check(NewerPlexAccountsException(), SourceProblem.Kind.OTHER, R.string.error_generic)
     }
 
+    @Test fun aCheckWantsEveryChosenLibrary() = runTest {
+        val reader = PlexLibraryReader(server)
+        reader.check(source)
+
+        val missing = runCatching { reader.check(PlexSource("machine-a", "account-a", "Test server", setOf("1", "9"))) }
+
+        assertEquals(R.string.plex_library_missing, reader.problem(source, missing.exceptionOrNull()!!).message)
+        // Nothing but the list of libraries is read.
+        assertTrue(server.calls.all { it.path == "library/sections" })
+    }
+
     // ---- through the repository ----
 
     private class Store(var library: Library?) : LibraryStore {
@@ -519,5 +530,23 @@ class PlexLibraryReaderTest {
         movies(item(1, tmdb = null), item(2, tmdb = null))
         server.fail = { if (it.path.startsWith("library/metadata/")) 404 else null }
         kept()
+    }
+
+    @Test fun theCountOfWhatIsLeftOutIsSavedWithTheLibrary() = runTest {
+        movies(item(1), item(2, media = listOf(version(part(21), part(22)))))
+        val store = Store(null)
+        val repo = repository(store)
+
+        repo.activate(source)
+        advanceUntilIdle()
+
+        assertEquals(1, store.library!!.leftOut)
+        assertEquals(1, repo.library.value!!.leftOut)
+
+        movies(item(1))
+        repo.refresh(source, restart = true)
+        advanceUntilIdle()
+
+        assertEquals(0, store.library!!.leftOut)
     }
 }

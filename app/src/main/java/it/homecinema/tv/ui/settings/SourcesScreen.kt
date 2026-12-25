@@ -76,12 +76,19 @@ fun SourcesScreen(
             itemsIndexed(sources, key = { _, source -> source.id }) { index, source ->
                 val server = source.server
                 val local = source.local
+                val plex = source.plex
                 MenuRow(
-                    label = server?.let(::folderName) ?: local?.let { localName(it) } ?: source.type,
+                    label = server?.let(::folderName) ?: local?.let { localName(it) }
+                        ?: plex?.let { plexName(it.serverName) } ?: source.type,
                     supporting = server?.let(::sourcePath)
                         ?: local?.let { localFolderPath(volumeName(it.volumeId, it.volumeLabel), it.folder) }
+                        ?: plex?.let { plexLine(it.sectionNames) }
                         ?: stringResource(R.string.source_unsupported),
-                    leadingIcon = if (local != null) R.drawable.ic_folder else R.drawable.ic_network,
+                    leadingIcon = when {
+                        local != null -> R.drawable.ic_folder
+                        plex != null -> R.drawable.ic_server
+                        else -> R.drawable.ic_network
+                    },
                     trailingContent = if (source.id == currentId) {
                         { Icon(painterResource(R.drawable.ic_check), contentDescription = null, Modifier.size(20.dp)) }
                     } else {

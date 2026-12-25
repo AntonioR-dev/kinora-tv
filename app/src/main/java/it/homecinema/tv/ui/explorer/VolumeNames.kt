@@ -10,6 +10,7 @@ import it.homecinema.tv.source.PlexSource
 import it.homecinema.tv.source.SmbSource
 import it.homecinema.tv.ui.settings.FolderPlace
 import it.homecinema.tv.ui.settings.folderName
+import it.homecinema.tv.ui.settings.plexName
 import it.homecinema.tv.ui.settings.sourceLabel
 
 /**
@@ -38,7 +39,7 @@ fun folderPlace(source: LibrarySource?): FolderPlace? = when (source) {
         val name = source.folder.substringAfterLast('/').ifEmpty { stringResource(R.string.local_whole_drive) }
         FolderPlace(name, volume)
     }
-    is PlexSource -> FolderPlace(source.serverName, "Plex")
+    is PlexSource -> FolderPlace(plexName(source.serverName), "Plex")
 }
 
 /** A source in one line, as the value of a settings row. */
@@ -50,5 +51,5 @@ fun sourceName(source: LibrarySource?): String? = when (source) {
         val volume = volumeName(source.volumeId, source.volumeLabel)
         if (source.folder.isEmpty()) volume else "${localName(source)} · $volume"
     }
-    is PlexSource -> source.serverName
+    is PlexSource -> plexName(source.serverName)
 }

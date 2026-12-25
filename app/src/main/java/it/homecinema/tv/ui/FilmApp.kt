@@ -50,6 +50,7 @@ import it.homecinema.tv.source.CurrentSource
 import it.homecinema.tv.source.LibrarySource
 import it.homecinema.tv.source.SmbSource
 import it.homecinema.tv.source.LocalSource
+import it.homecinema.tv.source.PlexSource
 import it.homecinema.tv.source.PlayableMedia
 import it.homecinema.tv.source.SourceGraph
 import it.homecinema.tv.source.SwitchAction
@@ -119,7 +120,10 @@ import it.homecinema.tv.ui.settings.NetworkScreen
 import it.homecinema.tv.ui.settings.SmbLogin
 import it.homecinema.tv.ui.settings.SettingsScreen
 import it.homecinema.tv.ui.settings.SourceDetailScreen
+import it.homecinema.tv.ui.settings.PlexReportPrefs
 import it.homecinema.tv.ui.settings.SourcesScreen
+import it.homecinema.tv.ui.settings.plexReporting
+import it.homecinema.tv.ui.settings.sharesAccount
 import it.homecinema.tv.ui.settings.SubtitlesScreen
 import it.homecinema.tv.ui.settings.TheIntroDbScreen
 import it.homecinema.tv.ui.settings.TmdbKeyScreen
@@ -534,7 +538,11 @@ fun FilmApp(prefill: NetworkPrefill) {
             val removed = try {
                 // Read while it is still there: it says which session is its own.
                 removedServer = (sources.source(id) as? SmbSource)?.server
-                sources.remove(id) { repo.clearById(id) }
+                sources.remove(id) {
+                    repo.clearById(id)
+                    // The same server and account would get the same id again.
+                    PlexReportPrefs.removeSource(context, id)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -759,9 +767,9 @@ fun FilmApp(prefill: NetworkPrefill) {
                         val shows = remember(lib) { CatalogMapper.shows(lib) }
                         LibraryScreen(
                             sourceName = sourceName(source),
-                            // With a local folder in use, the network still has its saved PCs.
+                            // With a local folder or a Plex server in use, the network still has its saved PCs.
                             serverName = server?.host
-                                ?: savedSources.firstNotNullOfOrNull { it.server?.host }.takeIf { source is LocalSource },
+                                ?: savedSources.firstNotNullOfOrNull { it.server?.host }.takeIf { source is LocalSource || source is PlexSource },
                             status = scanStatus,
                             lastScanMs = lib?.lastScanMs,
                             movies = movies.size,
@@ -771,6 +779,7 @@ fun FilmApp(prefill: NetworkPrefill) {
                             onLocal = { open(Screen.LocalLibrary()) },
                             onNetwork = { open(Screen.Network) },
                             onExternal = { open(Screen.ExternalDatabases) },
+                            fromPlex = source is PlexSource,
                         )
                     }
                     Screen.PlaybackSettings -> PlaybackSettingsScreen()
@@ -876,11 +885,20 @@ fun FilmApp(prefill: NetworkPrefill) {
                         } else {
                             val inUse = saved.id == currentId
                             // Read again when the library in memory changes, if it is this source's.
-                            val counts by produceState(0 to 0, saved.id, lib.takeIf { inUse }) {
+                            val counts by produceState(Triple(0, 0, 0), saved.id, lib.takeIf { inUse }) {
                                 value = withContext(Dispatchers.Default) {
                                     val library = repo.savedLibrary(saved.id)
-                                    CatalogMapper.movies(library).size to CatalogMapper.shows(library).size
+                                    Triple(
+                                        CatalogMapper.movies(library).size,
+                                        CatalogMapper.shows(library).size,
+                                        library?.leftOut ?: 0,
+                                    )
                                 }
+                            }
+                            // The guest reports nothing and has nothing stored.
+                            val reporter = (who as? Active.User)?.profile?.id
+                            var reportStored by remember(saved.id, reporter) {
+                                mutableStateOf(reporter?.let { PlexReportPrefs.get(context, saved.id, it) })
                             }
                             SourceDetailScreen(
                                 source = saved,
@@ -888,6 +906,15 @@ fun FilmApp(prefill: NetworkPrefill) {
                                 profileName = profileName(who, registry.profiles),
                                 movies = counts.first,
                                 shows = counts.second,
+                                leftOut = counts.third,
+                                reporting = plexReporting(guest = reporter == null, stored = reportStored),
+                                onReporting = { on ->
+                                    reporter?.let {
+                                        PlexReportPrefs.set(context, saved.id, it, on)
+                                        reportStored = on
+                                    }
+                                },
+                                sharedAccount = sharesAccount(saved, savedSources),
                                 scanStatus = scanStatus,
                                 useFailed = useFailedId == saved.id,
                                 removeFailed = removeFailedId == saved.id,

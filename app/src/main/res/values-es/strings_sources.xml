@@ -83,4 +83,28 @@
     <string name="drive_close">Cerrar</string>
     <string name="plex_sign_in_again">El inicio de sesión en Plex ha caducado. Vuelve a iniciar sesión.</string>
     <string name="plex_library_missing">Una biblioteca de esta fuente ya no está en el servidor.</string>
+    <string name="plex_report_row">Informar a Plex de lo que veo</string>
+    <string name="plex_report_note_on">El servidor recibe el título y el punto alcanzado por %1$s, y actualiza el estado “visto” en la cuenta de Plex vinculada a esta fuente.</string>
+    <string name="plex_report_note_off">Desactivado para %1$s: no se informa a Plex de lo que ve.</string>
+    <string name="plex_report_note_guest">Como invitado no se informa de nada a Plex.</string>
+    <plurals name="plex_left_out">
+        <item quantity="one">%1$d vídeo dividido en varios archivos no se muestra.</item>
+        <item quantity="many">%1$d vídeos divididos en varios archivos no se muestran.</item>
+        <item quantity="other">%1$d vídeos divididos en varios archivos no se muestran.</item>
+    </plurals>
+    <string name="plex_remove_access">Se eliminan la biblioteca guardada y el acceso a Plex en este dispositivo; el historial y los favoritos se conservan.</string>
+    <string name="plex_remove_files">Los archivos del servidor no se tocan.</string>
+    <string name="plex_remove_devices">Para quitar también el dispositivo de la cuenta, usa la lista de dispositivos autorizados en el sitio web de Plex.</string>
+    <string name="plex_verify_ok">Conexión correcta: las bibliotecas elegidas están disponibles.</string>
+    <string name="plex_use_title">¿Usar “%1$s” para %2$s?</string>
+    <string name="plex_use_title_guest">¿Usar “%1$s” en esta sesión?</string>
+    <string name="plex_use_body">Esta fuente está vinculada a una cuenta de Plex: %1$s verá todo lo que ve esa cuenta en las bibliotecas elegidas. No se informa a Plex de lo que ve %1$s hasta que lo actives aquí.</string>
+    <string name="plex_use_body_reporting">Esta fuente está vinculada a una cuenta de Plex: %1$s verá todo lo que ve esa cuenta en las bibliotecas elegidas. Se informa a Plex de lo que ve %1$s; puedes desactivarlo aquí.</string>
+    <string name="plex_use_body_guest">Esta fuente está vinculada a una cuenta de Plex: como invitado se ve todo lo que ve esa cuenta en las bibliotecas elegidas. Como invitado no se informa de nada a Plex.</string>
+    <string name="plex_use_confirm">Usar fuente</string>
+    <plurals name="plex_titles_read">
+        <item quantity="one">Leyendo de Plex: %1$d título</item>
+        <item quantity="many">Leyendo de Plex: %1$d títulos</item>
+        <item quantity="other">Leyendo de Plex: %1$d títulos</item>
+    </plurals>
 </resources>

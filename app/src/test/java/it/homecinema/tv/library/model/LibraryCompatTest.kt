@@ -26,6 +26,7 @@ class LibraryCompatTest {
         val lib = decode(f2Text)
         assertEquals(1, lib.version)
         assertEquals(2, lib.movies.size)
+        assertEquals(0, lib.leftOut)
 
         val movie = checkNotNull(lib.movies.first { it.key == "m:tmdb:105" }.meta)
         assertEquals(1, movie.metaSchema)

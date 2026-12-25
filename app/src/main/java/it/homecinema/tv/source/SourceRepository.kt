@@ -12,6 +12,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.json.Json
 
 /**
  * The signed-in accounts that Plex sources read with, kept apart from the registry, which holds no secret (see
@@ -60,10 +63,16 @@ interface SourceChoices {
 
 /**
  * A saved source as the screens list it. [server] carries no password (see [SourceRepository.source] for one that
- * can be used); it is null for a local folder, which is [local], and for an entry this version cannot read, which
- * can still be seen and removed.
+ * can be used); it is null for a local folder, which is [local], for a Plex server, which is [plex], and for an entry
+ * this version cannot read, which can still be seen and removed.
  */
-class SavedSource(val id: String, val type: String, val server: SmbServer?, val local: LocalSource? = null) {
+class SavedSource(
+    val id: String,
+    val type: String,
+    val server: SmbServer?,
+    val local: LocalSource? = null,
+    val plex: PlexSource? = null,
+) {
     // The server holds host and user names: they must not end up in a log.
     override fun toString() = "SavedSource($type)"
 }
@@ -208,12 +217,16 @@ class SourceRepository(
                 id = source.id,
                 type = SourceEntry.TYPE_PLEX,
                 // Strings only: a value of another kind would make earlier versions set the whole registry aside.
-                fields = mapOf(
-                    MACHINE_ID to source.machineId,
-                    ACCOUNT_ID to source.accountId,
-                    SERVER_NAME to source.serverName,
-                    SECTIONS to source.sections.sorted().joinToString(SECTION_SEPARATOR),
-                ),
+                fields = buildMap {
+                    put(MACHINE_ID, source.machineId)
+                    put(ACCOUNT_ID, source.accountId)
+                    put(SERVER_NAME, source.serverName)
+                    put(SECTIONS, source.sections.sorted().joinToString(SECTION_SEPARATOR))
+                    // A JSON array inside the string: a name may hold any character.
+                    if (source.sectionNames.isNotEmpty()) {
+                        put(SECTION_NAMES, Json.encodeToString(NAMES, source.sectionNames))
+                    }
+                },
                 addedMs = old?.addedMs ?: clock(),
             )
         }
@@ -436,6 +449,9 @@ class SourceRepository(
             accountId = entry.fields[ACCOUNT_ID]?.takeIf(String::isNotEmpty) ?: return null,
             serverName = entry.fields[SERVER_NAME].orEmpty(),
             sections = sections,
+            // Only for display: unreadable names do not make the source unusable.
+            sectionNames = entry.fields[SECTION_NAMES]
+                ?.let { runCatching { Json.decodeFromString(NAMES, it) }.getOrNull() }.orEmpty(),
         )
     }
 
@@ -466,7 +482,8 @@ class SourceRepository(
         registry = file
         _saved.value = file.sources.map { entry ->
             val local = if (entry.type == SourceEntry.TYPE_LOCAL) localOf(entry) else null
-            SavedSource(entry.id, entry.type, serverOf(entry, password = ""), local)
+            val plex = if (entry.type == SourceEntry.TYPE_PLEX) plexOf(entry) else null
+            SavedSource(entry.id, entry.type, serverOf(entry, password = ""), local, plex)
         }
     }
 
@@ -502,5 +519,7 @@ class SourceRepository(
         const val SERVER_NAME = "serverName"
         const val SECTIONS = "sections"
         const val SECTION_SEPARATOR = ","
+        const val SECTION_NAMES = "sectionNames"
+        val NAMES = ListSerializer(String.serializer())
     }
 }

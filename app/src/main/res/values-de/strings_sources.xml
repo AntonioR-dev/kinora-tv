@@ -81,4 +81,26 @@
     <string name="drive_close">Schließen</string>
     <string name="plex_sign_in_again">Die Anmeldung bei Plex ist abgelaufen. Melde dich erneut an.</string>
     <string name="plex_library_missing">Eine Mediathek dieser Quelle ist nicht mehr auf dem Server.</string>
+    <string name="plex_report_row">Gesehenes an Plex melden</string>
+    <string name="plex_report_note_on">Der Server erhält Titel und Wiedergabeposition von %1$s und aktualisiert den Status „gesehen“ im zugehörigen Konto.</string>
+    <string name="plex_report_note_off">Für %1$s ausgeschaltet: Gesehenes wird nicht an Plex gemeldet.</string>
+    <string name="plex_report_note_guest">Als Gast wird nichts an Plex gemeldet.</string>
+    <plurals name="plex_left_out">
+        <item quantity="one">%1$d auf mehrere Dateien verteiltes Video wird nicht angezeigt.</item>
+        <item quantity="other">%1$d auf mehrere Dateien verteilte Videos werden nicht angezeigt.</item>
+    </plurals>
+    <string name="plex_remove_access">Die gespeicherte Mediathek und die Plex-Anmeldung auf diesem Gerät werden gelöscht; Verlauf und Favoriten bleiben erhalten.</string>
+    <string name="plex_remove_files">Die Dateien auf dem Server bleiben unberührt.</string>
+    <string name="plex_remove_devices">Um das Gerät auch aus dem Konto zu entfernen, nutze die Liste der autorisierten Geräte auf der Plex-Website.</string>
+    <string name="plex_verify_ok">Verbindung erfolgreich: Die gewählten Mediatheken sind verfügbar.</string>
+    <string name="plex_use_title">„%1$s“ für %2$s nutzen?</string>
+    <string name="plex_use_title_guest">„%1$s“ in dieser Sitzung nutzen?</string>
+    <string name="plex_use_body">Diese Quelle ist mit einem Plex-Konto verbunden: %1$s sieht alles, was dieses Konto in den gewählten Mediatheken sieht. Was %1$s ansieht, wird nicht an Plex gemeldet, bis du es hier einschaltest.</string>
+    <string name="plex_use_body_reporting">Diese Quelle ist mit einem Plex-Konto verbunden: %1$s sieht alles, was dieses Konto in den gewählten Mediatheken sieht. Was %1$s ansieht, wird an Plex gemeldet; du kannst das hier ausschalten.</string>
+    <string name="plex_use_body_guest">Diese Quelle ist mit einem Plex-Konto verbunden: Als Gast siehst du alles, was dieses Konto in den gewählten Mediatheken sieht. Als Gast wird nichts an Plex gemeldet.</string>
+    <string name="plex_use_confirm">Quelle nutzen</string>
+    <plurals name="plex_titles_read">
+        <item quantity="one">Wird von Plex gelesen: %1$d Titel</item>
+        <item quantity="other">Wird von Plex gelesen: %1$d Titel</item>
+    </plurals>
 </resources>

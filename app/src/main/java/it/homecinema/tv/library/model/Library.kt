@@ -29,6 +29,8 @@ data class Library(
     val partialScan: Boolean = false,
     /** What the last scan was allowed to read (a `StorageAccess` name); null for sources without access levels. */
     val scanAccess: String? = null,
+    /** Videos the last reading found but cannot play, such as one split into several files. */
+    val leftOut: Int = 0,
 )
 
 @Serializable

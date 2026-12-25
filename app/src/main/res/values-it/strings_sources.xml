@@ -83,4 +83,28 @@
     <string name="drive_close">Chiudi</string>
     <string name="plex_sign_in_again">L’accesso a Plex è scaduto. Accedi di nuovo.</string>
     <string name="plex_library_missing">Una libreria di questa sorgente non è più sul server.</string>
+    <string name="plex_report_row">Segnala a Plex cosa guardo</string>
+    <string name="plex_report_note_on">Il server riceve titolo e punto raggiunto da %1$s, e aggiorna lo stato “visto” nell’account Plex collegato a questa sorgente.</string>
+    <string name="plex_report_note_off">Disattivato per %1$s: ciò che guarda non viene segnalato a Plex.</string>
+    <string name="plex_report_note_guest">Da ospite non viene segnalato nulla a Plex.</string>
+    <plurals name="plex_left_out">
+        <item quantity="one">%1$d video diviso in più file non è mostrato.</item>
+        <item quantity="many">%1$d video divisi in più file non sono mostrati.</item>
+        <item quantity="other">%1$d video divisi in più file non sono mostrati.</item>
+    </plurals>
+    <string name="plex_remove_access">La libreria salvata e l’accesso a Plex su questo dispositivo vengono eliminati; cronologia e preferiti restano.</string>
+    <string name="plex_remove_files">I file sul server non vengono toccati.</string>
+    <string name="plex_remove_devices">Per togliere il dispositivo anche dall’account, usa l’elenco dei dispositivi autorizzati sul sito di Plex.</string>
+    <string name="plex_verify_ok">Connessione riuscita: le librerie scelte sono disponibili.</string>
+    <string name="plex_use_title">Usare “%1$s” per %2$s?</string>
+    <string name="plex_use_title_guest">Usare “%1$s” in questa sessione?</string>
+    <string name="plex_use_body">Questa sorgente è collegata a un account Plex: %1$s vedrà tutto ciò che vede quell’account nelle librerie scelte. Ciò che guarda %1$s non viene segnalato a Plex, finché non lo attivi qui.</string>
+    <string name="plex_use_body_reporting">Questa sorgente è collegata a un account Plex: %1$s vedrà tutto ciò che vede quell’account nelle librerie scelte. Ciò che guarda %1$s viene segnalato a Plex; puoi disattivarlo qui.</string>
+    <string name="plex_use_body_guest">Questa sorgente è collegata a un account Plex: da ospite si vede tutto ciò che vede quell’account nelle librerie scelte. Da ospite non viene segnalato nulla a Plex.</string>
+    <string name="plex_use_confirm">Usa sorgente</string>
+    <plurals name="plex_titles_read">
+        <item quantity="one">Lettura da Plex: %1$d titolo</item>
+        <item quantity="many">Lettura da Plex: %1$d titoli</item>
+        <item quantity="other">Lettura da Plex: %1$d titoli</item>
+    </plurals>
 </resources>

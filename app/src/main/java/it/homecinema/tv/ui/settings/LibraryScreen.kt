@@ -51,6 +51,8 @@ fun LibraryScreen(
     onLocal: () -> Unit,
     onNetwork: () -> Unit,
     onExternal: () -> Unit,
+    /** The source in use is a server, which is read title by title, not folder by folder. */
+    fromPlex: Boolean = false,
 ) {
     val requesters = remember { List(5) { FocusRequester() } }
     // The row that had the last OK: Back from its screen returns to it.
@@ -91,7 +93,11 @@ fun LibraryScreen(
             )
         }
         val progress = when (status) {
-            is ScanStatus.Scanning -> stringResource(R.string.library_folders_read, status.folders)
+            is ScanStatus.Scanning -> if (fromPlex) {
+                pluralStringResource(R.plurals.plex_titles_read, status.folders, status.folders)
+            } else {
+                stringResource(R.string.library_folders_read, status.folders)
+            }
             is ScanStatus.Matching -> stringResource(R.string.status_matching, status.done, status.total)
             else -> null
         }
