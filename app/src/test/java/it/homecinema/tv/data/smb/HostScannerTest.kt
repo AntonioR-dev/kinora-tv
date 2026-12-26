@@ -27,6 +27,21 @@ class HostScannerTest {
     }
 
     @Test
+    fun `tells private addresses from the others`() {
+        for (address in listOf("10.0.0.1", "172.16.0.1", "172.31.255.254", "192.168.1.1")) {
+            assertTrue(address, HostScanner.isPrivateAddress(address))
+        }
+        val others = listOf("8.8.8.8", "127.0.0.1", "169.254.1.1", "172.15.0.1", "172.32.0.1", "192.169.1.1")
+        val malformed = listOf("10.0.0", "10.0.0.256", "10.0.0.1.2", "10.0.0.1.abc", "10..0.0.1", "fe80::1", "nas", "")
+        for (address in others + malformed) {
+            assertFalse(address, HostScanner.isPrivateAddress(address))
+        }
+        for (address in malformed) {
+            assertTrue(address, HostScanner.neighbours(address).isEmpty())
+        }
+    }
+
+    @Test
     fun `reports an open port and ignores a closed one`() {
         val loopback = InetAddress.getByName("127.0.0.1")
         val found = mutableListOf<String>()

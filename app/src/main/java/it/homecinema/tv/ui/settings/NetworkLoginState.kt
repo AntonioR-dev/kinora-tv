@@ -25,7 +25,7 @@ class LoginFields(
     var domain by mutableStateOf(domain)
     var guest by mutableStateOf(guest)
 
-    /** PC name (reverse DNS) once known; the address otherwise. */
+    /** PC name (mDNS, NetBIOS or reverse DNS) once known; null until then, and the title shows the address. */
     var label by mutableStateOf<String?>(null)
 
     /** The explorer was opened from here: when coming back, Connect gets the focus. */

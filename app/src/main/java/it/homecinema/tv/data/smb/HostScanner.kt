@@ -19,16 +19,20 @@ object HostScanner {
 
     /** The other 253 addresses of the same /24 network, only if it is a private network. */
     fun neighbours(ownAddress: String): List<String> {
-        val parts = ownAddress.split('.').mapNotNull { it.toIntOrNull() }
-        if (parts.size != 4 || parts.any { it !in 0..255 } || !isPrivate(parts)) return emptyList()
+        if (!isPrivateAddress(ownAddress)) return emptyList()
+        val parts = ownAddress.split('.').map { it.toInt() }
         val prefix = "${parts[0]}.${parts[1]}.${parts[2]}."
         return (1..254).filter { it != parts[3] }.map { prefix + it }
     }
 
-    private fun isPrivate(parts: List<Int>) =
-        parts[0] == 10 ||
+    /** Whether [address] is a dotted IPv4 address of a private network. */
+    fun isPrivateAddress(address: String): Boolean {
+        if (!isIpv4Literal(address)) return false
+        val parts = address.split('.').map { it.toInt() }
+        return parts[0] == 10 ||
             (parts[0] == 172 && parts[1] in 16..31) ||
             (parts[0] == 192 && parts[1] == 168)
+    }
 
     /**
      * Tries to connect to [hosts] in parallel. Blocking: [onFound] is called

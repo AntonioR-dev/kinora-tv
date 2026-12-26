@@ -60,6 +60,7 @@ fun NetworkScreen(
     var enteringHost by remember { mutableStateOf(false) }
     val columnState = rememberLazyListState()
     val foldersState = rememberLazyListState()
+    val hostsState = rememberLazyListState()
 
     ScreenScaffold(stringResource(R.string.network)) {
         LazyColumn(state = columnState, verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -94,18 +95,18 @@ fun NetworkScreen(
                     else -> null
                 }
                 message?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.onBackground) }
-                TileRow {
-                    items(scan.hosts.size) { index ->
+                TileRow(hostsState) {
+                    items(scan.hosts.size, key = { scan.hosts[it].address }) { index ->
                         val host = scan.hosts[index]
                         WideTile(
-                            title = host.name ?: host.address,
+                            title = host.name?.text ?: host.address,
                             subtitle = if (host.name != null) host.address else null,
                             status = stringResource(R.string.host_smb_open),
                             onClick = { onAdd(host.address) },
                         )
                     }
                     if (!scan.running) {
-                        item {
+                        item(key = "again") {
                             WideTile(
                                 title = stringResource(R.string.discovery_again),
                                 onClick = scan::rescan,
@@ -130,6 +131,11 @@ fun NetworkScreen(
                 }
             }
         }
+    }
+    // A computer added to an empty row would land left of "Search again", out of sight. Focus does not move.
+    val noHosts = scan.hosts.isEmpty()
+    LaunchedEffect(noHosts) {
+        if (!noHosts) hostsState.scrollToItem(0)
     }
     LaunchedEffect(folders.map { it.id }) {
         withFrameNanos { }

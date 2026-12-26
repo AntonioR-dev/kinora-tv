@@ -25,9 +25,13 @@ import androidx.tv.material3.Text
 import androidx.tv.material3.MaterialTheme
 import it.homecinema.tv.R
 import it.homecinema.tv.data.smb.LoginValidation
+import it.homecinema.tv.data.smb.NetBiosName
+import it.homecinema.tv.data.smb.RecentHostNames
 import it.homecinema.tv.data.smb.SmbBrowser
 import it.homecinema.tv.data.smb.SmbServer
 import it.homecinema.tv.data.smb.SmbStage
+import it.homecinema.tv.data.smb.cleanHostName
+import it.homecinema.tv.data.smb.isIpv4Literal
 import it.homecinema.tv.data.smb.smbErrorMessage
 import it.homecinema.tv.data.smb.smbLogDescription
 import it.homecinema.tv.ui.components.CheckboxRow
@@ -69,10 +73,15 @@ fun NetworkLoginScreen(
     val guestFocus = remember { FocusRequester() }
     val connectFocus = remember { FocusRequester() }
 
-    // PC name for the title; the manual entry of a name has nothing to look up.
+    // PC name for the title; the manual entry of a name has nothing to look up. Only the title changes:
+    // what is saved stays the host as it was chosen or typed.
     LaunchedEffect(fields.host) {
         if (fields.label == null && fields.host.isNotEmpty() && fields.host.all { it.isDigit() || it == '.' }) {
-            fields.label = withContext(Dispatchers.IO) { reverseName(fields.host) }
+            fields.label = RecentHostNames[fields.host]?.text
+                ?: withContext(Dispatchers.IO) {
+                    val netBios = if (isIpv4Literal(fields.host)) NetBiosName.query(fields.host) else null
+                    netBios ?: cleanHostName(reverseName(fields.host), fields.host)
+                }
         }
     }
 
