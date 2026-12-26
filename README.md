@@ -11,12 +11,12 @@
 </p>
 
 <p align="center">
-  <img alt="version" src="https://img.shields.io/badge/version-0.11.0--beta-yellow">
+  <img alt="version" src="https://img.shields.io/badge/version-0.12.0--beta-yellow">
   <img alt="platform" src="https://img.shields.io/badge/platform-Fire%20OS%207%20%2F%20Android%20TV-blue">
   <img alt="license" src="https://img.shields.io/badge/license-GPL--3.0-green">
 </p>
 
-> **Status: beta (`v0.11.0-beta`).** Kinora already plays and organises a real library every day,
+> **Status: beta (`v0.12.0-beta`).** Kinora already plays and organises a real library every day,
 > but it is an early release: several screens are unfinished and some rough edges remain.
 > See [Current limitations](#current-limitations) and the [Roadmap](#roadmap).
 
@@ -96,7 +96,7 @@ logos and video frames belong to their respective owners; artwork and metadata c
   Choices made in the player are **remembered per title** and take priority.
 - **Library** screen in Settings with the last update and a manual refresh.
 - **Subtitle style** in Settings > Audio and subtitles: style presets (Default, Large text, Classic, Outline) and size, text colour, background and edge, with a live preview. The subtitle **delay** is set during playback (±10 s) and remembered per movie and per series.
-- **About and updates** *(coming in the next release, not in `v0.11.0-beta`)*: an *About Kinora* screen with the
+- **About and updates** *(new in `v0.12.0-beta`)*: an *About Kinora* screen with the
   version, credits, the full licence texts (readable offline) and a privacy summary, and a check for a newer
   version. It runs at most once a day (it can be switched off) or when you ask. Kinora never downloads or installs
   anything: it shows the version and, with a QR code, where to get it.
@@ -140,7 +140,7 @@ with your own media and according to the Plex terms of service.
 This is a beta. Known gaps, all planned:
 
 - **Settings** are still basic: no way to hide Home rows or clear the watch history.
-- **Updates** are installed by hand; in `v0.11.0-beta` there is no check for them yet.
+- **Updates** are installed by hand: Kinora only tells you that a new version exists.
 - **Network**: the explorer lists disk shares and folders only (no files, no hidden or administrative shares) and
   shows at most 1000 folders per location. Changing the folder rescans; watched status and progress are kept for the
   titles that are recognised again (they are stored by title, not by folder).
@@ -183,7 +183,7 @@ This is a beta. Known gaps, all planned:
   TMDB key; as with any HTTPS request, the standard app User-Agent with the app name and version and your
   device's IP address are visible to the service). Turning the setting off also deletes the local cache of
   these answers.
-  Starting with the next release (not `v0.11.0-beta`), there is also **GitHub**, to see if a new version exists:
+  Since `v0.12.0-beta` there is also **GitHub**, to see if a new version exists:
   one request to `api.github.com`, automatically at most once a day (unless you turn *Check automatically* off in
   *About*) and when you press *Check for updates*. It carries no identifier and nothing about your library, profile
   or device model; GitHub sees your IP address and the app name and version.
@@ -199,7 +199,7 @@ Download the APK from the [Releases](../../releases) page or build it yourself (
 
 ```bash
 adb connect <stick-ip>:5555
-adb install -r kinora-0.11.0-beta.apk
+adb install -r kinora-0.12.0-beta.apk
 ```
 
 **To update**, install the newer APK over the current one in the same way: your data is kept. The latest release is
