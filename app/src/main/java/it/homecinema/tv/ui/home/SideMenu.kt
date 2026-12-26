@@ -4,18 +4,24 @@ package it.homecinema.tv.ui.home
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Icon
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.ListItemDefaults
+import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import it.homecinema.tv.R
@@ -39,19 +45,26 @@ enum class MenuAction(@StringRes val label: Int, @DrawableRes val icon: Int) {
 /**
  * Home menu: a [SidePanel] from the left over the screen (it goes as the last child of the full-screen
  * Box). Focus enters on the first entry; Back calls [onDismiss]; [onAction] receives the chosen
- * entry (the caller closes the panel). The PROFILE entry shows [profile] (null = guest).
+ * entry (the caller closes the panel). The PROFILE entry shows [profile] (null = guest), and ABOUT a dot when
+ * [updateAvailable].
  */
 @Composable
-internal fun SideMenu(visible: Boolean, profile: Profile?, onDismiss: () -> Unit, onAction: (MenuAction) -> Unit) {
+internal fun SideMenu(
+    visible: Boolean,
+    profile: Profile?,
+    updateAvailable: Boolean,
+    onDismiss: () -> Unit,
+    onAction: (MenuAction) -> Unit,
+) {
     SidePanel(visible = visible, fromStart = true, onDismiss = onDismiss, width = 320.dp) {
         MenuAction.entries.forEach { action ->
-            MenuEntry(action, profile, onClick = { onAction(action) })
+            MenuEntry(action, profile, dot = updateAvailable && action == MenuAction.ABOUT, onClick = { onAction(action) })
         }
     }
 }
 
 @Composable
-private fun MenuEntry(action: MenuAction, profile: Profile?, onClick: () -> Unit) {
+private fun MenuEntry(action: MenuAction, profile: Profile?, dot: Boolean, onClick: () -> Unit) {
     val isProfile = action == MenuAction.PROFILE
     val name = if (isProfile) profile?.name ?: stringResource(R.string.profiles_guest) else null
     ListItem(
@@ -74,6 +87,11 @@ private fun MenuEntry(action: MenuAction, profile: Profile?, onClick: () -> Unit
                 )
             }
         },
+        trailingContent = if (dot) {
+            { UpdateDot() }
+        } else {
+            null
+        },
         shape = ListItemDefaults.shape(shape = RoundedCornerShape(12.dp)),
         colors = ListItemDefaults.colors(
             contentColor = Light,
@@ -81,5 +99,15 @@ private fun MenuEntry(action: MenuAction, profile: Profile?, onClick: () -> Unit
             focusedContentColor = Dark,
         ),
         scale = ListItemDefaults.scale(focusedScale = 1.05f),
+    )
+}
+
+/** Marks the About entry when a newer version exists; in the content colour of the row. */
+@Composable
+private fun UpdateDot() {
+    val description = stringResource(R.string.update_dot)
+    val color = LocalContentColor.current
+    Box(
+        Modifier.size(8.dp).background(color, CircleShape).semantics { contentDescription = description },
     )
 }

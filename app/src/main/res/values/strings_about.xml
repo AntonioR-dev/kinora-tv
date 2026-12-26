@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- About, update check, credits and privacy. -->
+    <string name="about_version">Version %1$s</string>
+    <string name="about_check">Check for updates</string>
+    <string name="about_automatic">Check automatically</string>
+    <string name="about_credits">Credits and licences</string>
+    <string name="about_privacy">Privacy</string>
+    <string name="about_free_software">Free software, GPL-3.0 licence</string>
+    <string name="about_settings_row">About Kinora</string>
+    <string name="update_checking">Checking…</string>
+    <string name="update_up_to_date">Up to date</string>
+    <string name="update_available_value">%1$s available</string>
+    <string name="update_failed">Could not check. Try again later.</string>
+    <string name="update_busy">GitHub is busy. Try again later.</string>
+    <string name="update_dot">Update available</string>
+    <string name="update_installed">Installed version</string>
+    <string name="update_new">New version</string>
+    <string name="update_how">How to install it</string>
+    <string name="update_from_computer">From a computer:</string>
+    <string name="update_on_tv">On the TV: open the address in a downloader app and install the APK.</string>
+    <string name="update_keeps_data">Installing over the current version keeps your data.</string>
+    <string name="update_qr_note">The QR code opens the page on your phone: it does not install the app on the TV.</string>
+    <string name="update_page">Download page</string>
+    <string name="update_qr_description">QR code of the download page</string>
+    <string name="credits_online_service">Online service</string>
+    <string name="credit_jellyfin">Jellyfin FFmpeg decoder</string>
+    <string name="credit_okhttp">OkHttp and Okio</string>
+    <string name="credit_androidx">AndroidX and Compose</string>
+    <string name="credit_kotlin">Kotlin libraries</string>
+    <string name="credit_notices">Third-party notices</string>
+    <string name="credits_non_affiliation">Kinora is an independent project: it is not affiliated with or endorsed by Apple, Amazon, Netflix, Plex or any other company mentioned here.</string>
+    <string name="privacy_intro">No telemetry, no ads, no Kinora account. This is everything Kinora contacts:</string>
+    <string name="privacy_source_title">Your network folder or your Plex server</string>
+    <string name="privacy_source">To read the library and play your videos. Opening the network folder screen also looks for computers with file sharing on your home network. With the option on, the Plex server also receives and records what you watch and your position.</string>
+    <string name="privacy_plextv">Only if you add Plex: to sign in and find your server’s address. A random identifier created when you sign in is sent to plex.tv and to your Plex server.</string>
+    <string name="privacy_tmdb">For plots and images: it looks up the titles of your library using your key.</string>
+    <string name="privacy_introdb">To skip intros, recaps and end credits: it sends the TMDB id, the season and the episode. You can turn it off.</string>
+    <string name="privacy_github">To see if a new version exists: automatically at most once a day (you can turn it off), or when you ask. No identifier.</string>
+    <string name="privacy_footer">Each online service contacted sees your IP address and the app name and version.</string>
+
+    <!-- Product names, addresses and commands. -->
+    <string name="about_repository" translatable="false">github.com/AntonioR-dev/kinora-tv</string>
+    <string name="update_command" translatable="false">adb install -r kinora-%1$s.apk</string>
+    <string name="update_address" translatable="false">github.com/AntonioR-dev/kinora-tv\n/releases/latest</string>
+    <string name="credit_theintrodb" translatable="false">TheIntroDB</string>
+    <string name="credit_nova" translatable="false">NOVA Video Player</string>
+    <string name="credit_media3" translatable="false">AndroidX Media3</string>
+    <string name="credit_smbj" translatable="false">smbj</string>
+    <string name="credit_coil" translatable="false">Coil</string>
+    <string name="credit_protobuf" translatable="false">Protocol Buffers</string>
+    <string name="credit_bouncycastle" translatable="false">Bouncy Castle</string>
+    <string name="credit_mbassador" translatable="false">mbassador</string>
+    <string name="credit_slf4j" translatable="false">SLF4J</string>
+    <string name="credit_guava" translatable="false">Guava</string>
+    <string name="credit_inter" translatable="false">Inter</string>
+</resources>

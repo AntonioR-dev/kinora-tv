@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- About, update check, credits and privacy. -->
+    <string name="about_version">Version %1$s</string>
+    <string name="about_check">Nach Updates suchen</string>
+    <string name="about_automatic">Automatisch prüfen</string>
+    <string name="about_credits">Danksagungen und Lizenzen</string>
+    <string name="about_privacy">Datenschutz</string>
+    <string name="about_free_software">Freie Software, Lizenz GPL-3.0</string>
+    <string name="about_settings_row">Über Kinora</string>
+    <string name="update_checking">Wird geprüft…</string>
+    <string name="update_up_to_date">Aktuell</string>
+    <string name="update_available_value">%1$s verfügbar</string>
+    <string name="update_failed">Prüfung nicht möglich. Später erneut versuchen.</string>
+    <string name="update_busy">GitHub ist ausgelastet. Später erneut versuchen.</string>
+    <string name="update_dot">Update verfügbar</string>
+    <string name="update_installed">Installierte Version</string>
+    <string name="update_new">Neue Version</string>
+    <string name="update_how">So wird sie installiert</string>
+    <string name="update_from_computer">Von einem Computer:</string>
+    <string name="update_on_tv">Am Fernseher: die Adresse in einer Download-App öffnen und die APK installieren.</string>
+    <string name="update_keeps_data">Bei der Installation über die aktuelle Version bleiben die Daten erhalten.</string>
+    <string name="update_qr_note">Der QR-Code öffnet die Seite auf dem Handy: Er installiert die App nicht auf dem Fernseher.</string>
+    <string name="update_page">Download-Seite</string>
+    <string name="update_qr_description">QR-Code der Download-Seite</string>
+    <string name="credits_online_service">Onlinedienst</string>
+    <string name="credit_jellyfin">FFmpeg-Decoder von Jellyfin</string>
+    <string name="credit_okhttp">OkHttp und Okio</string>
+    <string name="credit_androidx">AndroidX und Compose</string>
+    <string name="credit_kotlin">Kotlin-Bibliotheken</string>
+    <string name="credit_notices">Hinweise zu Drittanbietern</string>
+    <string name="credits_non_affiliation">Kinora ist ein unabhängiges Projekt: Es steht in keiner Verbindung zu Apple, Amazon, Netflix, Plex oder anderen hier genannten Unternehmen und wird von ihnen nicht unterstützt.</string>
+    <string name="privacy_intro">Keine Telemetrie, keine Werbung, kein Kinora-Konto. Das ist alles, womit Kinora Verbindung aufnimmt:</string>
+    <string name="privacy_source_title">Deine Netzwerkfreigabe oder dein Plex-Server</string>
+    <string name="privacy_source">Um die Bibliothek zu lesen und Videos abzuspielen. Beim Öffnen der Netzwerkordner-Ansicht werden auch Computer mit Dateifreigabe im Heimnetz gesucht. Ist die Option aktiv, erhält und speichert der Plex-Server, was du ansiehst, und deine Position.</string>
+    <string name="privacy_plextv">Nur wenn du Plex hinzufügst: zur Anmeldung und um die Adresse des Servers zu finden. Eine bei der Anmeldung zufällig erzeugte Kennung wird an plex.tv und an deinen Plex-Server gesendet.</string>
+    <string name="privacy_tmdb">Für Handlungen und Bilder: sucht die Titel deiner Bibliothek mit deinem Schlüssel.</string>
+    <string name="privacy_introdb">Zum Überspringen von Intros, Rückblicken und Abspann: sendet die TMDB-ID, Staffel und Folge. Abschaltbar.</string>
+    <string name="privacy_github">Um zu erfahren, ob es eine neue Version gibt: automatisch höchstens einmal am Tag (abschaltbar) oder wenn du es verlangst. Ohne Kennung.</string>
+    <string name="privacy_footer">Jeder kontaktierte Onlinedienst sieht deine IP-Adresse sowie Name und Version der App.</string>
+</resources>

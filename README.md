@@ -96,6 +96,10 @@ logos and video frames belong to their respective owners; artwork and metadata c
   Choices made in the player are **remembered per title** and take priority.
 - **Library** screen in Settings with the last update and a manual refresh.
 - **Subtitle style** in Settings > Audio and subtitles: style presets (Default, Large text, Classic, Outline) and size, text colour, background and edge, with a live preview. The subtitle **delay** is set during playback (±10 s) and remembered per movie and per series.
+- **About and updates** *(coming in the next release, not in `v0.11.0-beta`)*: an *About Kinora* screen with the
+  version, credits, the full licence texts (readable offline) and a privacy summary, and a check for a newer
+  version. It runs at most once a day (it can be switched off) or when you ask. Kinora never downloads or installs
+  anything: it shows the version and, with a QR code, where to get it.
 - Short logo animation at launch (about 4 s, not skippable), can be turned off in Settings.
 - Resilient SMB streaming: tuned read-ahead for high-bitrate files, recovery from dropped connections,
   and the decoder is released when the app goes to the background.
@@ -135,7 +139,8 @@ with your own media and according to the Plex terms of service.
 
 This is a beta. Known gaps, all planned:
 
-- **Settings** are still basic: no way to hide Home rows, clear the watch history or check for updates.
+- **Settings** are still basic: no way to hide Home rows or clear the watch history.
+- **Updates** are installed by hand; in `v0.11.0-beta` there is no check for them yet.
 - **Network**: the explorer lists disk shares and folders only (no files, no hidden or administrative shares) and
   shows at most 1000 folders per location. Changing the folder rescans; watched status and progress are kept for the
   titles that are recognised again (they are stored by title, not by folder).
@@ -169,13 +174,19 @@ This is a beta. Known gaps, all planned:
   verified.
 - Some rough edges: poster-cropped tiles can still show the title twice when TMDB has no poster without
   text for that title, and always on collection tiles (TMDB has no textless poster for collections).
-- No telemetry, no ads and no Kinora account. The only network traffic besides your SMB share is to TMDB
+- No telemetry, no ads and no Kinora account. Besides your SMB share (and, when you open the network folder screen, a
+  search of your home network for computers with file sharing), the only network traffic is to TMDB
   (metadata and images); if you add a Plex source, to `plex.tv` (sign-in and server address) and to your Plex server
-  (library, video and, where enabled, what you watch); and, unless you turn it off in Settings, to TheIntroDB for skip intro / recap and end-credits times
+  (library and video; where enabled, the server also receives and records what you watch and your position), both of
+  which receive a random identifier created when you sign in; and, unless you turn it off in Settings, to TheIntroDB for skip intro / recap and end-credits times
   (the request carries the show's TMDB id plus the season and episode number: no duration, no account and no
   TMDB key; as with any HTTPS request, the standard app User-Agent with the app name and version and your
   device's IP address are visible to the service). Turning the setting off also deletes the local cache of
   these answers.
+  Starting with the next release (not `v0.11.0-beta`), there is also **GitHub**, to see if a new version exists:
+  one request to `api.github.com`, automatically at most once a day (unless you turn *Check automatically* off in
+  *About*) and when you press *Check for updates*. It carries no identifier and nothing about your library, profile
+  or device model; GitHub sees your IP address and the app name and version.
 
 ## Getting started
 
@@ -184,12 +195,16 @@ Follow [docs/WINDOWS_AND_FIRE_TV_SETUP.md](docs/WINDOWS_AND_FIRE_TV_SETUP.md) (s
 enabling ADB debugging on the stick).
 
 ### 2. Install
-Download the APK from the [Releases](../../releases) page (when available) or build it yourself (below), then:
+Download the APK from the [Releases](../../releases) page or build it yourself (below), then:
 
 ```bash
 adb connect <stick-ip>:5555
 adb install -r kinora-0.11.0-beta.apk
 ```
+
+**To update**, install the newer APK over the current one in the same way: your data is kept. The latest release is
+always at <https://github.com/AntonioR-dev/kinora-tv/releases/latest>; on the TV you can also open that address in
+a downloader app and install the APK.
 
 ### 3. Add your TMDB key
 On first launch, create a profile (or continue as Guest).
@@ -247,6 +262,9 @@ Kinora stands on the shoulders of many open-source projects. Thank you!
 - **[OkHttp](https://square.github.io/okhttp/)**, **kotlinx.serialization**, **kotlinx.coroutines**,
   **Jetpack Compose** and **Compose for TV (`androidx.tv:tv-material`)** (Apache-2.0).
 - **[Inter](https://rsms.me/inter/)** typeface by Rasmus Andersson (SIL Open Font License 1.1).
+- **[Bouncy Castle](https://www.bouncycastle.org)**, **[mbassador](https://github.com/bennidi/mbassador)** and
+  **[SLF4J](https://www.slf4j.org)** (MIT), **Protocol Buffers** (BSD 3-Clause), **Guava** and **Accompanist**
+  (Apache-2.0), used by the libraries above.
 - Icons are original, drawn in the spirit of Google's
   [Material Symbols](https://github.com/google/material-design-icons) (Apache-2.0).
 - **[TMDB](https://www.themoviedb.org/)** — all metadata and artwork.
@@ -260,7 +278,7 @@ affiliated with or endorsed by Apple, Amazon, Netflix, Plex or any other company
 ## License
 
 Kinora is released under the **GNU General Public License v3.0** — see [LICENSE](LICENSE). Third-party notices are
-in [NOTICE](NOTICE); the full texts of the Apache-2.0 and OFL licenses are in [docs/licenses](docs/licenses).
+in [NOTICE](NOTICE); the full texts of the other licences are in [docs/licenses](docs/licenses).
 
 ## Project documents
 

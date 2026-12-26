@@ -1,9 +1,14 @@
 Kinora
 Credits and third-party notices
 
-Kinora is a media player for Fire TV / Android TV that plays video files from a
-Windows (SMB) share. This file lists the third-party code, components, fonts and
-services it uses or draws on, with their licenses. License texts are in docs/licenses/.
+Kinora is a media player for Fire TV / Android TV that plays video files from an
+SMB share, a Plex server or the device itself. It is free software under the GNU
+General Public License version 3.0 (file LICENSE). Source code:
+https://github.com/AntonioR-dev/kinora-tv
+
+This file lists the third-party code, components, fonts and services it uses or
+draws on, with their licenses. License texts are in docs/licenses/. In the app the
+same texts are under About > Credits and licences.
 
 
 1. Code derived from NOVA Video Player (Apache License 2.0)
@@ -34,16 +39,41 @@ Dependency: org.jellyfin.media3:media3-ffmpeg-decoder 1.9.0+1
 (https://github.com/jellyfin/jellyfin-androidx-media).
 License: GPL-3.0, as declared in its POM file. It contains FFmpeg and the
 decoder_ffmpeg module of AndroidX Media3 (Apache License 2.0).
-This must be re-evaluated before any distribution of the app: the GPL imposes
-obligations regarding source code.
+Because of it the whole app is distributed under the GPL-3.0, with its source code
+available at the address above.
 
 
-3. Fonts
+3. Libraries
+------------
+Apache License 2.0 (docs/licenses/Apache-2.0.txt):
+- AndroidX libraries, including Media3 / ExoPlayer, Jetpack Compose, Compose for TV
+  (tv-material), DataStore and Lifecycle (https://developer.android.com/jetpack)
+- smbj and asn-one (https://github.com/hierynomus/smbj)
+- OkHttp and Okio (https://square.github.io/okhttp/)
+- Coil (https://coil-kt.github.io/coil/)
+- Accompanist drawable painter (https://github.com/google/accompanist)
+- Kotlin standard library, kotlinx.coroutines, kotlinx.serialization, atomicfu and
+  JetBrains annotations (https://github.com/Kotlin)
+- Guava (https://github.com/google/guava) and JSpecify (https://jspecify.dev)
+
+MIT License:
+- Bouncy Castle (https://www.bouncycastle.org), docs/licenses/BouncyCastle-MIT.txt
+- mbassador (https://github.com/bennidi/mbassador), docs/licenses/mbassador-MIT.txt
+- SLF4J (https://www.slf4j.org), docs/licenses/slf4j-MIT.txt
+
+BSD 3-Clause License:
+- Protocol Buffers, as repackaged by AndroidX DataStore, docs/licenses/protobuf-BSD-3.txt
+
+OkHttp includes the Public Suffix List (https://publicsuffix.org), which is subject
+to the Mozilla Public License 2.0 (https://mozilla.org/MPL/2.0/).
+
+
+4. Fonts
 --------
 - Inter: SIL Open Font License 1.1 (docs/licenses/Inter-OFL.txt).
 
 
-4. Icons
+5. Icons
 --------
 The icons in app/src/main/res/drawable/ic_*.xml were drawn for this project (simple
 geometric shapes), inspired by the style of Google's Material Symbols Rounded
@@ -51,11 +81,17 @@ geometric shapes), inspired by the style of Google's Material Symbols Rounded
 no paths copied from that project.
 
 
-5. TMDB
--------
+6. Online services
+------------------
 Movie and TV metadata and images are provided through the TMDB API.
 This product uses the TMDB API but is not endorsed or certified by TMDB.
 
 API key: the distributed (release) build contains no TMDB key. Users enter their own
 key in Settings. Debug and profile test builds use a development key read from
 local.properties, which is never committed to the repository.
+
+Skip intro / recap and end credits times come from the community database
+TheIntroDB (https://theintrodb.org).
+
+Kinora is an independent project: it is not affiliated with or endorsed by Apple,
+Amazon, Netflix, Plex or any other company.

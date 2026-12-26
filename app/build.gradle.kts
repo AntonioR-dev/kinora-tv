@@ -1,4 +1,5 @@
 import java.util.Properties
+import javax.inject.Inject
 
 plugins {
     alias(libs.plugins.android.application)
@@ -68,6 +69,40 @@ android {
             matchingFallbacks += "release"
             buildConfigField("String", "TMDB_API_KEY", testTmdbKey) // replaces the empty value copied from release
         }
+    }
+}
+
+// The licence texts shown in the app (About > Credits and licences) are copied into the assets from the files of
+// the repository, so that each text has a single source.
+abstract class BundleLicenses : DefaultTask() {
+    @get:InputFile abstract val license: RegularFileProperty
+    @get:InputFile abstract val notice: RegularFileProperty
+    @get:InputDirectory abstract val texts: DirectoryProperty
+    @get:OutputDirectory abstract val assets: DirectoryProperty
+    @get:Inject abstract val files: FileSystemOperations
+
+    @TaskAction
+    fun copy() {
+        files.sync {
+            into(assets)
+            into("licenses") {
+                from(texts)
+                from(license) { rename { "GPL-3.0.txt" } }
+                from(notice) { rename { "NOTICE.txt" } }
+            }
+        }
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        val name = "bundle${variant.name.replaceFirstChar { it.uppercase() }}Licenses"
+        val bundle = tasks.register<BundleLicenses>(name) {
+            license.set(rootProject.layout.projectDirectory.file("LICENSE"))
+            notice.set(rootProject.layout.projectDirectory.file("NOTICE"))
+            texts.set(rootProject.layout.projectDirectory.dir("docs/licenses"))
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(bundle, BundleLicenses::assets)
     }
 }
 

@@ -147,6 +147,20 @@ import it.homecinema.tv.user.model.MediaRef
 import it.homecinema.tv.user.model.UserMediaType
 import it.homecinema.tv.user.model.UserState
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.delay
+import it.homecinema.tv.update.UpdateStatus
+import it.homecinema.tv.update.UpdateGraph
+import it.homecinema.tv.ui.settings.UpdateInfoScreen
+import it.homecinema.tv.ui.settings.PrivacyScreen
+import it.homecinema.tv.ui.settings.LicenseTextScreen
+import it.homecinema.tv.ui.settings.CreditsScreen
+import it.homecinema.tv.ui.settings.AboutScreen
+import it.homecinema.tv.BuildConfig
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
@@ -157,8 +171,17 @@ import it.homecinema.tv.data.plex.PlexPlayFailure
 import it.homecinema.tv.data.plex.plexRatingKeys
 import it.homecinema.tv.data.plex.plexRefsToMark
 
+/** How long after Home is ready the automatic update check starts. */
+private const val AUTOMATIC_CHECK_DELAY_MS = 30_000L
+
 private sealed interface Screen {
     data object Home : Screen
+    data object About : Screen
+    data object UpdateInfo : Screen
+    data object Credits : Screen
+    /** The licence text of the credit [id]. */
+    data class LicenseText(val id: String) : Screen
+    data object Privacy : Screen
     data object Profiles : Screen
     data object ProfileCreate : Screen
     /** Always the profile in use: the only one that can be edited. */
@@ -219,6 +242,11 @@ private sealed interface Screen {
 /** Key of a screen's saved state (rememberSaveable) in the [androidx.compose.runtime.saveable.SaveableStateHolder]. */
 private fun screenKeyOf(screen: Screen): String = when (screen) {
     Screen.Home -> "home"
+    Screen.About -> "about"
+    Screen.UpdateInfo -> "updateInfo"
+    Screen.Credits -> "credits"
+    is Screen.LicenseText -> "license:${screen.id}"
+    Screen.Privacy -> "privacy"
     Screen.Profiles -> "profiles"
     Screen.ProfileCreate -> "profileCreate"
     Screen.ProfileEdit -> "profileEdit"
@@ -338,6 +366,22 @@ fun FilmApp(prefill: NetworkPrefill) {
         if (ready && selected) {
             // Unknown (the registry could not be read) is not "no folder": the library is left as it is.
             (sources.resolve() as? CurrentSource.Known)?.let { repo.activate(it.source) }
+        }
+    }
+
+    val updates = remember { UpdateGraph.checker(context) }
+    val update by updates.state.collectAsState()
+    val availableVersion = (update.status as? UpdateStatus.Available)?.version
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+
+    // The automatic check: once Kinora is in front with someone chosen, late enough not to compete with the
+    // library, and never while a video plays. Whether it is due is up to the checker.
+    LaunchedEffect(navKey, ready, selected) {
+        if (!ready || !selected) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            delay(AUTOMATIC_CHECK_DELAY_MS)
+            snapshotFlow { stack.lastOrNull() }.first { it !is Screen.Playback && it !is Screen.SpeedTest }
+            updates.checkAutomatically(releaseBuild = BuildConfig.BUILD_TYPE == "release")
         }
     }
 
@@ -796,13 +840,15 @@ fun FilmApp(prefill: NetworkPrefill) {
                             },
                             onOpenCollection = { open(Screen.CollectionGrid(it)) },
                             onResume = { c -> resume(c, lib, user, fmt, ::open, ::play) },
+                            updateAvailable = availableVersion != null,
                             onMenuAction = { action ->
                                 when (action) {
                                     MenuAction.REFRESH -> source?.let { repo.refresh(it, force = true) }
                                     MenuAction.NETWORK -> open(Screen.Network)
                                     MenuAction.SETTINGS -> open(Screen.Settings)
                                     // The profile entry opens the switcher inside Home.
-                                    MenuAction.PROFILE, MenuAction.ABOUT -> Unit // About: in F7
+                                    MenuAction.ABOUT -> open(Screen.About)
+                                    MenuAction.PROFILE -> Unit
                                 }
                             },
                         )
@@ -884,7 +930,27 @@ fun FilmApp(prefill: NetworkPrefill) {
                         onPlayback = { open(Screen.PlaybackSettings) },
                         onLanguage = { open(Screen.Language) },
                         onLibrary = { open(Screen.LibrarySettings) },
+                        availableVersion = availableVersion,
+                        onAbout = { open(Screen.About) },
                     )
+                    Screen.About -> AboutScreen(
+                        onOpen = updates::forgetFailure,
+                        update = update,
+                        onCheck = updates::checkNow,
+                        onUpdateAvailable = { open(Screen.UpdateInfo) },
+                        onAutomatic = updates::setAutomatic,
+                        onCredits = { open(Screen.Credits) },
+                        onPrivacy = { open(Screen.Privacy) },
+                    )
+                    Screen.UpdateInfo -> if (availableVersion != null) {
+                        UpdateInfoScreen(availableVersion)
+                    } else {
+                        // Nothing to offer any more: go back, outside the composition.
+                        LaunchedEffect(screen) { if (stack.lastOrNull() == screen) pop() }
+                    }
+                    Screen.Credits -> CreditsScreen(onOpen = { open(Screen.LicenseText(it)) })
+                    is Screen.LicenseText -> LicenseTextScreen(screen.id)
+                    Screen.Privacy -> PrivacyScreen()
                     Screen.LibrarySettings -> {
                         val shows = remember(lib) { CatalogMapper.shows(lib) }
                         LibraryScreen(

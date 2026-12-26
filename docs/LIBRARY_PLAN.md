@@ -62,7 +62,7 @@ data class SmbEntry(val name: String, val path: String, val isFolder: Boolean, v
 
 Creates:
 `FilmApplication.kt`: `class FilmApplication : Application(), SingletonImageLoader.Factory`; ImageLoader: network `OkHttpNetworkFetcherFactory(callFactory = { HttpClients.okHttp })`, memory `maxSizePercent(context, 0.15)`, disk `cacheDir/images` 250 MB, `crossfade(true)`.
-`data/net/HttpClients.kt`: `object HttpClients { val okHttp: OkHttpClient }` connect 10 s, read 20 s, User-Agent `Film/<versionName> (Android TV)`, no logging interceptor.
+`data/net/HttpClients.kt`: `object HttpClients { val okHttp: OkHttpClient }` connect 10 s, read 20 s, User-Agent `Kinora/<versionName> (Android TV)`, no logging interceptor.
 
 `library/model/Scan.kt`:
 ```kotlin

@@ -114,6 +114,7 @@ fun HomeScreen(
     onAddProfile: () -> Unit,
     onProfileSettings: () -> Unit,
     favoriteShowKeys: Set<String> = emptySet(),
+    updateAvailable: Boolean = false,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -473,6 +474,7 @@ fun HomeScreen(
         SideMenu(
             visible = menuOpen,
             profile = profile,
+            updateAvailable = updateAvailable,
             onDismiss = { closeMenu() },
             onAction = { action ->
                 if (action == MenuAction.PROFILE) {

@@ -874,6 +874,11 @@ User decisions after trying it on the stick: "put everything together and crop t
 - *TheIntroDB*: one toggle row "Skip intro and recap" (On/Off, focused first; turning it off clears the cached answers), then the privacy note and a short description of the service, both in small text at 60% opacity, 16 dp horizontal padding.
 - After a language change the activity is recreated and the app reopens on the top-level Settings.
 - *Subtitles*: five rows (Style, Size, Text color, Background, Text edge) in a 420 dp column on the left, a live preview card on the right (see "Subtitle options (Dec 2026)"). OK on a row moves to the next value, wrapping around, and saves at once.
+- The Settings rows scroll under the title. The last one, *About Kinora*, shows the installed version, or "X available" when a newer one exists; the side menu's *About* entry opens the same screen and then carries an 8 dp dot.
+- *About* (no scrolling): the mark (80 dp), name and version; rows *Check for updates* (value = state; OK checks, or opens *Update available*), *Check automatically* (On/Off), *Credits and licences*, *Privacy*; at the bottom the licence and the repository address as plain text.
+- *Update available*: on the left installed and new version, the two ways to install and two notes; on the right the QR code on a white 224 dp card with the address. Nothing takes focus. No download, no pop-up.
+- *Credits and licences*: TMDB logo and notice, one row per component (value = licence), then the non-affiliation sentence. The list scrolls to its ends when the first or last row is focused. OK opens the licence text.
+- *Licence text* and *Privacy*: plain text in one focused container; Up/Down scroll by 80% of its height.
 
 ## Show detail screen: top-right buttons and pages
 - **Page A**: logo, data row, overview, season tabs and episode row. **Page B** (down from the episodes, a slide of a literal 224 dp) is **the cast only**.
