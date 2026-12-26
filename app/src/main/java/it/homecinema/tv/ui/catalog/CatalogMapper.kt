@@ -22,8 +22,6 @@ import kotlin.random.Random
  * files or changed keys.
  */
 object CatalogMapper {
-    /** Items per row on Home (Movies, TV Shows). */
-    const val HOME_ROW_LIMIT = 20
     const val CONTINUE_LIMIT = 20
     const val HERO_POOL_SIZE = 10
     const val HERO_RECENT = 5
@@ -50,8 +48,8 @@ object CatalogMapper {
 
         return HomeModel(
             continueWatching = continueWatching(lib, user, lookup, fmt),
-            movies = recent(movies, HOME_ROW_LIMIT),
-            shows = recent(shows, HOME_ROW_LIMIT),
+            movies = recent(movies),
+            shows = recent(shows),
             favorites = favorites,
             heroPool = heroPool(all, favorites, nowMs),
         )
@@ -225,8 +223,7 @@ object CatalogMapper {
         distinctBy { it.key }.sortedWith(compareBy({ it.sortKey }, { it.key }))
 
     /** The most recent by date added; ties keep the alphabetical order. */
-    private fun recent(items: List<CatalogItem>, limit: Int): List<CatalogItem> =
-        items.sortedByDescending { it.addedMs }.take(limit)
+    private fun recent(items: List<CatalogItem>): List<CatalogItem> = items.sortedByDescending { it.addedMs }
 
     private fun castOf(cast: List<CastMember>?): List<CastUi> = cast.orEmpty()
         .filter { it.name.isNotBlank() }

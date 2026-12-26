@@ -190,11 +190,12 @@ class CatalogMapperTest {
 
     // --- Home ---
 
-    @Test fun movieAndShowRowsHoldTheMostRecent() {
+    @Test fun movieAndShowRowsHoldEveryTitleMostRecentFirst() {
         val movies = (1..25).map { movie("m:$it", "Movie $it", added = it.toLong()) }
         val home = CatalogMapper.home(lib(movies = movies), UserState(), now, EN_FORMATS)
-        assertEquals(20, home.movies.size)
+        assertEquals(25, home.movies.size)
         assertEquals("m:25", home.movies.first().key)
+        assertEquals("m:1", home.movies.last().key)
     }
 
     @Test fun favoritesAreOrderedByDescendingDate() {
