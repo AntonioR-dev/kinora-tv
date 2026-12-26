@@ -1,7 +1,10 @@
 package it.homecinema.tv.ui.settings
 
 import it.homecinema.tv.data.smb.SmbServer
+import it.homecinema.tv.source.PlexSource
 import it.homecinema.tv.source.SavedSource
+import it.homecinema.tv.source.ServerSource
+import it.homecinema.tv.source.ServerType
 
 /** Labels and focus of the source screens (tested on the JVM). */
 
@@ -18,12 +21,13 @@ fun sourceLabel(server: SmbServer): String = "${folderName(server)} · ${server.
 
 /**
  * Row of the source list that gets the focus: the one that was opened (coming back), else the source in use,
- * else the first. [ids].size is the "Add local folder" row, then "Add network folder" and "Add Plex".
+ * else the first. [ids].size is the "Add local folder" row, then "Add network folder" and one for each [ServerType].
  */
 fun sourceListFocus(ids: List<String>, openedId: String?, currentId: String?): Int {
     if (openedId == ADD_LOCAL) return ids.size
     if (openedId == ADD_SOURCE) return ids.size + 1
-    if (openedId == ADD_PLEX) return ids.size + 2
+    val server = ServerType.entries.indexOfFirst { addServerRow(it) == openedId }
+    if (server >= 0) return ids.size + 2 + server
     val opened = ids.indexOf(openedId)
     if (opened >= 0) return opened
     val current = ids.indexOf(currentId)
@@ -71,14 +75,16 @@ fun loginStart(
 /** Stand for the "Add" rows in [sourceListFocus]; no source id looks like these. */
 const val ADD_SOURCE = "+"
 const val ADD_LOCAL = "+local"
-const val ADD_PLEX = "+plex"
+
+/** As [ADD_SOURCE], for the row that adds a server of [type]. */
+fun addServerRow(type: ServerType): String = "+" + type.entryType
 
 /** The rows of a source's page, in the order they are shown. */
 enum class SourceAction { USE, SIGN_IN, LIBRARIES, CHANGE_FOLDER, REPORT, VERIFY, REMOVE, OPEN }
 
 /**
  * [usable]: this version can read the entry. The guest cannot remove. [browsable]: reached from the Network
- * screen, for the source in use, whose folder can then be opened. [plex]: a server, which has no folder to change;
+ * screen, for the source in use, whose folder can then be opened. [server]: a server, which has no folder to change;
  * its libraries can be chosen, and it can be told what is watched and signed in to again ([signInExpired]), never
  * by the guest.
  */
@@ -86,15 +92,15 @@ fun sourceActions(
     usable: Boolean,
     guest: Boolean,
     browsable: Boolean,
-    plex: Boolean = false,
+    server: ServerType? = null,
     signInExpired: Boolean = false,
 ): List<SourceAction> = buildList {
     if (usable) {
         add(SourceAction.USE)
-        if (plex && !guest && signInExpired) add(SourceAction.SIGN_IN)
-        if (plex && !guest) add(SourceAction.LIBRARIES)
-        if (!plex) add(SourceAction.CHANGE_FOLDER)
-        if (plex && !guest) add(SourceAction.REPORT)
+        if (server != null && !guest && signInExpired) add(SourceAction.SIGN_IN)
+        if (server != null && !guest) add(SourceAction.LIBRARIES)
+        if (server == null) add(SourceAction.CHANGE_FOLDER)
+        if (server != null && !guest) add(SourceAction.REPORT)
         add(SourceAction.VERIFY)
     }
     if (!guest) add(SourceAction.REMOVE)
@@ -111,26 +117,33 @@ fun sourceActionFocus(actions: List<SourceAction>, inUse: Boolean, last: SourceA
     else -> actions.firstOrNull { !(inUse && it == SourceAction.USE) }
 }
 
-/** What the notice before taking a Plex source says about reporting. */
-enum class PlexUseNotice { GUEST, REPORTING, NOT_REPORTING }
+/** What the notice before taking a source on a server says about reporting. */
+enum class UseNotice { GUEST, REPORTING, NOT_REPORTING }
 
-fun plexUseNotice(guest: Boolean, reporting: Boolean): PlexUseNotice = when {
-    guest -> PlexUseNotice.GUEST
-    reporting -> PlexUseNotice.REPORTING
-    else -> PlexUseNotice.NOT_REPORTING
+fun useNotice(guest: Boolean, reporting: Boolean): UseNotice = when {
+    guest -> UseNotice.GUEST
+    reporting -> UseNotice.REPORTING
+    else -> UseNotice.NOT_REPORTING
 }
 
-/** A Plex server in one line: the word "Plex", then the chosen libraries if their names are known. */
-fun plexLine(sectionNames: List<String>): String =
-    if (sectionNames.isEmpty()) "Plex" else "Plex  ·  " + sectionNames.joinToString(", ")
+/** A server in one line: the product's name, then the chosen libraries if their names are known. */
+fun serverLine(type: ServerType, sectionNames: List<String>): String =
+    if (sectionNames.isEmpty()) type.label else type.label + "  ·  " + sectionNames.joinToString(", ")
 
-/** The name of a Plex source. */
-fun plexName(serverName: String): String = serverName.ifBlank { "Plex" }
+/** The name of a source on a server. */
+fun serverTitle(source: ServerSource): String = source.serverName.ifBlank { source.type.label }
+
+/** The name of a Plex source, or of a Plex server. */
+fun plexName(serverName: String): String = serverName.ifBlank { ServerType.PLEX.label }
 
 /** True if another saved source signs in with the account of [source]: removing [source] keeps the sign-in. */
 fun sharesAccount(source: SavedSource, saved: List<SavedSource>): Boolean {
-    val account = source.plex?.accountId ?: return false
-    return saved.any { it.id != source.id && it.plex?.accountId == account }
+    val account = accountOf(source.remote ?: return false)
+    return saved.any { other -> other.id != source.id && other.remote?.let(::accountOf) == account }
+}
+
+private fun accountOf(source: ServerSource): Pair<ServerType, String> = when (source) {
+    is PlexSource -> source.type to source.accountId
 }
 
 /**

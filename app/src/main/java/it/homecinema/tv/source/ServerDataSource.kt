@@ -10,17 +10,17 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.BaseDataSource
 import androidx.media3.datasource.DataSourceException
 import androidx.media3.datasource.DataSpec
-import it.homecinema.tv.data.plex.PlexFileReader
-import it.homecinema.tv.data.plex.PlexReadException
+import it.homecinema.tv.data.server.RangeReader
+import it.homecinema.tv.data.server.RangeReadException
 import java.io.InterruptedIOException
 
 /**
- * Lets ExoPlayer read a file of a Plex server. The address is not in the [DataSpec], and failures carry a code
+ * Lets ExoPlayer read a file of a server. The address is not in the [DataSpec], and failures carry a code
  * only, with no message and no cause: ExoPlayer logs them.
  */
-class PlexDataSource(private val reader: PlexFileReader) : BaseDataSource(true) {
+class ServerDataSource(private val reader: RangeReader) : BaseDataSource(true) {
     private var uri: Uri? = null
-    private var range: PlexFileReader.Range? = null
+    private var range: RangeReader.Range? = null
     private var opened = false
 
     override fun open(dataSpec: DataSpec): Long {
@@ -57,14 +57,14 @@ class PlexDataSource(private val reader: PlexFileReader) : BaseDataSource(true) 
         block()
     } catch (e: InterruptedIOException) {
         throw e
-    } catch (e: PlexReadException) {
+    } catch (e: RangeReadException) {
         throw DataSourceException(
             when (e.reason) {
-                PlexReadException.Reason.NETWORK -> PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED
-                PlexReadException.Reason.UNAUTHORIZED -> PlaybackException.ERROR_CODE_IO_NO_PERMISSION
-                PlexReadException.Reason.GONE -> PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND
-                PlexReadException.Reason.OUT_OF_RANGE -> PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE
-                PlexReadException.Reason.OTHER -> PlaybackException.ERROR_CODE_IO_UNSPECIFIED
+                RangeReadException.Reason.NETWORK -> PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED
+                RangeReadException.Reason.UNAUTHORIZED -> PlaybackException.ERROR_CODE_IO_NO_PERMISSION
+                RangeReadException.Reason.GONE -> PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND
+                RangeReadException.Reason.OUT_OF_RANGE -> PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE
+                RangeReadException.Reason.OTHER -> PlaybackException.ERROR_CODE_IO_UNSPECIFIED
             },
         )
     } catch (e: Exception) {

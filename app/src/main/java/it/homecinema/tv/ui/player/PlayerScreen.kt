@@ -50,9 +50,9 @@ import androidx.media3.exoplayer.source.LoadEventInfo
 import androidx.media3.exoplayer.source.MediaLoadData
 import androidx.media3.ui.PlayerView
 import it.homecinema.tv.R
-import it.homecinema.tv.data.plex.PlaybackReport
-import it.homecinema.tv.data.plex.PlexState
-import it.homecinema.tv.data.plex.plexStateOf
+import it.homecinema.tv.data.server.PlaybackReport
+import it.homecinema.tv.data.server.ReportState
+import it.homecinema.tv.data.server.reportStateOf
 import it.homecinema.tv.segments.Chapter
 import it.homecinema.tv.segments.ChapterRanges
 import it.homecinema.tv.segments.CreditsMark
@@ -261,7 +261,7 @@ fun PlayerScreen(
     }
 
     /** Tells the server the state the player is in, or [state]. */
-    fun reportState(state: PlexState? = plexStateOf(player.playbackState, player.isPlaying, player.playWhenReady)) {
+    fun reportState(state: ReportState? = reportStateOf(player.playbackState, player.isPlaying, player.playWhenReady)) {
         val to = reporting ?: return
         if (state == null) return
         val (position, duration) = reportable(player.currentPosition) ?: return
@@ -385,7 +385,7 @@ fun PlayerScreen(
                 val namesPlace = isRemoved != null || media.serverLost != null
                 Log.e(TAG, "player error ${playbackError.errorCodeName}", playbackError.takeIf { !namesPlace })
                 error = playbackError.errorCodeName
-                reportState(PlexState.STOPPED)
+                reportState(ReportState.STOPPED)
             }
 
             override fun onEvents(player: Player, events: Player.Events) {
@@ -492,7 +492,7 @@ fun PlayerScreen(
             override fun onStop(owner: LifecycleOwner) {
                 player.pause()
                 reportProgress()
-                reportState(PlexState.STOPPED)
+                reportState(ReportState.STOPPED)
                 // In the background decoders, the SMB file and memory are released; stop() keeps position and tracks.
                 Log.i(TAG, "player stop on background pos=${player.currentPosition}")
                 player.stop()
@@ -569,7 +569,7 @@ fun PlayerScreen(
             activity.lifecycle.removeObserver(observer)
             player.removeListener(listener)
             reportProgress()
-            reportState(PlexState.STOPPED)
+            reportState(ReportState.STOPPED)
             if (driveGone) saveNowCallback()
             val saved = savedPosition(
                 hasHistory = progressCallback != null,

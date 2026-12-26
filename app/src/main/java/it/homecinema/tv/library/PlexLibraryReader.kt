@@ -17,7 +17,6 @@ import it.homecinema.tv.source.LibrarySource
 import it.homecinema.tv.source.PlexSource
 import it.homecinema.tv.source.SourceProblem
 import it.homecinema.tv.source.SourceUnavailable
-import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -95,7 +94,7 @@ class PlexLibraryReader(
                 if (type == MOVIE) readMovies(key) else readShows(key)
             }
             if (lost * 2 > examined) bad()
-            val recognized = mergeMovies(movies) + mergeShows(shows)
+            val recognized = mergeServerMovies(movies) + mergeServerShows(shows)
             log("plex: items=${recognized.size} unread=${unread.size} left_out=$leftOut time_ms=${(System.nanoTime() - t0) / 1_000_000}")
             return ReadResult(recognized, unread.toList(), access = null, leftOut = leftOut)
         }
@@ -282,31 +281,6 @@ class PlexLibraryReader(
     private fun tmdbIdOf(item: PlexItem): Int? = item.guids.orEmpty().firstNotNullOfOrNull { guid ->
         guid.id?.takeIf { it.startsWith(TMDB) }?.removePrefix(TMDB)?.toIntOrNull()?.takeIf { it > 0 }
     }
-
-    /** An HD and a 4K library hold the same title twice: one title with several versions, ordered as for files. */
-    private fun mergeMovies(list: List<Recognized.Movie>): List<Recognized.Movie> =
-        list.groupBy { it.key }.values.map { same ->
-            val first = same.first()
-            first.copy(
-                year = same.firstNotNullOfOrNull { it.year },
-                altTitles = same.flatMap { listOf(it.title) + it.altTitles }.filter { it != first.title }.distinct(),
-                files = same.flatMap { it.files }.distinctBy { it.path }.sortedBy { it.name.lowercase(Locale.ROOT) },
-            )
-        }
-
-    private fun mergeShows(list: List<Recognized.Show>): List<Recognized.Show> =
-        list.groupBy { it.key }.values.map { same ->
-            val first = same.first()
-            first.copy(
-                year = same.firstNotNullOfOrNull { it.year },
-                altTitles = same.flatMap { listOf(it.title) + it.altTitles }.filter { it != first.title }.distinct(),
-                episodes = same.flatMap { it.episodes }.distinctBy { it.file.path }.sortedWith(
-                    compareBy<RecognizedEpisode>(
-                        { it.season }, { it.episode ?: Int.MAX_VALUE }, { it.file.name.lowercase(Locale.ROOT) },
-                    ),
-                ),
-            )
-        }
 
     private fun bad(): Nothing = throw PlexException(PlexException.Kind.BAD_RESPONSE)
 

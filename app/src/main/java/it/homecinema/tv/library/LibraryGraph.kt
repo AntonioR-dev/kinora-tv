@@ -20,6 +20,7 @@ import it.homecinema.tv.library.tmdb.TmdbKeyRules
 import it.homecinema.tv.profile.ActiveProfilePrefs
 import it.homecinema.tv.profile.ProfileGraph
 import it.homecinema.tv.source.LocalBackend
+import it.homecinema.tv.source.ServerType
 import it.homecinema.tv.source.SourceBackends
 import it.homecinema.tv.source.SourceGraph
 import it.homecinema.tv.ui.settings.LanguagePrefs
@@ -133,9 +134,11 @@ object LibraryGraph {
             storeFor = stores::storeFor,
             accessFor = sourceBackends(app)::scanAccess,
             // The session is looked up at the first reading: here it would take SourceGraph's lock under this one.
-            plexReader = PlexLibraryReader({ source, path, query, page ->
-                SourceGraph.plexSession(app).get(source, path, query, page)
-            }),
+            serverReaders = mapOf(
+                ServerType.PLEX to PlexLibraryReader({ source, path, query, page ->
+                    SourceGraph.plexSession(app).get(source, path, query, page)
+                }),
+            ),
             enricherFor = ::enricherFor,
             scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
             clock = clock,

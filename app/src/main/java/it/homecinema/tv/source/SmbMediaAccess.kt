@@ -16,6 +16,6 @@ class SmbMediaAccess : MediaAccess {
             factory = SmbDataSource.Factory(source.server),
             readChapters = { SmbChapterReader.readChapters(source.server, path) },
         )
-        is LocalSource, is PlexSource -> error("not a network source")
+        is LocalSource, is ServerSource -> error("not a network source")
     }
 }

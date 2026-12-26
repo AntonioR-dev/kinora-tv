@@ -1,6 +1,8 @@
 package it.homecinema.tv.data.plex
 
 import it.homecinema.tv.data.SecretBox
+import it.homecinema.tv.data.server.PlayFailure
+import it.homecinema.tv.data.server.RangeReadException
 import it.homecinema.tv.segments.SkipKind
 import it.homecinema.tv.segments.SkipRange
 import it.homecinema.tv.segments.offeredSkips
@@ -95,10 +97,10 @@ class PlexPlaybackTest {
     private fun failure() = (resolve() as PlexResolved.Failed).failure
 
     private fun reader(findAgain: suspend () -> String? = { playback.find(source, path)?.partKey }) =
-        PlexFileReader(session, source, partKey, findAgain)
+        plexFileReader(session, source, partKey, findAgain)
 
-    private fun readError(block: () -> Unit): PlexReadException.Reason {
-        val error = runCatching(block).exceptionOrNull() as PlexReadException
+    private fun readError(block: () -> Unit): RangeReadException.Reason {
+        val error = runCatching(block).exceptionOrNull() as RangeReadException
         assertNoSecret(error)
         assertEquals(null, error.message)
         assertEquals(null, error.cause)
@@ -126,15 +128,15 @@ class PlexPlaybackTest {
 
     @Test fun aPartThatIsGoneIsNotAsked() {
         partId = "8"
-        assertEquals(PlexPlayFailure.GONE, failure())
+        assertEquals(PlayFailure.GONE, failure())
         assertTrue(net.requests.none { it.url.encodedPath.endsWith("/decision") })
     }
 
     @Test fun refusals() {
         decision = """"generalDecisionCode":2000,"directPlayDecisionCode":3000"""
-        assertEquals(PlexPlayFailure.NOT_ALLOWED, failure())
+        assertEquals(PlayFailure.NOT_ALLOWED, failure())
         decision = """"generalDecisionCode":1001"""
-        assertEquals(PlexPlayFailure.NOT_ALLOWED, failure())
+        assertEquals(PlayFailure.NOT_ALLOWED, failure())
     }
 
     @Test fun anUnusableDecisionDoesNotStopPlayback() {
@@ -147,7 +149,7 @@ class PlexPlaybackTest {
             assertTrue(resolve() is PlexResolved.Ready)
         }
         decisionStatus = 403
-        assertEquals(PlexPlayFailure.NOT_ALLOWED, failure())
+        assertEquals(PlayFailure.NOT_ALLOWED, failure())
     }
 
     @Test fun aRefusedTokenThatCannotBeRenewedIsNotALostServer() {
@@ -155,14 +157,14 @@ class PlexPlaybackTest {
         reader.readFully(0, 1)
         accepted = "another"
         cloudDown = true
-        assertEquals(PlexReadException.Reason.UNAUTHORIZED, readError { reader.open(0, -1) })
+        assertEquals(RangeReadException.Reason.UNAUTHORIZED, readError { reader.open(0, -1) })
         assertFalse(reader.serverLost)
     }
 
     @Test fun aReadCutShortLosesTheServerUntilTheNextOpen() {
         val reader = reader()
         cutShort = true
-        assertEquals(PlexReadException.Reason.NETWORK, readError { reader.readFully(0, 10) })
+        assertEquals(RangeReadException.Reason.NETWORK, readError { reader.readFully(0, 10) })
         assertTrue(reader.serverLost)
         val probes = net.requests.count { it.url.encodedPath == "/identity" }
         cutShort = false
@@ -173,9 +175,9 @@ class PlexPlaybackTest {
 
     @Test fun noServerAndExpiredSignIn() {
         accepted = "another"
-        assertEquals(PlexPlayFailure.SIGN_IN, failure())
+        assertEquals(PlayFailure.SIGN_IN, failure())
         serverDown = true
-        assertEquals(PlexPlayFailure.UNREACHABLE, failure())
+        assertEquals(PlayFailure.UNREACHABLE, failure())
     }
 
     @Test fun rangesAndSeek() {
@@ -184,7 +186,7 @@ class PlexPlaybackTest {
         assertArrayEquals(content.copyOfRange(90, 100), reader.readFully(90, 50))
         reader.open(60, -1).use { assertEquals(40L, it.length) }
         reader.open(100, -1).use { assertEquals(0L, it.length) }
-        assertEquals(PlexReadException.Reason.OUT_OF_RANGE, readError { reader.open(101, -1) })
+        assertEquals(RangeReadException.Reason.OUT_OF_RANGE, readError { reader.open(101, -1) })
         val first = fileRequests().first()
         assertEquals("bytes=10-29", first.header("Range"))
         assertEquals("identity", first.header("Accept-Encoding"))
@@ -194,7 +196,7 @@ class PlexPlaybackTest {
     @Test fun aServerThatIgnoresTheRangeIsUsedFromTheStartOnly() {
         ignoreRange = true
         assertArrayEquals(content.copyOfRange(0, 5), reader().readFully(0, 5))
-        assertEquals(PlexReadException.Reason.OTHER, readError { reader().open(5, -1) })
+        assertEquals(RangeReadException.Reason.OTHER, readError { reader().open(5, -1) })
     }
 
     @Test fun aChangedKeyIsReadOnceMore() {
@@ -203,7 +205,7 @@ class PlexPlaybackTest {
         assertArrayEquals(content.copyOfRange(0, 4), reader.readFully(0, 4))
         partId = "8"
         partKey = "/library/parts/8/1/x.mkv"
-        assertEquals(PlexReadException.Reason.GONE, readError { reader.open(0, -1) })
+        assertEquals(RangeReadException.Reason.GONE, readError { reader.open(0, -1) })
     }
 
     @Test fun a401IsRenewedOnce() {
@@ -213,7 +215,7 @@ class PlexPlaybackTest {
         accepted = listed
         assertArrayEquals(content.copyOfRange(0, 4), reader.readFully(0, 4))
         accepted = "another"
-        assertEquals(PlexReadException.Reason.UNAUTHORIZED, readError { reader.open(0, -1) })
+        assertEquals(RangeReadException.Reason.UNAUTHORIZED, readError { reader.open(0, -1) })
         assertFalse(reader.serverLost)
     }
 
@@ -221,7 +223,7 @@ class PlexPlaybackTest {
         val reader = reader()
         reader.readFully(0, 1)
         serverDown = true
-        assertEquals(PlexReadException.Reason.NETWORK, readError { reader.open(0, -1) })
+        assertEquals(RangeReadException.Reason.NETWORK, readError { reader.open(0, -1) })
         assertTrue(reader.serverLost)
         serverDown = false
         reader.readFully(0, 1)
@@ -245,7 +247,7 @@ class PlexPlaybackTest {
         for (key in listOf("https://evil.example/x", "//evil.example/x", "/library/parts/../../accounts",
             "/library/parts/%2E%2e/x", "/library/parts/1?X=1", "/myplex/account")) {
             partKey = key
-            assertEquals(PlexReadException.Reason.OTHER, readError { reader { null }.open(0, -1) })
+            assertEquals(RangeReadException.Reason.OTHER, readError { reader { null }.open(0, -1) })
         }
         assertTrue(net.requests.none { it.header("Range") != null })
     }
@@ -253,7 +255,7 @@ class PlexPlaybackTest {
     @Test fun aClosedReaderAsksNothing() {
         val reader = reader()
         reader.close()
-        assertEquals(PlexReadException.Reason.OTHER, readError { reader.open(0, -1) })
+        assertEquals(RangeReadException.Reason.OTHER, readError { reader.open(0, -1) })
         assertTrue(net.requests.isEmpty())
     }
 

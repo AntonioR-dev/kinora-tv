@@ -77,7 +77,7 @@ class PlexSourceTest {
             profile = { "default" },
             isGuest = { guest },
             clock = { 42L },
-            plexAccounts = object : PlexAccounts {
+            accounts = mapOf(ServerType.PLEX to object : ServerAccounts {
                 private fun check() {
                     if (failAccounts) throw IOException("disk full")
                 }
@@ -89,11 +89,11 @@ class PlexSourceTest {
                     check()
                     accounts.remove(accountId)
                 }
-                override suspend fun removeServer(accountId: String, machineId: String) {
+                override suspend fun removeServer(accountId: String, serverId: String) {
                     check()
-                    accounts.removeServer(accountId, machineId)
+                    accounts.removeServer(accountId, serverId)
                 }
-            },
+            }),
         )
     }
 

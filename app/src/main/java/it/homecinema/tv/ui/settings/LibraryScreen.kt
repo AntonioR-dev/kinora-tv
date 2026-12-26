@@ -22,6 +22,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import it.homecinema.tv.R
 import it.homecinema.tv.library.model.ScanStatus
+import it.homecinema.tv.source.ServerType
 import it.homecinema.tv.ui.components.InitialFocus
 import it.homecinema.tv.ui.components.MenuRow
 import it.homecinema.tv.ui.components.ProgressBar
@@ -52,7 +53,7 @@ fun LibraryScreen(
     onNetwork: () -> Unit,
     onExternal: () -> Unit,
     /** The source in use is a server, which is read title by title, not folder by folder. */
-    fromPlex: Boolean = false,
+    serverType: ServerType? = null,
 ) {
     val requesters = remember { List(5) { FocusRequester() } }
     // The row that had the last OK: Back from its screen returns to it.
@@ -93,8 +94,8 @@ fun LibraryScreen(
             )
         }
         val progress = when (status) {
-            is ScanStatus.Scanning -> if (fromPlex) {
-                pluralStringResource(R.plurals.plex_titles_read, status.folders, status.folders)
+            is ScanStatus.Scanning -> if (serverType != null) {
+                pluralStringResource(serverTexts(serverType).titlesRead, status.folders, status.folders)
             } else {
                 stringResource(R.string.library_folders_read, status.folders)
             }

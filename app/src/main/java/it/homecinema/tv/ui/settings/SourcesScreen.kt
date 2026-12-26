@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Icon
 import it.homecinema.tv.R
 import it.homecinema.tv.source.SavedSource
+import it.homecinema.tv.source.ServerType
 import it.homecinema.tv.ui.components.MenuRow
 import it.homecinema.tv.ui.components.ScreenScaffold
 import it.homecinema.tv.ui.components.SecondaryText
@@ -77,17 +78,17 @@ fun SourcesScreen(
             itemsIndexed(sources, key = { _, source -> source.id }) { index, source ->
                 val server = source.server
                 val local = source.local
-                val plex = source.plex
+                val remote = source.remote
                 MenuRow(
                     label = server?.let(::folderName) ?: local?.let { localName(it) }
-                        ?: plex?.let { plexName(it.serverName) } ?: source.type,
+                        ?: remote?.let(::serverTitle) ?: source.type,
                     supporting = server?.let(::sourcePath)
                         ?: local?.let { localFolderPath(volumeName(it.volumeId, it.volumeLabel), it.folder) }
-                        ?: plex?.let { plexLine(it.sectionNames) }
+                        ?: remote?.let { serverLine(it.type, it.sectionNames) }
                         ?: stringResource(R.string.source_unsupported),
                     leadingIcon = when {
                         local != null -> R.drawable.ic_folder
-                        plex != null -> R.drawable.ic_server
+                        remote != null -> R.drawable.ic_server
                         else -> R.drawable.ic_network
                     },
                     trailingContent = if (source.id == currentId) {
@@ -142,7 +143,7 @@ fun SourcesScreen(
                     leadingIcon = R.drawable.ic_server,
                     enabled = profileName != null,
                     onClick = {
-                        opened = ADD_PLEX
+                        opened = addServerRow(ServerType.PLEX)
                         onAddPlex()
                     },
                     modifier = if (target == sources.size + 2) Modifier.focusRequester(focus) else Modifier,

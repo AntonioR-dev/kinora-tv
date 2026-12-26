@@ -26,10 +26,13 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import it.homecinema.tv.R
-import it.homecinema.tv.data.plex.PlexPlayFailure
+import it.homecinema.tv.data.server.PlayFailure
+import it.homecinema.tv.source.ServerSource
 import it.homecinema.tv.ui.components.ConfirmDialog
 import it.homecinema.tv.ui.components.PillButton
 import it.homecinema.tv.ui.player.PlayerTime
+import it.homecinema.tv.ui.settings.serverTexts
+import it.homecinema.tv.ui.settings.serverTitle
 import it.homecinema.tv.ui.theme.GlassStroke
 import it.homecinema.tv.ui.theme.GlassStrokeWidth
 import it.homecinema.tv.ui.theme.Light
@@ -91,36 +94,37 @@ private fun LostCard(title: Int, unsaved: Int, savedMs: Long?, onClose: () -> Un
 }
 
 /**
- * A file of a Plex server that cannot be played. [onConfirm] null: only "Close"; else [confirm] is the other
- * button.
+ * A file of a server that cannot be played. [onConfirm] null: only "Close"; else [confirm] is the other button.
  */
 @Composable
-fun PlexPlayDialog(
-    failure: PlexPlayFailure,
-    server: String,
+fun ServerPlayDialog(
+    failure: PlayFailure,
+    source: ServerSource,
     type: UserMediaType?,
     confirm: Int?,
     onConfirm: () -> Unit,
     onClose: () -> Unit,
 ) {
+    val texts = serverTexts(source.type)
+    val server = serverTitle(source)
     val title = when (failure) {
-        PlexPlayFailure.UNREACHABLE -> R.string.plex_play_unreachable_title
-        PlexPlayFailure.NOT_ALLOWED -> R.string.plex_play_refused_title
-        PlexPlayFailure.SIGN_IN, PlexPlayFailure.GONE, PlexPlayFailure.OTHER -> R.string.player_error_title
+        PlayFailure.UNREACHABLE -> texts.playUnreachableTitle
+        PlayFailure.NOT_ALLOWED -> texts.playRefusedTitle
+        PlayFailure.SIGN_IN, PlayFailure.GONE, PlayFailure.OTHER -> R.string.player_error_title
     }
     val body = when (failure) {
-        PlexPlayFailure.UNREACHABLE -> stringResource(
+        PlayFailure.UNREACHABLE -> stringResource(
             if (type == UserMediaType.EPISODE) {
-                R.string.plex_play_unreachable_episode
+                texts.playUnreachableEpisode
             } else {
-                R.string.plex_play_unreachable_movie
+                texts.playUnreachableMovie
             },
             server,
         )
-        PlexPlayFailure.NOT_ALLOWED -> stringResource(R.string.plex_play_refused_body, server)
-        PlexPlayFailure.SIGN_IN -> stringResource(R.string.plex_sign_in_again)
-        PlexPlayFailure.GONE -> stringResource(R.string.plex_play_gone)
-        PlexPlayFailure.OTHER -> stringResource(R.string.error_generic)
+        PlayFailure.NOT_ALLOWED -> stringResource(texts.playRefusedBody, server)
+        PlayFailure.SIGN_IN -> stringResource(texts.signInExpired)
+        PlayFailure.GONE -> stringResource(texts.playGone)
+        PlayFailure.OTHER -> stringResource(R.string.error_generic)
     }
     val close = stringResource(R.string.drive_close)
     ConfirmDialog(

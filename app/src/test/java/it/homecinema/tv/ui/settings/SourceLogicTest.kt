@@ -5,6 +5,7 @@ import it.homecinema.tv.data.smb.SmbServer
 import it.homecinema.tv.profile.ProfileSweep
 import it.homecinema.tv.profile.ProfilesFile
 import it.homecinema.tv.source.PlexSource
+import it.homecinema.tv.source.ServerType
 import it.homecinema.tv.source.SavedSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -111,12 +112,12 @@ class SourceLogicTest {
 
     @Test
     fun `a Plex server has no folder to change, and only a profile can report to it`() {
-        val profile = sourceActions(usable = true, guest = false, browsable = false, plex = true)
+        val profile = sourceActions(usable = true, guest = false, browsable = false, server = ServerType.PLEX)
         assertEquals(
             listOf(SourceAction.USE, SourceAction.LIBRARIES, SourceAction.REPORT, SourceAction.VERIFY, SourceAction.REMOVE),
             profile,
         )
-        val guest = sourceActions(usable = true, guest = true, browsable = false, plex = true)
+        val guest = sourceActions(usable = true, guest = true, browsable = false, server = ServerType.PLEX)
         assertEquals(listOf(SourceAction.USE, SourceAction.VERIFY), guest)
         // The source in use: never on the disabled "Use" row.
         assertEquals(SourceAction.LIBRARIES, sourceActionFocus(profile, inUse = true, last = null))
@@ -154,8 +155,8 @@ class SourceLogicTest {
 
     @Test
     fun `a Plex server is shown by name and libraries`() {
-        assertEquals("Plex", plexLine(emptyList()))
-        assertEquals("Plex  ·  Films, Shows", plexLine(listOf("Films", "Shows")))
+        assertEquals("Plex", serverLine(ServerType.PLEX, emptyList()))
+        assertEquals("Plex  ·  Films, Shows", serverLine(ServerType.PLEX, listOf("Films", "Shows")))
         assertEquals("Plex", plexName(""))
         assertEquals("Studio", plexName("Studio"))
     }
@@ -164,7 +165,7 @@ class SourceLogicTest {
     fun `the sign-in stays while another source uses the account`() {
         fun saved(machine: String, account: String): SavedSource {
             val plex = PlexSource(machine, account, "Server", setOf("1"))
-            return SavedSource(plex.id, "plex", null, plex = plex)
+            return SavedSource(plex.id, "plex", null, remote = plex)
         }
         val one = saved("a", "x")
         assertFalse(sharesAccount(one, listOf(one, saved("b", "y"), SavedSource("a", "smb", server("Film")))))
@@ -174,24 +175,24 @@ class SourceLogicTest {
 
     @Test
     fun `the notice before using a Plex source says whether the profile reports`() {
-        assertEquals(PlexUseNotice.NOT_REPORTING, plexUseNotice(guest = false, reporting = false))
-        assertEquals(PlexUseNotice.REPORTING, plexUseNotice(guest = false, reporting = true))
-        assertEquals(PlexUseNotice.GUEST, plexUseNotice(guest = true, reporting = false))
-        assertEquals(PlexUseNotice.GUEST, plexUseNotice(guest = true, reporting = true))
+        assertEquals(UseNotice.NOT_REPORTING, useNotice(guest = false, reporting = false))
+        assertEquals(UseNotice.REPORTING, useNotice(guest = false, reporting = true))
+        assertEquals(UseNotice.GUEST, useNotice(guest = true, reporting = false))
+        assertEquals(UseNotice.GUEST, useNotice(guest = true, reporting = true))
     }
 
     @Test
     fun `back from adding plex returns to its row`() {
-        assertEquals(4, sourceListFocus(listOf("a", "b"), ADD_PLEX, "a"))
+        assertEquals(4, sourceListFocus(listOf("a", "b"), addServerRow(ServerType.PLEX), "a"))
     }
 
     @Test
     fun `signing in again is offered for plex to profiles only`() {
-        fun actions(guest: Boolean, plex: Boolean) =
-            sourceActions(usable = true, guest = guest, browsable = false, plex = plex, signInExpired = true)
-        assertTrue(SourceAction.SIGN_IN in actions(guest = false, plex = true))
-        assertFalse(SourceAction.SIGN_IN in actions(guest = true, plex = true))
-        assertFalse(SourceAction.SIGN_IN in actions(guest = false, plex = false))
-        assertEquals(SourceAction.SIGN_IN, sourceActionFocus(actions(guest = false, plex = true), inUse = true, last = null))
+        fun actions(guest: Boolean, server: ServerType?) =
+            sourceActions(usable = true, guest = guest, browsable = false, server = server, signInExpired = true)
+        assertTrue(SourceAction.SIGN_IN in actions(guest = false, server = ServerType.PLEX))
+        assertFalse(SourceAction.SIGN_IN in actions(guest = true, server = ServerType.PLEX))
+        assertFalse(SourceAction.SIGN_IN in actions(guest = false, server = null))
+        assertEquals(SourceAction.SIGN_IN, sourceActionFocus(actions(guest = false, server = ServerType.PLEX), inUse = true, last = null))
     }
 }

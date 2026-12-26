@@ -30,6 +30,8 @@ import it.homecinema.tv.data.local.LocalVolumes
 import it.homecinema.tv.data.local.VolumeChange
 import it.homecinema.tv.data.local.VolumeEvents
 import it.homecinema.tv.data.local.currentStorageAccess
+import it.homecinema.tv.data.server.PlayFailure
+import it.homecinema.tv.data.server.refsToMark
 import it.homecinema.tv.data.smb.SmbBrowser
 import it.homecinema.tv.data.smb.SmbEntry
 import it.homecinema.tv.data.smb.SmbManager
@@ -49,12 +51,14 @@ import it.homecinema.tv.profile.Profile
 import it.homecinema.tv.profile.ProfileGraph
 import it.homecinema.tv.source.CurrentSource
 import it.homecinema.tv.source.LibrarySource
+import it.homecinema.tv.source.ServerPrepared
+import it.homecinema.tv.source.ServerSource
+import it.homecinema.tv.source.ServerType
 import it.homecinema.tv.source.SmbSource
 import it.homecinema.tv.source.LocalSource
 import it.homecinema.tv.source.PlexSource
 import it.homecinema.tv.source.PlayableMedia
 import it.homecinema.tv.source.PlexMediaAccess
-import it.homecinema.tv.source.PlexPrepared
 import it.homecinema.tv.source.SourceGraph
 import it.homecinema.tv.source.SourceProblem
 import it.homecinema.tv.source.SwitchAction
@@ -64,6 +68,7 @@ import it.homecinema.tv.source.removes
 import it.homecinema.tv.source.mediaKeyOf
 import it.homecinema.tv.source.switchAction
 import it.homecinema.tv.ui.browser.BrowserScreen
+import it.homecinema.tv.ui.explorer.ServerPlayDialog
 import it.homecinema.tv.ui.settings.AudioLanguageScreen
 import it.homecinema.tv.ui.settings.AudioSubtitlesScreen
 import it.homecinema.tv.ui.settings.SubtitleLanguageScreen
@@ -93,7 +98,6 @@ import it.homecinema.tv.ui.explorer.LibraryHit
 import it.homecinema.tv.ui.explorer.LocalLibraryScreen
 import it.homecinema.tv.ui.explorer.LocalNav
 import it.homecinema.tv.ui.explorer.NextFile
-import it.homecinema.tv.ui.explorer.PlexPlayDialog
 import it.homecinema.tv.ui.explorer.ServerLostScreen
 import it.homecinema.tv.ui.explorer.fileStatus
 import it.homecinema.tv.ui.explorer.libraryRefs
@@ -126,7 +130,6 @@ import it.homecinema.tv.ui.settings.NetworkScreen
 import it.homecinema.tv.ui.settings.SmbLogin
 import it.homecinema.tv.ui.settings.SettingsScreen
 import it.homecinema.tv.ui.settings.SourceDetailScreen
-import it.homecinema.tv.ui.settings.plexName
 import it.homecinema.tv.ui.settings.PlexReportPrefs
 import it.homecinema.tv.ui.settings.PlexSignInSaver
 import it.homecinema.tv.ui.settings.PlexSignInScreen
@@ -134,6 +137,7 @@ import it.homecinema.tv.ui.settings.PlexLibrariesScreen
 import it.homecinema.tv.ui.settings.PlexSignedIn
 import it.homecinema.tv.ui.settings.SourcesScreen
 import it.homecinema.tv.ui.settings.plexReporting
+import it.homecinema.tv.ui.settings.serverTexts
 import it.homecinema.tv.ui.settings.sharesAccount
 import it.homecinema.tv.ui.settings.SubtitlesScreen
 import it.homecinema.tv.ui.settings.TheIntroDbScreen
@@ -167,9 +171,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import it.homecinema.tv.data.plex.PlexPlayFailure
 import it.homecinema.tv.data.plex.plexRatingKeys
-import it.homecinema.tv.data.plex.plexRefsToMark
 
 /** How long after Home is ready the automatic update check starts. */
 private const val AUTOMATIC_CHECK_DELAY_MS = 30_000L
@@ -279,6 +281,16 @@ private fun screenKeyOf(screen: Screen): String = when (screen) {
     is Screen.PlexLibraries -> "plexLibraries:${screen.sourceId}"
     is Screen.ServerLost -> "serverLost"
     is Screen.DriveRemoved -> "driveRemoved"
+}
+
+/** Where the source [sourceId], on a server of [type], is signed in to again. */
+private fun signInScreen(type: ServerType, sourceId: String): Screen = when (type) {
+    ServerType.PLEX -> Screen.PlexSignIn(sourceId)
+}
+
+/** Where the libraries read by the source [sourceId], on a server of [type], are chosen. */
+private fun librariesScreen(type: ServerType, sourceId: String): Screen = when (type) {
+    ServerType.PLEX -> Screen.PlexLibraries(sourceId)
 }
 
 /**
@@ -708,8 +720,8 @@ fun FilmApp(prefill: NetworkPrefill) {
     var needsDrive by remember(navKey) { mutableStateOf<Screen.Playback?>(null) }
     var lookingForDrive by remember(navKey) { mutableStateOf(false) }
 
-    // A file of a Plex server that could not be played: its dialog is over the page it was asked from.
-    var plexFailed by remember(navKey) { mutableStateOf<Pair<Screen.Playback, PlexPlayFailure>?>(null) }
+    // A file of a server that could not be played: its dialog is over the page it was asked from.
+    var playFailed by remember(navKey) { mutableStateOf<Pair<Screen.Playback, PlayFailure>?>(null) }
     val plexMedia = remember { PlexMediaAccess { SourceGraph.plexSession(context) } }
 
     /** Opens the player, or first asks for the drive the file is on. [retry]: asked again from that dialog. */
@@ -738,12 +750,15 @@ fun FilmApp(prefill: NetworkPrefill) {
         }
     }
 
-    /** Titles marked by hand in a Plex library are marked on its server too, if [who] reports to it. */
-    fun markOnPlex(who: Active, refs: List<MediaRef>, watched: Boolean) {
-        val from = source as? PlexSource ?: return
+    /** Titles marked by hand in the library of a server are marked there too, if [who] reports to it. */
+    fun markOnServer(who: Active, refs: List<MediaRef>, watched: Boolean) {
+        val from = source as? ServerSource ?: return
         val profileId = (who as? Active.User)?.profile?.id ?: return
         val library = lib?.takeIf { it.sourceId == from.id } ?: return
-        SourceGraph.plexReporter(context).setWatched(from, profileId, plexRatingKeys(library, refs), watched)
+        val keys = when (from) {
+            is PlexSource -> plexRatingKeys(library, refs)
+        }
+        SourceGraph.reporter(context).setWatched(from, profileId, keys, watched)
     }
 
     fun play(file: FileRef, ref: MediaRef?, startMs: Long, info: PlaybackInfo?) {
@@ -888,7 +903,7 @@ fun FilmApp(prefill: NetworkPrefill) {
                             onSetWatched = { watched ->
                                 model?.let {
                                     // Asked before the history changes: it tells what is new.
-                                    markOnPlex(who, plexRefsToMark(userRepo.state.value, listOf(it.ref), watched), watched)
+                                    markOnServer(who, refsToMark(userRepo.state.value, listOf(it.ref), watched), watched)
                                     userRepo.setWatched(listOf(it.ref), watched)
                                 }
                             },
@@ -904,7 +919,7 @@ fun FilmApp(prefill: NetworkPrefill) {
                             },
                             onToggleFavorite = { model?.let { userRepo.toggleFavorite(it.ref) } },
                             onSetWatched = { refs, watched ->
-                                markOnPlex(who, plexRefsToMark(userRepo.state.value, refs, watched), watched)
+                                markOnServer(who, refsToMark(userRepo.state.value, refs, watched), watched)
                                 userRepo.setWatched(refs, watched)
                             },
                         )
@@ -955,9 +970,9 @@ fun FilmApp(prefill: NetworkPrefill) {
                         val shows = remember(lib) { CatalogMapper.shows(lib) }
                         LibraryScreen(
                             sourceName = sourceName(source),
-                            // With a local folder or a Plex server in use, the network still has its saved PCs.
+                            // With a local folder or a server in use, the network still has its saved PCs.
                             serverName = server?.host
-                                ?: savedSources.firstNotNullOfOrNull { it.server?.host }.takeIf { source is LocalSource || source is PlexSource },
+                                ?: savedSources.firstNotNullOfOrNull { it.server?.host }.takeIf { source is LocalSource || source is ServerSource },
                             status = scanStatus,
                             lastScanMs = lib?.lastScanMs,
                             movies = movies.size,
@@ -965,8 +980,8 @@ fun FilmApp(prefill: NetworkPrefill) {
                             onUpdate = {
                                 source?.let {
                                     val expired = (scanStatus as? ScanStatus.Offline)?.kind == SourceProblem.Kind.SIGN_IN
-                                    if (it is PlexSource && expired && who != Active.Guest) {
-                                        open(Screen.PlexSignIn(it.id))
+                                    if (it is ServerSource && expired && who != Active.Guest) {
+                                        open(signInScreen(it.type, it.id))
                                     } else {
                                         repo.refresh(it, force = true)
                                     }
@@ -976,7 +991,7 @@ fun FilmApp(prefill: NetworkPrefill) {
                             onLocal = { open(Screen.LocalLibrary()) },
                             onNetwork = { open(Screen.Network) },
                             onExternal = { open(Screen.ExternalDatabases) },
-                            fromPlex = source is PlexSource,
+                            serverType = (source as? ServerSource)?.type,
                         )
                     }
                     Screen.PlaybackSettings -> PlaybackSettingsScreen()
@@ -1113,8 +1128,8 @@ fun FilmApp(prefill: NetworkPrefill) {
                                     }
                                 },
                                 sharedAccount = sharesAccount(saved, savedSources),
-                                onSignInAgain = { open(Screen.PlexSignIn(saved.id)) },
-                                onLibraries = { open(Screen.PlexLibraries(saved.id)) },
+                                onSignInAgain = { saved.remote?.let { open(signInScreen(it.type, saved.id)) } },
+                                onLibraries = { saved.remote?.let { open(librariesScreen(it.type, saved.id)) } },
                                 scanStatus = scanStatus,
                                 useFailed = useFailedId == saved.id,
                                 removeFailed = removeFailedId == saved.id,
@@ -1250,15 +1265,18 @@ fun FilmApp(prefill: NetworkPrefill) {
                         }
                         // A local file is looked up on the drive, off the main thread; a server is asked for its file; a
                         // network one opens nothing.
-                        val media = if (screen.source is PlexSource) {
+                        val media = if (screen.source is ServerSource) {
                             val found by produceState<PlayableMedia?>(null, screen.source, screen.entry.path) {
-                                when (val asked = plexMedia.prepare(screen.source, screen.entry.path, screen.entry.size)) {
-                                    is PlexPrepared.Ready -> value = asked.media
-                                    is PlexPrepared.Failed -> if (stack.lastOrNull() == screen) {
+                                val asked = when (val from = screen.source) {
+                                    is PlexSource -> plexMedia.prepare(from, screen.entry.path, screen.entry.size)
+                                }
+                                when (asked) {
+                                    is ServerPrepared.Ready -> value = asked.media
+                                    is ServerPrepared.Failed -> if (stack.lastOrNull() == screen) {
                                         pop()
-                                        plexFailed = screen to asked.failure
+                                        playFailed = screen to asked.failure
                                         // The list is behind the server: read it again.
-                                        if (asked.failure == PlexPlayFailure.GONE) {
+                                        if (asked.failure == PlayFailure.GONE) {
                                             repo.refresh(screen.source, force = true)
                                         }
                                     }
@@ -1279,12 +1297,12 @@ fun FilmApp(prefill: NetworkPrefill) {
                         }
                         // Who is watching is fixed here, with the file: the guest and other sources report nothing.
                         val report = remember(screen.source, screen.entry.path) {
-                            val from = screen.source as? PlexSource
+                            val from = screen.source as? ServerSource
                             val profileId = (who as? Active.User)?.profile?.id
                             if (from == null || profileId == null) {
                                 null
                             } else {
-                                SourceGraph.plexReporter(context).playback(from, screen.entry.path, profileId)
+                                SourceGraph.reporter(context).playback(from, screen.entry.path, profileId)
                             }
                         }
                         val onDrive = screen.source as? LocalSource
@@ -1376,23 +1394,23 @@ fun FilmApp(prefill: NetworkPrefill) {
                     is Screen.ServerLost -> ServerLostScreen(screen.savedMs, onClose = ::pop)
                 }
             }
-            plexFailed?.let { (asked, failure) ->
-                val from = asked.source as PlexSource
-                val signIn = failure == PlexPlayFailure.SIGN_IN && who != Active.Guest
-                PlexPlayDialog(
+            playFailed?.let { (asked, failure) ->
+                val from = asked.source as ServerSource
+                val signIn = failure == PlayFailure.SIGN_IN && who != Active.Guest
+                ServerPlayDialog(
                     failure = failure,
-                    server = plexName(from.serverName),
+                    source = from,
                     type = asked.ref?.type,
                     confirm = when {
-                        failure == PlexPlayFailure.UNREACHABLE -> R.string.retry
-                        signIn -> R.string.plex_again_button
+                        failure == PlayFailure.UNREACHABLE -> R.string.retry
+                        signIn -> serverTexts(from.type).signInAgain
                         else -> null
                     },
                     onConfirm = {
-                        plexFailed = null
-                        if (signIn) open(Screen.PlexSignIn(from.id)) else openPlayback(asked)
+                        playFailed = null
+                        if (signIn) open(signInScreen(from.type, from.id)) else openPlayback(asked)
                     },
-                    onClose = { plexFailed = null },
+                    onClose = { playFailed = null },
                 )
             }
             needsDrive?.let { waiting ->

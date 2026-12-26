@@ -17,10 +17,10 @@ import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 
 /**
- * The signed-in accounts that Plex sources read with, kept apart from the registry, which holds no secret (see
- * [it.homecinema.tv.data.plex.PlexAccountStore]).
+ * The signed-in accounts that the sources of one type of server read with, kept apart from the registry, which
+ * holds no secret.
  */
-interface PlexAccounts {
+interface ServerAccounts {
     /** Deletes the accounts not in [accountIds]. */
     suspend fun retain(accountIds: Set<String>)
 
@@ -28,13 +28,7 @@ interface PlexAccounts {
     suspend fun remove(accountId: String)
 
     /** Deletes what is kept of one server of an account that stays. */
-    suspend fun removeServer(accountId: String, machineId: String)
-
-    object None : PlexAccounts {
-        override suspend fun retain(accountIds: Set<String>) = Unit
-        override suspend fun remove(accountId: String) = Unit
-        override suspend fun removeServer(accountId: String, machineId: String) = Unit
-    }
+    suspend fun removeServer(accountId: String, serverId: String)
 }
 
 /** The folder saved by versions before the registry. Not a data class: nothing of it may end up in toString(). */
@@ -63,16 +57,18 @@ interface SourceChoices {
 
 /**
  * A saved source as the screens list it. [server] carries no password (see [SourceRepository.source] for one that
- * can be used); it is null for a local folder, which is [local], for a Plex server, which is [plex], and for an entry
- * this version cannot read, which can still be seen and removed.
+ * can be used); it is null for a local folder, which is [local], for a source on a server, which is [remote], and
+ * for an entry this version cannot read, which can still be seen and removed.
  */
 class SavedSource(
     val id: String,
     val type: String,
     val server: SmbServer?,
     val local: LocalSource? = null,
-    val plex: PlexSource? = null,
+    val remote: ServerSource? = null,
 ) {
+    val plex: PlexSource? get() = remote as? PlexSource
+
     // The server holds host and user names: they must not end up in a log.
     override fun toString() = "SavedSource($type)"
 }
@@ -90,7 +86,7 @@ sealed interface CurrentSource {
  * The registry of sources and which one is in use. One per process (see SourceGraph).
  *
  * A profile uses the source it chose, else the registry's default. A choice that points to a removed source
- * gives no source: it never falls back to another one. A Plex source is never given to anyone by itself: it is
+ * gives no source: it never falls back to another one. A source on a server is never given to anyone by itself: it is
  * never the default, is not copied to a new profile and the guest does not start on it. The guest starts on the source of the last profile
  * ([profile]); what it chooses is only kept in memory, until the next switch ([resetSession]). It may add a
  * source to the registry, but not remove or change one.
@@ -109,7 +105,7 @@ class SourceRepository(
     private val isGuest: () -> Boolean,
     private val clock: () -> Long = System::currentTimeMillis,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
-    private val plexAccounts: PlexAccounts = PlexAccounts.None,
+    private val accounts: Map<ServerType, ServerAccounts> = emptyMap(),
 ) {
     private val mutex = Mutex()
     private var registry: SourcesFile? = null // under mutex; null until read
@@ -287,7 +283,7 @@ class SourceRepository(
             } else {
                 file.sources.map { if (it.id == entry.id) entry else it }
             }
-            val newDefault = source.id.takeUnless { guest || source is PlexSource }
+            val newDefault = source.id.takeUnless { guest || source is ServerSource }
             commit(file.copy(sources = sources, defaultId = file.defaultId ?: newDefault))
         }
         if (!guest) choices.set(owner, source.id)
@@ -331,7 +327,7 @@ class SourceRepository(
             // A choice made from a partial view would hide the newer version's default after an upgrade.
             if (readOnly) return@withLock
             val source = sourceInUse(file) ?: return@withLock
-            if (source !is PlexSource) choices.set(profileId, source.id)
+            if (source !is ServerSource) choices.set(profileId, source.id)
         }
     }
 
@@ -373,29 +369,46 @@ class SourceRepository(
             attempt { clearLegacy { it !in ids } }
             attempt { sweep(ids) }
             // An account left without a source: after a crash, or a removal made by an earlier version.
-            if (cleanAccounts) attempt { accountsInUse(saved)?.let { plexAccounts.retain(it) } }
+            if (cleanAccounts) {
+                for ((type, cleaner) in accounts) attempt { accountsInUse(saved, type)?.let { cleaner.retain(it) } }
+            }
         }
         return saved
     }
 
-    /** The accounts the Plex entries of [file] name; null if one of them does not say, so none can be judged unused. */
-    private fun accountsInUse(file: SourcesFile): Set<String>? {
-        val plex = file.sources.filter { it.type == SourceEntry.TYPE_PLEX }
-        val ids = plex.mapNotNull { it.fields[ACCOUNT_ID]?.takeIf(String::isNotEmpty) }
-        return if (ids.size == plex.size) ids.toSet() else null
+    /**
+     * The accounts the entries of [type] in [file] name; null if one of them does not say, so none can be judged
+     * unused.
+     */
+    private fun accountsInUse(file: SourcesFile, type: ServerType): Set<String>? {
+        val entries = file.sources.filter { it.type == type.entryType }
+        val field = accountFieldOf(type)
+        val ids = entries.mapNotNull { it.fields[field]?.takeIf(String::isNotEmpty) }
+        return if (ids.size == entries.size) ids.toSet() else null
     }
 
     /** What [removed] alone used of its account; the account itself goes with its last source. */
     private suspend fun forgetAccount(removed: SourceEntry, left: SourcesFile) {
-        if (removed.type != SourceEntry.TYPE_PLEX) return
-        val accountId = removed.fields[ACCOUNT_ID]?.takeIf(String::isNotEmpty) ?: return
-        val inUse = accountsInUse(left) ?: return
+        val type = ServerType.of(removed.type) ?: return
+        val cleaner = accounts[type] ?: return
+        val accountId = removed.fields[accountFieldOf(type)]?.takeIf(String::isNotEmpty) ?: return
+        val inUse = accountsInUse(left, type) ?: return
         if (accountId !in inUse) {
-            plexAccounts.remove(accountId)
+            cleaner.remove(accountId)
         } else {
             // The id of a source is its server and account, so no other source reads this pair.
-            removed.fields[MACHINE_ID]?.let { plexAccounts.removeServer(accountId, it) }
+            removed.fields[serverFieldOf(type)]?.let { cleaner.removeServer(accountId, it) }
         }
+    }
+
+    /** The field of an entry of [type] that names its account. */
+    private fun accountFieldOf(type: ServerType): String = when (type) {
+        ServerType.PLEX -> ACCOUNT_ID
+    }
+
+    /** The field of an entry of [type] that names its server. */
+    private fun serverFieldOf(type: ServerType): String = when (type) {
+        ServerType.PLEX -> MACHINE_ID
     }
 
     /** A read failure throws, so that nothing is written. */
@@ -450,17 +463,18 @@ class SourceRepository(
         val guest = isGuest()
         val chosen = session.takeIf { guest }
         if (chosen != null && file.sources.any { it.id == chosen.id }) return chosen
-        fun isPlex(id: String) = file.sources.any { it.id == id && it.type == SourceEntry.TYPE_PLEX }
-        // The guest never starts on the Plex source of the last profile.
-        val own = choices.get(profile())?.takeUnless { guest && isPlex(it) }
-        val id = own ?: file.defaultId?.takeUnless(::isPlex)
+        // By the type saved: an entry that cannot be read is still one of a server.
+        fun onServer(id: String) = file.sources.any { it.id == id && ServerType.of(it.type) != null }
+        // The guest never starts on the server source of the last profile.
+        val own = choices.get(profile())?.takeUnless { guest && onServer(it) }
+        val id = own ?: file.defaultId?.takeUnless(::onServer)
         return file.sources.firstOrNull { it.id == id }?.let { sourceOf(it) }
     }
 
     /** Null for a type this version does not know. */
     private suspend fun sourceOf(entry: SourceEntry): LibrarySource? {
         if (entry.type == SourceEntry.TYPE_LOCAL) return localOf(entry)
-        if (entry.type == SourceEntry.TYPE_PLEX) return plexOf(entry)
+        ServerType.of(entry.type)?.let { return remoteOf(it, entry) }
         // Undecryptable: the folder is kept and an empty password asks to sign in again.
         val password = entry.password?.takeUnless { entry.fields[GUEST] == "true" }?.let { stored ->
             attempt { withContext(ioDispatcher) { box.decrypt(stored) } }
@@ -474,6 +488,11 @@ class SourceRepository(
         volumeLabel = entry.fields[VOLUME_LABEL].orEmpty(),
         folder = entry.fields[FOLDER] ?: return null,
     )
+
+    /** Null for an entry that cannot be used. */
+    private fun remoteOf(type: ServerType, entry: SourceEntry): ServerSource? = when (type) {
+        ServerType.PLEX -> plexOf(entry)
+    }
 
     /** Null for an entry without a server, an account or a library: no library named never means all of them. */
     private fun plexOf(entry: SourceEntry): PlexSource? {
@@ -517,8 +536,8 @@ class SourceRepository(
         registry = file
         _saved.value = file.sources.map { entry ->
             val local = if (entry.type == SourceEntry.TYPE_LOCAL) localOf(entry) else null
-            val plex = if (entry.type == SourceEntry.TYPE_PLEX) plexOf(entry) else null
-            SavedSource(entry.id, entry.type, serverOf(entry, password = ""), local, plex)
+            val remote = ServerType.of(entry.type)?.let { remoteOf(it, entry) }
+            SavedSource(entry.id, entry.type, serverOf(entry, password = ""), local, remote)
         }
     }
 

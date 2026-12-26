@@ -24,7 +24,6 @@ import it.homecinema.tv.data.plex.resources
 import it.homecinema.tv.source.JsonSourceStore
 import it.homecinema.tv.source.LegacyFolder
 import it.homecinema.tv.source.LegacySmb
-import it.homecinema.tv.source.PlexAccounts
 import it.homecinema.tv.source.PlexSource
 import it.homecinema.tv.source.SourceChoices
 import it.homecinema.tv.source.SourceRepository
@@ -342,7 +341,6 @@ class PlexSignInTest {
             sweep = {},
             profile = { "default" },
             isGuest = { false },
-            plexAccounts = PlexAccounts.None,
         )
     }
     private val saver by lazy { PlexSignInSaver(accounts, PlexSession(http, auth, accounts), sources) }

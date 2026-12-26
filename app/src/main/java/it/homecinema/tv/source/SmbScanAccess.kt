@@ -12,7 +12,7 @@ class SmbScanAccess(
 ) : ScanAccess {
     override fun lister(source: LibrarySource): RemoteLister = when (source) {
         is SmbSource -> listerFor(source.server)
-        is LocalSource, is PlexSource -> error("not a network source")
+        is LocalSource, is ServerSource -> error("not a network source")
     }
 
     /** Nothing to check beforehand: an unreachable share fails when it is listed. */

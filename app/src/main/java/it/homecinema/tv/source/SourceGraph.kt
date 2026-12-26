@@ -5,9 +5,10 @@ import it.homecinema.tv.data.KeystoreSecretBox
 import it.homecinema.tv.data.plex.PlexAccountStore
 import it.homecinema.tv.data.plex.PlexAuth
 import it.homecinema.tv.data.plex.PlexHttp
-import it.homecinema.tv.data.plex.PlexReporter
+import it.homecinema.tv.data.plex.PlexServerSink
 import it.homecinema.tv.data.plex.PlexSessionSink
 import it.homecinema.tv.data.plex.PlexSession
+import it.homecinema.tv.data.server.PlaybackReporter
 import it.homecinema.tv.data.smb.SmbStore
 import it.homecinema.tv.library.LibraryGraph
 import it.homecinema.tv.profile.ActiveProfilePrefs
@@ -47,17 +48,18 @@ object SourceGraph {
             session ?: PlexSession(http, auth, plexAccounts(context)).also { session = it }
         }
 
-    @Volatile private var reporter: PlexReporter? = null
+    @Volatile private var reporter: PlaybackReporter? = null
 
     /**
-     * What tells the Plex servers what is watched. It outlives the screens: the end of a playback is sent after its
+     * What tells the servers what is watched. It outlives the screens: the end of a playback is sent after its
      * player is gone.
      */
-    fun plexReporter(context: Context): PlexReporter =
+    fun reporter(context: Context): PlaybackReporter =
         reporter ?: synchronized(this) {
             reporter ?: context.applicationContext.let { app ->
-                PlexReporter(
-                    sink = PlexSessionSink { plexSession(app) },
+                val plex = PlexServerSink(PlexSessionSink { plexSession(app) })
+                PlaybackReporter(
+                    sinkFor = { source -> when (source) { is PlexSource -> plex } },
                     scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
                     enabled = { sourceId, profileId -> PlexReportPrefs.get(app, sourceId, profileId) == true },
                 )
@@ -80,15 +82,17 @@ object SourceGraph {
             sweep = stores::sweep,
             profile = { ActiveProfilePrefs.ownerOrDefault(app) },
             isGuest = { GuestMode.active },
-            plexAccounts = object : PlexAccounts {
-                private val saved = plexAccounts(app)
-                override suspend fun retain(accountIds: Set<String>) =
-                    plexSession(app).forgetting { saved.retain(accountIds) }
-                override suspend fun remove(accountId: String) =
-                    plexSession(app).forgetting { saved.remove(accountId) }
-                override suspend fun removeServer(accountId: String, machineId: String) =
-                    plexSession(app).forgetting { saved.removeServer(accountId, machineId) }
-            },
+            accounts = mapOf(ServerType.PLEX to plexCleaner(app)),
         )
+    }
+
+    private fun plexCleaner(app: Context): ServerAccounts = object : ServerAccounts {
+        private val saved = plexAccounts(app)
+        override suspend fun retain(accountIds: Set<String>) =
+            plexSession(app).forgetting { saved.retain(accountIds) }
+        override suspend fun remove(accountId: String) =
+            plexSession(app).forgetting { saved.remove(accountId) }
+        override suspend fun removeServer(accountId: String, serverId: String) =
+            plexSession(app).forgetting { saved.removeServer(accountId, serverId) }
     }
 }

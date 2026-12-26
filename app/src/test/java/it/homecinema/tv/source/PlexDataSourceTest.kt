@@ -14,7 +14,7 @@ import it.homecinema.tv.data.plex.MACHINE
 import it.homecinema.tv.data.plex.PlexAccount
 import it.homecinema.tv.data.plex.PlexAccountStore
 import it.homecinema.tv.data.plex.PlexAuth
-import it.homecinema.tv.data.plex.PlexFileReader
+import it.homecinema.tv.data.plex.plexFileReader
 import it.homecinema.tv.data.plex.PlexHttp
 import it.homecinema.tv.data.plex.PlexSession
 import it.homecinema.tv.data.plex.TOKEN
@@ -69,8 +69,8 @@ class PlexDataSourceTest {
     private val store by lazy { PlexAccountStore(File(folder.root, "accounts.json"), Box) }
     private val session by lazy { PlexSession(http, PlexAuth(http), store) }
     private val source = PlexSource(MACHINE, ACCOUNT, "Secret Server", setOf("1"))
-    private val reader by lazy { PlexFileReader(session, source, "/library/parts/1/1/a.mkv") { null } }
-    private val data by lazy { PlexDataSource(reader) }
+    private val reader by lazy { plexFileReader(session, source, "/library/parts/1/1/a.mkv") { null } }
+    private val data by lazy { ServerDataSource(reader) }
     private val buffer = ByteArray(16)
 
     @Before fun signIn() = runBlocking {

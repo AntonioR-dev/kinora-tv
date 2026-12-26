@@ -4,6 +4,10 @@ package it.homecinema.tv.data.plex
 
 import androidx.media3.common.Player
 import it.homecinema.tv.data.SecretBox
+import it.homecinema.tv.data.server.PlaybackReporter
+import it.homecinema.tv.data.server.ReportState
+import it.homecinema.tv.data.server.refsToMark
+import it.homecinema.tv.data.server.reportStateOf
 import it.homecinema.tv.library.model.EpisodeItem
 import it.homecinema.tv.library.model.FileRef
 import it.homecinema.tv.library.model.Library
@@ -72,22 +76,22 @@ class PlexReporterTest {
     private var now = 0L
 
     private fun TestScope.reporter() =
-        PlexReporter(sink, backgroundScope, { _, profile -> profile in on }, { now }, 1_000, 3_000)
+        PlaybackReporter({ PlexServerSink(sink) }, backgroundScope, { _, profile -> profile in on }, { now }, 1_000, 3_000)
 
-    private fun PlexReporter.play(ratingKey: String = "7", profile: String = "anna") =
+    private fun PlaybackReporter.play(ratingKey: String = "7", profile: String = "anna") =
         playback(source, "plex/$ratingKey/70/film.mkv", profile)
 
     @Test fun eventsArriveInOrder() = runTest {
         val report = reporter().play()!!
-        report.update(PlexState.PLAYING, 0, 100)
+        report.update(ReportState.PLAYING, 0, 100)
         runCurrent()
-        report.update(PlexState.PAUSED, 5, 100)
+        report.update(ReportState.PAUSED, 5, 100)
         runCurrent()
         report.seek(50, 100)
         runCurrent()
-        report.update(PlexState.PLAYING, 50, 100)
+        report.update(ReportState.PLAYING, 50, 100)
         runCurrent()
-        report.update(PlexState.STOPPED, 60, 100)
+        report.update(ReportState.STOPPED, 60, 100)
         runCurrent()
 
         assertEquals(listOf("7 playing 0/100", "7 paused 5/100", "7 paused 50/100", "7 playing 50/100", "7 stopped 60/100"), sink.sent)
@@ -98,7 +102,7 @@ class PlexReporterTest {
         val report = reporter().play()!!
         for (second in 0..25) {
             now = second * 1_000L
-            report.update(PlexState.PLAYING, now, 100_000)
+            report.update(ReportState.PLAYING, now, 100_000)
             runCurrent()
         }
         assertEquals(listOf("7 playing 0/100000", "7 playing 10000/100000", "7 playing 20000/100000"), sink.sent)
@@ -108,7 +112,7 @@ class PlexReporterTest {
         val report = reporter().play()!!
         for (second in 0..25) {
             now = second * 1_000L
-            report.update(PlexState.PAUSED, 1, 100)
+            report.update(ReportState.PAUSED, 1, 100)
             runCurrent()
         }
         assertEquals(List(3) { "7 paused 1/100" }, sink.sent)
@@ -116,24 +120,24 @@ class PlexReporterTest {
 
     @Test fun oneStopAndPlayingAgainReportsAgain() = runTest {
         val report = reporter().play()!!
-        report.update(PlexState.PLAYING, 1, 100)
+        report.update(ReportState.PLAYING, 1, 100)
         runCurrent()
-        report.update(PlexState.STOPPED, 2, 100) // to the background
-        report.update(PlexState.STOPPED, 2, 100) // then the screen is closed
+        report.update(ReportState.STOPPED, 2, 100) // to the background
+        report.update(ReportState.STOPPED, 2, 100) // then the screen is closed
         report.seek(3, 100)
         now = 60_000
-        report.update(PlexState.PAUSED, 2, 100) // back, not playing yet
-        report.update(PlexState.STOPPED, 2, 100)
+        report.update(ReportState.PAUSED, 2, 100) // back, not playing yet
+        report.update(ReportState.STOPPED, 2, 100)
         runCurrent()
         assertEquals(listOf("7 playing 1/100", "7 stopped 2/100"), sink.sent)
 
-        report.update(PlexState.PLAYING, 3, 100)
+        report.update(ReportState.PLAYING, 3, 100)
         runCurrent()
         assertEquals("7 playing 3/100", sink.sent.last())
     }
 
     @Test fun nothingPlayedNothingStopped() = runTest {
-        reporter().play()!!.update(PlexState.STOPPED, 0, 100)
+        reporter().play()!!.update(ReportState.STOPPED, 0, 100)
         runCurrent()
         assertTrue(sink.sent.isEmpty())
     }
@@ -141,10 +145,10 @@ class PlexReporterTest {
     @Test fun theStopOfAnEpisodeKeepsItsItemAndPosition() = runTest {
         val reporter = reporter()
         val first = reporter.play("1")!!
-        first.update(PlexState.PLAYING, 0, 100)
-        first.update(PlexState.STOPPED, 100, 100)
+        first.update(ReportState.PLAYING, 0, 100)
+        first.update(ReportState.STOPPED, 100, 100)
         val second = reporter.play("2")!!
-        second.update(PlexState.PLAYING, 0, 200)
+        second.update(ReportState.PLAYING, 0, 200)
         runCurrent()
 
         assertEquals(listOf("1 stopped 100/100", "2 playing 0/200"), sink.sent)
@@ -162,10 +166,10 @@ class PlexReporterTest {
     @Test fun switchingOffDropsWhatWaits() = runTest {
         val reporter = reporter()
         val report = reporter.play()!!
-        report.update(PlexState.PLAYING, 1, 100)
+        report.update(ReportState.PLAYING, 1, 100)
         reporter.setWatched(source, "anna", listOf("7"), true)
         on.clear()
-        report.update(PlexState.STOPPED, 2, 100)
+        report.update(ReportState.STOPPED, 2, 100)
         runCurrent()
         assertTrue(sink.sent.isEmpty())
     }
@@ -174,11 +178,11 @@ class PlexReporterTest {
         on += "bruno"
         val reporter = reporter()
         val anna = reporter.play("1", "anna")!!
-        anna.update(PlexState.PLAYING, 1, 100)
+        anna.update(ReportState.PLAYING, 1, 100)
         runCurrent()
         on -= "anna"
-        anna.update(PlexState.STOPPED, 2, 100) // anna's end, after bruno has taken over
-        reporter.play("2", "bruno")!!.update(PlexState.PLAYING, 0, 100)
+        anna.update(ReportState.STOPPED, 2, 100) // anna's end, after bruno has taken over
+        reporter.play("2", "bruno")!!.update(ReportState.PLAYING, 0, 100)
         runCurrent()
         assertEquals(listOf("1 playing 1/100", "2 playing 0/100"), sink.sent)
     }
@@ -188,11 +192,11 @@ class PlexReporterTest {
         for (failure in listOf(IOException("x"), PlexException(PlexException.Kind.NETWORK), RuntimeException())) {
             sink.behave = { throw failure }
             report.seek(1, 100)
-            report.update(PlexState.PAUSED, 1, 100)
+            report.update(ReportState.PAUSED, 1, 100)
             runCurrent()
         }
         sink.behave = { 500 }
-        report.update(PlexState.PLAYING, 2, 100)
+        report.update(ReportState.PLAYING, 2, 100)
         runCurrent()
         assertEquals("7 playing 2/100", sink.sent.last())
     }
@@ -200,9 +204,9 @@ class PlexReporterTest {
     @Test fun aRefusedAccountEndsThePlaybackReports() = runTest {
         val report = reporter().play()!!
         sink.behave = { throw PlexException(PlexException.Kind.UNAUTHORIZED, 401) }
-        report.update(PlexState.PLAYING, 1, 100)
+        report.update(ReportState.PLAYING, 1, 100)
         runCurrent()
-        report.update(PlexState.STOPPED, 2, 100)
+        report.update(ReportState.STOPPED, 2, 100)
         runCurrent()
         assertEquals(1, sink.sent.size)
     }
@@ -210,10 +214,10 @@ class PlexReporterTest {
     @Test fun aServerThatHangsNeitherStopsTheWorkerNorGrowsTheQueue() = runTest {
         val report = reporter().play()!!
         sink.behave = { awaitCancellation() }
-        report.update(PlexState.PLAYING, 0, 1_000)
+        report.update(ReportState.PLAYING, 0, 1_000)
         runCurrent()
         for (i in 1..500) report.seek(i.toLong(), 1_000)
-        report.update(PlexState.STOPPED, 600, 1_000)
+        report.update(ReportState.STOPPED, 600, 1_000)
         advanceTimeBy(5_000)
         runCurrent()
 
@@ -225,11 +229,11 @@ class PlexReporterTest {
         val reporter = reporter()
         repeat(100) {
             val report = reporter.play("$it")!!
-            report.update(PlexState.PLAYING, 0, 100)
-            report.update(PlexState.STOPPED, 1, 100)
+            report.update(ReportState.PLAYING, 0, 100)
+            report.update(ReportState.STOPPED, 1, 100)
         }
         runCurrent()
-        assertEquals(PlexReporter.MAX_PENDING, sink.sent.size)
+        assertEquals(PlaybackReporter.MAX_PENDING, sink.sent.size)
         assertEquals("99 stopped 1/100", sink.sent.last())
     }
 
@@ -254,7 +258,7 @@ class PlexReporterTest {
         sink.behave = { delay(100); 200 }
         reporter.setWatched(source, "anna", listOf("1", "2", "3"), true)
         runCurrent()
-        report.update(PlexState.PLAYING, 0, 100)
+        report.update(ReportState.PLAYING, 0, 100)
         advanceTimeBy(1_000)
         assertEquals(listOf("scrobble 1", "scrobble 2", "7 playing 0/100", "scrobble 3"), sink.sent)
     }
@@ -265,8 +269,8 @@ class PlexReporterTest {
         reporter.setWatched(source, "anna", listOf("1", "2", "3", "4"), true)
         runCurrent() // "1" is on its way
         val report = reporter.play("4")!!
-        report.update(PlexState.PLAYING, 0, 100)
-        report.update(PlexState.STOPPED, 50, 100)
+        report.update(ReportState.PLAYING, 0, 100)
+        report.update(ReportState.STOPPED, 50, 100)
         advanceTimeBy(1_000)
 
         assertEquals(
@@ -289,12 +293,12 @@ class PlexReporterTest {
     @Test fun aFullQueueDropsMarksBeforeTheEndOfAPlayback() = runTest {
         val reporter = reporter()
         val report = reporter.play()!!
-        report.update(PlexState.PLAYING, 0, 100)
-        report.update(PlexState.STOPPED, 1, 100)
+        report.update(ReportState.PLAYING, 0, 100)
+        report.update(ReportState.STOPPED, 1, 100)
         repeat(100) { reporter.setWatched(source, "anna", listOf("k$it"), true) }
         runCurrent()
         assertEquals("7 stopped 1/100", sink.sent.first())
-        assertEquals(PlexReporter.MAX_PENDING, sink.sent.size)
+        assertEquals(PlaybackReporter.MAX_PENDING, sink.sent.size)
         assertEquals("scrobble k99", sink.sent.last())
     }
 
@@ -303,8 +307,8 @@ class PlexReporterTest {
         val unseen = MediaRef("e:s#1:2", "s", UserMediaType.EPISODE, season = 1, episode = 2)
         val state = UserState(watched = mapOf(seen.mediaKey to Watched(seen.type, null, 1, 1, 0)))
 
-        assertEquals(listOf(unseen), plexRefsToMark(state, listOf(seen, unseen), watched = true))
-        assertEquals(listOf(seen, unseen), plexRefsToMark(state, listOf(seen, unseen), watched = false))
+        assertEquals(listOf(unseen), refsToMark(state, listOf(seen, unseen), watched = true))
+        assertEquals(listOf(seen, unseen), refsToMark(state, listOf(seen, unseen), watched = false))
     }
 
     /** Real time: the answers of the fake network come from OkHttp's threads. */
@@ -330,11 +334,11 @@ class PlexReporterTest {
         session.connection(source) // cached at the address it is about to leave
         address = moved
         val scope = CoroutineScope(Dispatchers.Default)
-        val reporter = PlexReporter(PlexSessionSink { session }, scope, { _, _ -> true }, timeoutMs = 200, finalTimeoutMs = 10_000)
+        val reporter = PlaybackReporter({ PlexServerSink(PlexSessionSink { session }) }, scope, { _, _ -> true }, timeoutMs = 200, finalTimeoutMs = 10_000)
 
         val report = reporter.play()!!
-        report.update(PlexState.PLAYING, 0, 100)
-        report.update(PlexState.STOPPED, 50, 100)
+        report.update(ReportState.PLAYING, 0, 100)
+        report.update(ReportState.STOPPED, 50, 100)
         val arrived = withTimeoutOrNull(10_000) {
             while (net.requests.none { it.url.host != HOST && it.url.queryParameter("state") == "stopped" }) delay(20)
         }
@@ -343,13 +347,13 @@ class PlexReporterTest {
     }
 
     @Test fun playerStates() {
-        assertEquals(PlexState.PLAYING, plexStateOf(Player.STATE_READY, true, true))
-        assertEquals(PlexState.PAUSED, plexStateOf(Player.STATE_READY, false, false))
-        assertEquals(PlexState.PAUSED, plexStateOf(Player.STATE_READY, false, true))
-        assertEquals(PlexState.PAUSED, plexStateOf(Player.STATE_BUFFERING, false, false))
-        assertNull(plexStateOf(Player.STATE_BUFFERING, false, true))
-        assertNull(plexStateOf(Player.STATE_IDLE, false, false))
-        assertEquals(PlexState.STOPPED, plexStateOf(Player.STATE_ENDED, false, true))
+        assertEquals(ReportState.PLAYING, reportStateOf(Player.STATE_READY, true, true))
+        assertEquals(ReportState.PAUSED, reportStateOf(Player.STATE_READY, false, false))
+        assertEquals(ReportState.PAUSED, reportStateOf(Player.STATE_READY, false, true))
+        assertEquals(ReportState.PAUSED, reportStateOf(Player.STATE_BUFFERING, false, false))
+        assertNull(reportStateOf(Player.STATE_BUFFERING, false, true))
+        assertNull(reportStateOf(Player.STATE_IDLE, false, false))
+        assertEquals(ReportState.STOPPED, reportStateOf(Player.STATE_ENDED, false, true))
     }
 
     @Test fun marksCoverEveryVersion() {

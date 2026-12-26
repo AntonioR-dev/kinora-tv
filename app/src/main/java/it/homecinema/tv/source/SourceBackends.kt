@@ -9,12 +9,12 @@ class SourceBackends(
     fun scanAccess(source: LibrarySource): ScanAccess = when (source) {
         is SmbSource -> smb
         is LocalSource -> local
-        is PlexSource -> error("not a folder")
+        is ServerSource -> error("not a folder")
     }
 
     fun mediaAccess(source: LibrarySource): MediaAccess = when (source) {
         is SmbSource -> smbMedia
         is LocalSource -> local
-        is PlexSource -> error("asked first: see PlexMediaAccess")
+        is ServerSource -> error("asked first: see ServerPrepared")
     }
 }

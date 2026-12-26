@@ -12,6 +12,7 @@ import it.homecinema.tv.library.model.ScanStatus
 import it.homecinema.tv.library.store.LibraryStore
 import it.homecinema.tv.library.tmdb.MetadataEnricher
 import it.homecinema.tv.source.PlexSource
+import it.homecinema.tv.source.ServerType
 import it.homecinema.tv.source.SourceProblem
 import it.homecinema.tv.user.model.MediaKeys
 import java.io.IOException
@@ -468,7 +469,7 @@ class PlexLibraryReaderTest {
             currentYear = { 2026 },
             ioDispatcher = dispatcher,
             defaultDispatcher = dispatcher,
-            plexReader = PlexLibraryReader(server, dispatcher),
+            serverReaders = mapOf(ServerType.PLEX to PlexLibraryReader(server, dispatcher)),
         )
     }
 

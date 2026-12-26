@@ -1,12 +1,10 @@
 package it.homecinema.tv.data.plex
 
 import android.util.Log
+import it.homecinema.tv.data.server.PlayFailure
 import it.homecinema.tv.source.PlexSource
 import java.util.UUID
 import kotlin.coroutines.cancellation.CancellationException
-
-/** Why a file of a Plex server cannot be played. */
-enum class PlexPlayFailure { UNREACHABLE, NOT_ALLOWED, SIGN_IN, GONE, OTHER }
 
 /** The file as the server has it now. [partKey] changes with the file: read at every playback, never saved. */
 class PlexFile(val partKey: String, val size: Long?, internal val mediaIndex: Int) {
@@ -15,7 +13,7 @@ class PlexFile(val partKey: String, val size: Long?, internal val mediaIndex: In
 
 sealed interface PlexResolved {
     class Ready(val file: PlexFile) : PlexResolved
-    class Failed(val failure: PlexPlayFailure) : PlexResolved
+    class Failed(val failure: PlayFailure) : PlexResolved
 }
 
 /** Asks the server for the file behind a library path, `plex/<ratingKey>/<partId>/<file name>`, and for leave to play it. */
@@ -24,8 +22,8 @@ class PlexPlayback(private val server: PlexGet) {
     suspend fun resolve(source: PlexSource, path: String, profile: String): PlexResolved = try {
         val found = find(source, path)
         when {
-            found == null -> PlexResolved.Failed(PlexPlayFailure.GONE)
-            !allowed(source, path, found, profile) -> PlexResolved.Failed(PlexPlayFailure.NOT_ALLOWED)
+            found == null -> PlexResolved.Failed(PlayFailure.GONE)
+            !allowed(source, path, found, profile) -> PlexResolved.Failed(PlayFailure.NOT_ALLOWED)
             else -> PlexResolved.Ready(found)
         }
     } catch (e: CancellationException) {
@@ -112,10 +110,10 @@ class PlexPlayback(private val server: PlexGet) {
     }
 }
 
-private fun failureOf(error: Exception): PlexPlayFailure = when ((error as? PlexException)?.kind) {
-    PlexException.Kind.NETWORK, PlexException.Kind.NO_SERVER -> PlexPlayFailure.UNREACHABLE
-    PlexException.Kind.UNAUTHORIZED -> PlexPlayFailure.SIGN_IN
-    else -> PlexPlayFailure.OTHER
+private fun failureOf(error: Exception): PlayFailure = when ((error as? PlexException)?.kind) {
+    PlexException.Kind.NETWORK, PlexException.Kind.NO_SERVER -> PlayFailure.UNREACHABLE
+    PlexException.Kind.UNAUTHORIZED -> PlayFailure.SIGN_IN
+    else -> PlayFailure.OTHER
 }
 
 /** Plex's names of video codecs and the Android types of their decoders. */

@@ -41,19 +41,40 @@ class LocalSource(val volumeId: String, val volumeLabel: String, folder: String)
     override fun sameAccess(other: LibrarySource): Boolean = other is LocalSource && other.id == id
 }
 
+/** The types of server a source can be on; [entryType] is what the registry saves, [label] the product's name. */
+enum class ServerType(val entryType: String, val label: String) {
+    PLEX(SourceEntry.TYPE_PLEX, "Plex");
+
+    companion object {
+        /** Null for an entry that is not of a server, or of a type this version does not know. */
+        fun of(entryType: String): ServerType? = entries.firstOrNull { it.entryType == entryType }
+    }
+}
+
+/**
+ * A source whose titles are listed by a server. [serverName] and [sectionNames], the names of the chosen
+ * libraries, are only for display; [sections] are the chosen libraries.
+ */
+sealed interface ServerSource : LibrarySource {
+    val type: ServerType
+    val serverName: String
+    val sections: Set<String>
+    val sectionNames: List<String>
+}
+
 /**
  * One Plex server as one account sees it, with the libraries chosen on it. It holds no token and no address: those
- * are in [it.homecinema.tv.data.plex.PlexAccountStore]. [serverName] and [sectionNames], the names of the chosen
- * libraries, are only for display.
+ * are in [it.homecinema.tv.data.plex.PlexAccountStore].
  */
 class PlexSource(
     val machineId: String,
     val accountId: String,
-    val serverName: String,
+    override val serverName: String,
     sections: Set<String>,
-    val sectionNames: List<String> = emptyList(),
-) : LibrarySource {
-    val sections: Set<String> = sections.toSet()
+    override val sectionNames: List<String> = emptyList(),
+) : ServerSource {
+    override val type: ServerType get() = ServerType.PLEX
+    override val sections: Set<String> = sections.toSet()
     override val id: String = plexIdOf(machineId, accountId)
 
     // Tokens are not compared: a renewed one must not cause a rescan.

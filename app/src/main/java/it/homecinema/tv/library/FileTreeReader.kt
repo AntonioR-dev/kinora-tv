@@ -12,8 +12,8 @@ import it.homecinema.tv.source.ACCESS_REDUCED
 import it.homecinema.tv.source.FileTreeSource
 import it.homecinema.tv.source.LibrarySource
 import it.homecinema.tv.source.LocalSource
-import it.homecinema.tv.source.PlexSource
 import it.homecinema.tv.source.ScanAccess
+import it.homecinema.tv.source.ServerSource
 import it.homecinema.tv.source.SourceProblem
 import it.homecinema.tv.source.SourceUnavailable
 import java.util.concurrent.ConcurrentHashMap
@@ -45,7 +45,7 @@ class FileTreeReader(
         val t0 = System.nanoTime()
         val (walk, level) = when (source) {
             is FileTreeSource -> walk(source, previous, onProgress)
-            is PlexSource -> error("not a folder")
+            is ServerSource -> error("not a folder")
         }
         log("walk: entries=${walk.entries.size} unreadable=${walk.failedDirs.size} time_ms=${ms(t0)}")
 

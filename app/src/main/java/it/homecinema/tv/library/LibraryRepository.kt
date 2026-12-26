@@ -12,8 +12,9 @@ import it.homecinema.tv.library.tmdb.MetadataEnricher
 import it.homecinema.tv.source.FileTreeSource
 import it.homecinema.tv.source.LibrarySource
 import it.homecinema.tv.source.LocalSource
-import it.homecinema.tv.source.PlexSource
 import it.homecinema.tv.source.ScanAccess
+import it.homecinema.tv.source.ServerSource
+import it.homecinema.tv.source.ServerType
 import it.homecinema.tv.source.SourceUnavailable
 import it.homecinema.tv.source.UNSTABLE_LISTING
 import java.util.concurrent.ConcurrentHashMap
@@ -52,9 +53,12 @@ class LibraryRepository(
     defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
     /** Called (on [ioDispatcher]) after the first successful refresh of the session; only for debug diagnostics. */
     private val afterFirstSuccess: ((LibrarySource) -> Unit)? = null,
-    /** Reads the Plex sources. By default there is no server to read from. */
-    private val plexReader: LibraryReader =
-        PlexLibraryReader({ _, _, _, _ -> throw PlexException(PlexException.Kind.NO_SERVER) }, defaultDispatcher),
+    /** Reads the sources on servers, one reader for each type. By default there is no server to read from. */
+    private val serverReaders: Map<ServerType, LibraryReader> = mapOf(
+        ServerType.PLEX to PlexLibraryReader(
+            { _, _, _, _ -> throw PlexException(PlexException.Kind.NO_SERVER) }, defaultDispatcher,
+        ),
+    ),
 ) {
     private val _library = MutableStateFlow<Library?>(null)
     val library: StateFlow<Library?> = _library.asStateFlow()
@@ -662,7 +666,7 @@ class LibraryRepository(
 
     private fun readerFor(source: LibrarySource): LibraryReader = when (source) {
         is FileTreeSource -> fileTreeReader
-        is PlexSource -> plexReader
+        is ServerSource -> serverReaders.getValue(source.type)
     }
 
     private fun offline(source: LibrarySource, error: Throwable): ScanStatus.Offline {
