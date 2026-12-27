@@ -50,6 +50,7 @@ import it.homecinema.tv.profile.GuestMode
 import it.homecinema.tv.profile.Profile
 import it.homecinema.tv.profile.ProfileGraph
 import it.homecinema.tv.source.CurrentSource
+import it.homecinema.tv.source.JellyfinSource
 import it.homecinema.tv.source.LibrarySource
 import it.homecinema.tv.source.ServerPrepared
 import it.homecinema.tv.source.ServerSource
@@ -284,13 +285,15 @@ private fun screenKeyOf(screen: Screen): String = when (screen) {
 }
 
 /** Where the source [sourceId], on a server of [type], is signed in to again. */
-private fun signInScreen(type: ServerType, sourceId: String): Screen = when (type) {
+private fun signInScreen(type: ServerType, sourceId: String): Screen? = when (type) {
     ServerType.PLEX -> Screen.PlexSignIn(sourceId)
+    ServerType.JELLYFIN -> null // no screen yet
 }
 
 /** Where the libraries read by the source [sourceId], on a server of [type], are chosen. */
-private fun librariesScreen(type: ServerType, sourceId: String): Screen = when (type) {
+private fun librariesScreen(type: ServerType, sourceId: String): Screen? = when (type) {
     ServerType.PLEX -> Screen.PlexLibraries(sourceId)
+    ServerType.JELLYFIN -> null // no screen yet
 }
 
 /**
@@ -757,6 +760,7 @@ fun FilmApp(prefill: NetworkPrefill) {
         val library = lib?.takeIf { it.sourceId == from.id } ?: return
         val keys = when (from) {
             is PlexSource -> plexRatingKeys(library, refs)
+            is JellyfinSource -> emptyList()
         }
         SourceGraph.reporter(context).setWatched(from, profileId, keys, watched)
     }
@@ -981,7 +985,7 @@ fun FilmApp(prefill: NetworkPrefill) {
                                 source?.let {
                                     val expired = (scanStatus as? ScanStatus.Offline)?.kind == SourceProblem.Kind.SIGN_IN
                                     if (it is ServerSource && expired && who != Active.Guest) {
-                                        open(signInScreen(it.type, it.id))
+                                        signInScreen(it.type, it.id)?.let { screen -> open(screen) }
                                     } else {
                                         repo.refresh(it, force = true)
                                     }
@@ -1128,8 +1132,8 @@ fun FilmApp(prefill: NetworkPrefill) {
                                     }
                                 },
                                 sharedAccount = sharesAccount(saved, savedSources),
-                                onSignInAgain = { saved.remote?.let { open(signInScreen(it.type, saved.id)) } },
-                                onLibraries = { saved.remote?.let { open(librariesScreen(it.type, saved.id)) } },
+                                onSignInAgain = { saved.remote?.let { signInScreen(it.type, saved.id) }?.let { open(it) } },
+                                onLibraries = { saved.remote?.let { librariesScreen(it.type, saved.id) }?.let { open(it) } },
                                 scanStatus = scanStatus,
                                 useFailed = useFailedId == saved.id,
                                 removeFailed = removeFailedId == saved.id,
@@ -1269,6 +1273,7 @@ fun FilmApp(prefill: NetworkPrefill) {
                             val found by produceState<PlayableMedia?>(null, screen.source, screen.entry.path) {
                                 val asked = when (val from = screen.source) {
                                     is PlexSource -> plexMedia.prepare(from, screen.entry.path, screen.entry.size)
+                                    is JellyfinSource -> ServerPrepared.Failed(PlayFailure.OTHER)
                                 }
                                 when (asked) {
                                     is ServerPrepared.Ready -> value = asked.media
@@ -1408,7 +1413,11 @@ fun FilmApp(prefill: NetworkPrefill) {
                     },
                     onConfirm = {
                         playFailed = null
-                        if (signIn) open(signInScreen(from.type, from.id)) else openPlayback(asked)
+                        if (signIn) {
+                            signInScreen(from.type, from.id)?.let { open(it) }
+                        } else {
+                            openPlayback(asked)
+                        }
                     },
                     onClose = { playFailed = null },
                 )

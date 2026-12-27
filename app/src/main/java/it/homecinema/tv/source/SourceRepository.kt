@@ -68,6 +68,7 @@ class SavedSource(
     val remote: ServerSource? = null,
 ) {
     val plex: PlexSource? get() = remote as? PlexSource
+    val jellyfin: JellyfinSource? get() = remote as? JellyfinSource
 
     // The server holds host and user names: they must not end up in a log.
     override fun toString() = "SavedSource($type)"
@@ -218,24 +219,47 @@ class SourceRepository(
         }
     }
 
+    /** As [choosePlex], for a Jellyfin server. */
+    suspend fun chooseJellyfin(source: JellyfinSource): LibrarySource {
+        check(!isGuest()) { "the guest cannot add an account" }
+        require(source.serverId.isNotEmpty() && source.userId.isNotEmpty())
+        requireSections(source)
+        mutex.withLock { accountCleanupDue = false }
+        return choose(source) { old ->
+            SourceEntry(
+                id = source.id,
+                type = SourceEntry.TYPE_JELLYFIN,
+                fields = jellyfinFields(source),
+                addedMs = old?.addedMs ?: clock(),
+            )
+        }
+    }
+
     /**
      * Changes the libraries read by a saved Plex source, for every profile that uses it. Nobody's choice changes,
      * and the default neither. Returns the source as saved, or null if nothing changed: the same libraries, a
      * source that is not there, or the guest. Throws if the registry cannot be read or written, and then nothing
      * has changed.
      */
-    suspend fun setPlexLibraries(source: PlexSource): PlexSource? {
+    suspend fun setPlexLibraries(source: PlexSource): PlexSource? =
+        setLibraries(source, plexFields(source))
+
+    /** As [setPlexLibraries], for a Jellyfin source. */
+    suspend fun setJellyfinLibraries(source: JellyfinSource): JellyfinSource? =
+        setLibraries(source, jellyfinFields(source))
+
+    private suspend fun <T : ServerSource> setLibraries(source: T, fields: Map<String, String>): T? {
         requireSections(source)
         // Read before any wait, as in [choose].
         val guest = isGuest()
         if (guest) return null
         return mutex.withLock {
             val file = load()
-            val old = file.sources.firstOrNull { it.id == source.id && it.type == SourceEntry.TYPE_PLEX }
+            val old = file.sources.firstOrNull { it.id == source.id && it.type == source.type.entryType }
                 ?: return@withLock null
-            if (plexOf(old)?.sections == source.sections) return@withLock null
+            if (remoteOf(source.type, old)?.sections == source.sections) return@withLock null
             if (readOnly) throw NewerRegistryException()
-            val entry = old.copy(fields = old.fields - SECTION_NAMES + plexFields(source))
+            val entry = old.copy(fields = old.fields - SECTION_NAMES + fields)
             val next = file.copy(sources = file.sources.map { if (it.id == entry.id) entry else it })
             withContext(NonCancellable) {
                 commit(next)
@@ -246,13 +270,23 @@ class SourceRepository(
     }
 
     /** Saved as one string: see [plexOf]. */
-    private fun requireSections(source: PlexSource) =
+    private fun requireSections(source: ServerSource) =
         require(source.sections.isNotEmpty() && source.sections.none { it.isEmpty() || SECTION_SEPARATOR in it })
 
     /** Strings only: a value of another kind would make earlier versions set the whole registry aside. */
     private fun plexFields(source: PlexSource): Map<String, String> = buildMap {
         put(MACHINE_ID, source.machineId)
         put(ACCOUNT_ID, source.accountId)
+        putServer(source)
+    }
+
+    private fun jellyfinFields(source: JellyfinSource): Map<String, String> = buildMap {
+        put(SERVER_ID, source.serverId)
+        put(USER_ID, source.userId)
+        putServer(source)
+    }
+
+    private fun MutableMap<String, String>.putServer(source: ServerSource) {
         put(SERVER_NAME, source.serverName)
         put(SECTIONS, source.sections.sorted().joinToString(SECTION_SEPARATOR))
         // A JSON array inside the string: a name may hold any character.
@@ -382,8 +416,7 @@ class SourceRepository(
      */
     private fun accountsInUse(file: SourcesFile, type: ServerType): Set<String>? {
         val entries = file.sources.filter { it.type == type.entryType }
-        val field = accountFieldOf(type)
-        val ids = entries.mapNotNull { it.fields[field]?.takeIf(String::isNotEmpty) }
+        val ids = entries.mapNotNull { accountOf(type, it) }
         return if (ids.size == entries.size) ids.toSet() else null
     }
 
@@ -391,7 +424,7 @@ class SourceRepository(
     private suspend fun forgetAccount(removed: SourceEntry, left: SourcesFile) {
         val type = ServerType.of(removed.type) ?: return
         val cleaner = accounts[type] ?: return
-        val accountId = removed.fields[accountFieldOf(type)]?.takeIf(String::isNotEmpty) ?: return
+        val accountId = accountOf(type, removed) ?: return
         val inUse = accountsInUse(left, type) ?: return
         if (accountId !in inUse) {
             cleaner.remove(accountId)
@@ -401,14 +434,20 @@ class SourceRepository(
         }
     }
 
-    /** The field of an entry of [type] that names its account. */
-    private fun accountFieldOf(type: ServerType): String = when (type) {
-        ServerType.PLEX -> ACCOUNT_ID
+    /** The account an entry of [type] reads with, as its [ServerAccounts] knows it; null if it does not say. */
+    private fun accountOf(type: ServerType, entry: SourceEntry): String? {
+        fun field(name: String) = entry.fields[name]?.takeIf(String::isNotEmpty)
+        return when (type) {
+            ServerType.PLEX -> field(ACCOUNT_ID)
+            // One user of one server: the same user id may exist on two servers.
+            ServerType.JELLYFIN -> jellyfinAccountId(field(SERVER_ID) ?: return null, field(USER_ID) ?: return null)
+        }
     }
 
     /** The field of an entry of [type] that names its server. */
     private fun serverFieldOf(type: ServerType): String = when (type) {
         ServerType.PLEX -> MACHINE_ID
+        ServerType.JELLYFIN -> SERVER_ID
     }
 
     /** A read failure throws, so that nothing is written. */
@@ -492,22 +531,41 @@ class SourceRepository(
     /** Null for an entry that cannot be used. */
     private fun remoteOf(type: ServerType, entry: SourceEntry): ServerSource? = when (type) {
         ServerType.PLEX -> plexOf(entry)
+        ServerType.JELLYFIN -> jellyfinOf(entry)
     }
 
     /** Null for an entry without a server, an account or a library: no library named never means all of them. */
     private fun plexOf(entry: SourceEntry): PlexSource? {
-        val sections = entry.fields[SECTIONS].orEmpty().split(SECTION_SEPARATOR).filter(String::isNotEmpty).toSet()
+        val sections = sectionsOf(entry)
         if (sections.isEmpty()) return null
         return PlexSource(
             machineId = entry.fields[MACHINE_ID]?.takeIf(String::isNotEmpty) ?: return null,
             accountId = entry.fields[ACCOUNT_ID]?.takeIf(String::isNotEmpty) ?: return null,
             serverName = entry.fields[SERVER_NAME].orEmpty(),
             sections = sections,
-            // Only for display: unreadable names do not make the source unusable.
-            sectionNames = entry.fields[SECTION_NAMES]
-                ?.let { runCatching { Json.decodeFromString(NAMES, it) }.getOrNull() }.orEmpty(),
+            sectionNames = sectionNamesOf(entry),
         )
     }
+
+    /** As [plexOf]: null without a server, a user or a library. */
+    private fun jellyfinOf(entry: SourceEntry): JellyfinSource? {
+        val sections = sectionsOf(entry)
+        if (sections.isEmpty()) return null
+        return JellyfinSource(
+            serverId = entry.fields[SERVER_ID]?.takeIf(String::isNotEmpty) ?: return null,
+            userId = entry.fields[USER_ID]?.takeIf(String::isNotEmpty) ?: return null,
+            serverName = entry.fields[SERVER_NAME].orEmpty(),
+            sections = sections,
+            sectionNames = sectionNamesOf(entry),
+        )
+    }
+
+    private fun sectionsOf(entry: SourceEntry): Set<String> =
+        entry.fields[SECTIONS].orEmpty().split(SECTION_SEPARATOR).filter(String::isNotEmpty).toSet()
+
+    /** Only for display: unreadable names do not make the source unusable. */
+    private fun sectionNamesOf(entry: SourceEntry): List<String> = entry.fields[SECTION_NAMES]
+        ?.let { runCatching { Json.decodeFromString(NAMES, it) }.getOrNull() }.orEmpty()
 
     /** Null for a type this version does not know, or an entry without a host or a share. */
     private fun serverOf(entry: SourceEntry, password: String): SmbServer? {
@@ -570,6 +628,8 @@ class SourceRepository(
         const val VOLUME_LABEL = "volumeLabel"
         const val MACHINE_ID = "machineId"
         const val ACCOUNT_ID = "accountId"
+        const val SERVER_ID = "serverId"
+        const val USER_ID = "userId"
         const val SERVER_NAME = "serverName"
         const val SECTIONS = "sections"
         const val SECTION_SEPARATOR = ","

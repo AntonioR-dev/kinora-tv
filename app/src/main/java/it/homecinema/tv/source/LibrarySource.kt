@@ -43,7 +43,8 @@ class LocalSource(val volumeId: String, val volumeLabel: String, folder: String)
 
 /** The types of server a source can be on; [entryType] is what the registry saves, [label] the product's name. */
 enum class ServerType(val entryType: String, val label: String) {
-    PLEX(SourceEntry.TYPE_PLEX, "Plex");
+    PLEX(SourceEntry.TYPE_PLEX, "Plex"),
+    JELLYFIN(SourceEntry.TYPE_JELLYFIN, "Jellyfin");
 
     companion object {
         /** Null for an entry that is not of a server, or of a type this version does not know. */
@@ -84,6 +85,27 @@ class PlexSource(
     override fun toString() = "PlexSource"
 }
 
+/**
+ * One server as one of its users sees it, with the libraries chosen on it. It holds no token and no address: those
+ * are in [it.homecinema.tv.data.jellyfin.JellyfinAccountStore].
+ */
+class JellyfinSource(
+    val serverId: String,
+    val userId: String,
+    override val serverName: String,
+    sections: Set<String>,
+    override val sectionNames: List<String> = emptyList(),
+) : ServerSource {
+    override val type: ServerType get() = ServerType.JELLYFIN
+    override val sections: Set<String> = sections.toSet()
+    override val id: String = jellyfinIdOf(serverId, userId)
+
+    override fun sameAccess(other: LibrarySource): Boolean =
+        other is JellyfinSource && other.id == id && other.sections == sections
+
+    override fun toString() = "JellyfinSource"
+}
+
 /** Identifies one file of one source: the same path in two sources gives two keys. Holds the path: never log it. */
 fun mediaKeyOf(source: LibrarySource, path: String): String = "${source.id}:$path"
 
@@ -109,6 +131,13 @@ const val PLEX_ID_PREFIX = "p-"
 
 /** "p-" and the first 16 hexadecimal characters of the SHA-256 of "plex|machine|account". */
 fun plexIdOf(machineId: String, accountId: String): String = PLEX_ID_PREFIX + shortHash("plex|$machineId|$accountId")
+
+/** Starts every id of a Jellyfin source, and no other. */
+const val JELLYFIN_ID_PREFIX = "j-"
+
+/** "j-" and the first 16 hexadecimal characters of the SHA-256 of "jellyfin|server|user". */
+fun jellyfinIdOf(serverId: String, userId: String): String =
+    JELLYFIN_ID_PREFIX + shortHash("jellyfin|$serverId|$userId")
 
 private fun shortHash(text: String): String {
     val digest = MessageDigest.getInstance("SHA-256").digest(text.toByteArray(Charsets.UTF_8))

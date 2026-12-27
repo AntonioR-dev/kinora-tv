@@ -58,6 +58,7 @@ class LibraryRepository(
         ServerType.PLEX to PlexLibraryReader(
             { _, _, _, _ -> throw PlexException(PlexException.Kind.NO_SERVER) }, defaultDispatcher,
         ),
+        ServerType.JELLYFIN to UnavailableReader,
     ),
 ) {
     private val _library = MutableStateFlow<Library?>(null)

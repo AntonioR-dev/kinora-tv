@@ -35,6 +35,7 @@ import it.homecinema.tv.data.smb.smbErrorMessage
 import it.homecinema.tv.data.smb.smbLogDescription
 import it.homecinema.tv.library.PlexLibraryReader
 import it.homecinema.tv.library.model.ScanStatus
+import it.homecinema.tv.source.JellyfinSource
 import it.homecinema.tv.source.LocalBackend
 import it.homecinema.tv.source.LocalSource
 import it.homecinema.tv.source.PlexSource
@@ -193,6 +194,7 @@ fun SourceDetailScreen(
             } else if (remote != null) {
                 when (remote) {
                     is PlexSource -> checkPlex(PlexLibraryReader(SourceGraph.plexSession(context)::get), remote)
+                    is JellyfinSource -> Verify.Failed(R.string.error_generic)
                 }
             } else {
                 val full = withPassword()

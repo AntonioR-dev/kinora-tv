@@ -41,6 +41,7 @@ data class SourceEntry(
         const val TYPE_SMB = "smb"
         const val TYPE_LOCAL = "local"
         const val TYPE_PLEX = "plex"
+        const val TYPE_JELLYFIN = "jellyfin"
     }
 }
 

@@ -96,17 +96,48 @@ class JellyfinAccountStore(private val file: File, private val box: SecretBox) {
         old?.takeIf { it !== same }?.let(::unseal)?.takeIf { it.token != null }
     }
 
-    suspend fun remove(key: JellyfinAccountKey) = changing { keep { !it.isFor(key) } }
+    /** False while no account has been saved: nothing is read or decrypted to tell. */
+    suspend fun hasFile(): Boolean = locked { file.exists() }
 
-    /** Deletes the accounts not in [keys]. Nothing is decrypted, and nothing written if all are kept. */
-    suspend fun retain(keys: Set<JellyfinAccountKey>) = changing {
+    /** Returns the deleted account, for the caller to log it out; null if there was none. */
+    suspend fun remove(key: JellyfinAccountKey): JellyfinAccount? = changing { keep { !it.isFor(key) }.firstOrNull() }
+
+    /**
+     * Deletes the accounts not in [keys] and returns them, as [remove]. Only those are decrypted, and nothing is
+     * written if all are kept.
+     */
+    suspend fun retain(keys: Set<JellyfinAccountKey>): List<JellyfinAccount> = changing {
         keep { JellyfinAccountKey(it.serverId, it.userId) in keys }
     }
 
-    private fun keep(wanted: (AccountDto) -> Boolean) {
+    /**
+     * Replaces the address [from] of the sign-in made with [deviceId] by [to]. False, with nothing changed, if
+     * that account is gone, was signed in to again with another identifier, or no longer has that address.
+     */
+    suspend fun moveAddress(
+        key: JellyfinAccountKey,
+        deviceId: String,
+        from: JellyfinAddress,
+        to: JellyfinAddress,
+    ): Boolean = changing {
         val saved = read()
-        val left = saved.accounts.filter(wanted)
-        if (left.size != saved.accounts.size) write(AccountsDto(accounts = left))
+        val old = saved.accounts.firstOrNull { it.isFor(key) }
+        if (old == null || old.deviceId != deviceId || unseal(old).addresses.firstOrNull() != from) {
+            false
+        } else {
+            val moved = AccountDto(
+                old.serverId, old.userId, old.deviceId, old.token, listOf(AddressDto(box.encrypt(to.value))),
+            )
+            write(AccountsDto(accounts = saved.accounts.map { if (it === old) moved else it }))
+            true
+        }
+    }
+
+    private fun keep(wanted: (AccountDto) -> Boolean): List<JellyfinAccount> {
+        val saved = read()
+        val (left, gone) = saved.accounts.partition(wanted)
+        if (gone.isNotEmpty()) write(AccountsDto(accounts = left))
+        return gone.map(::unseal)
     }
 
     private fun AccountDto.isFor(key: JellyfinAccountKey) = serverId == key.serverId && userId == key.userId

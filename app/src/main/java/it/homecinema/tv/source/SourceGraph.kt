@@ -1,7 +1,12 @@
 package it.homecinema.tv.source
 
 import android.content.Context
+import android.os.Build
 import it.homecinema.tv.data.KeystoreSecretBox
+import it.homecinema.tv.data.jellyfin.JellyfinAccountStore
+import it.homecinema.tv.data.jellyfin.JellyfinAuth
+import it.homecinema.tv.data.jellyfin.JellyfinHttp
+import it.homecinema.tv.data.jellyfin.JellyfinSession
 import it.homecinema.tv.data.plex.PlexAccountStore
 import it.homecinema.tv.data.plex.PlexAuth
 import it.homecinema.tv.data.plex.PlexHttp
@@ -9,6 +14,8 @@ import it.homecinema.tv.data.plex.PlexServerSink
 import it.homecinema.tv.data.plex.PlexSessionSink
 import it.homecinema.tv.data.plex.PlexSession
 import it.homecinema.tv.data.server.PlaybackReporter
+import it.homecinema.tv.data.server.ReportState
+import it.homecinema.tv.data.server.ServerReportSink
 import it.homecinema.tv.data.smb.SmbStore
 import it.homecinema.tv.library.LibraryGraph
 import it.homecinema.tv.profile.ActiveProfilePrefs
@@ -48,6 +55,61 @@ object SourceGraph {
             session ?: PlexSession(http, auth, plexAccounts(context)).also { session = it }
         }
 
+    private val jellyfinHttp by lazy { JellyfinHttp() }
+    private val jellyfinAuth by lazy { JellyfinAuth(jellyfinHttp) }
+
+    fun jellyfinAuth(): JellyfinAuth = jellyfinAuth
+
+    @Volatile private var jellyfinAccounts: JellyfinAccountStore? = null
+
+    /** The signed-in Jellyfin accounts; the store must be one per process. */
+    fun jellyfinAccounts(context: Context): JellyfinAccountStore =
+        jellyfinAccounts ?: synchronized(this) {
+            jellyfinAccounts ?: JellyfinAccountStore(
+                JellyfinAccountStore.fileFor(context.applicationContext.filesDir),
+                KeystoreSecretBox(),
+            ).also { jellyfinAccounts = it }
+        }
+
+    @Volatile private var jellyfinSession: JellyfinSession? = null
+
+    /** The connections to the Jellyfin servers, shared by everything that reads from them. */
+    fun jellyfinSession(context: Context): JellyfinSession =
+        jellyfinSession ?: synchronized(this) {
+            jellyfinSession ?: JellyfinSession(jellyfinHttp, jellyfinAuth, jellyfinAccounts(context), ::deviceName)
+                .also { jellyfinSession = it }
+        }
+
+    @Volatile private var jellyfinCleaner: JellyfinAccountCleaner? = null
+
+    fun jellyfinCleaner(context: Context): JellyfinAccountCleaner =
+        jellyfinCleaner ?: synchronized(this) {
+            jellyfinCleaner ?: JellyfinAccountCleaner(
+                jellyfinAccounts(context),
+                session = { jellyfinSession(context.applicationContext) },
+                logout = { jellyfinAuth.logout(it, deviceName()) },
+                scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+            ).also { jellyfinCleaner = it }
+        }
+
+    /** How a Jellyfin server names this installation. */
+    private fun deviceName(): String = Build.MODEL.orEmpty()
+
+    /** Jellyfin servers are not told what is played yet. */
+    private val noReports = object : ServerReportSink {
+        override fun itemKeyOf(path: String): String? = null
+        override suspend fun progress(
+            source: ServerSource,
+            itemKey: String,
+            sessionId: String,
+            state: ReportState,
+            positionMs: Long,
+            durationMs: Long,
+        ): Int = 200
+        override suspend fun mark(source: ServerSource, itemKey: String, watched: Boolean): Int = 200
+        override fun isRefusal(error: Exception): Boolean = false
+    }
+
     @Volatile private var reporter: PlaybackReporter? = null
 
     /**
@@ -59,7 +121,10 @@ object SourceGraph {
             reporter ?: context.applicationContext.let { app ->
                 val plex = PlexServerSink(PlexSessionSink { plexSession(app) })
                 PlaybackReporter(
-                    sinkFor = { source -> when (source) { is PlexSource -> plex } },
+                    sinkFor = { source -> when (source) {
+                        is PlexSource -> plex
+                        is JellyfinSource -> noReports
+                    } },
                     scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
                     enabled = { sourceId, profileId -> PlexReportPrefs.get(app, sourceId, profileId) == true },
                 )
@@ -82,7 +147,10 @@ object SourceGraph {
             sweep = stores::sweep,
             profile = { ActiveProfilePrefs.ownerOrDefault(app) },
             isGuest = { GuestMode.active },
-            accounts = mapOf(ServerType.PLEX to plexCleaner(app)),
+            accounts = mapOf(
+                ServerType.PLEX to plexCleaner(app),
+                ServerType.JELLYFIN to jellyfinCleaner(app),
+            ),
         )
     }
 

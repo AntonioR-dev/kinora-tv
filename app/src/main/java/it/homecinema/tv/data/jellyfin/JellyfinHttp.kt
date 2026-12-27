@@ -64,6 +64,15 @@ class JellyfinException(val kind: Kind) : IOException(kind.name) {
         /** A Jellyfin server answered, but not the expected one. */
         OTHER_SERVER,
         INVALID_REQUEST,
+
+        /** No sign-in, or one the server no longer accepts: the user has to sign in again. */
+        SIGN_IN,
+
+        /** The sign-in is good, but what was asked for is no longer open to this user. */
+        NOT_AVAILABLE,
+
+        /** A server signed in to over HTTPS was looked for over HTTP only. */
+        NOT_SECURE,
     }
 
     override fun toString() = "JellyfinException(${kind.name})"

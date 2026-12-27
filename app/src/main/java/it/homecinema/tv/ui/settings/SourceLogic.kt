@@ -3,6 +3,7 @@ package it.homecinema.tv.ui.settings
 import it.homecinema.tv.data.smb.SmbServer
 import it.homecinema.tv.source.PlexSource
 import it.homecinema.tv.source.SavedSource
+import it.homecinema.tv.source.JellyfinSource
 import it.homecinema.tv.source.ServerSource
 import it.homecinema.tv.source.ServerType
 
@@ -144,6 +145,8 @@ fun sharesAccount(source: SavedSource, saved: List<SavedSource>): Boolean {
 
 private fun accountOf(source: ServerSource): Pair<ServerType, String> = when (source) {
     is PlexSource -> source.type to source.accountId
+    // One source for each user of a server.
+    is JellyfinSource -> source.type to source.id
 }
 
 /**

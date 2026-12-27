@@ -64,4 +64,6 @@ private val PLEX = ServerTexts(
 
 fun serverTexts(type: ServerType): ServerTexts = when (type) {
     ServerType.PLEX -> PLEX
+    // No Jellyfin source can be added yet, so none of these is shown; its own texts come with its screens.
+    ServerType.JELLYFIN -> PLEX
 }
