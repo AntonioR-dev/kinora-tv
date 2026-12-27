@@ -83,6 +83,7 @@
     <string name="drive_close">Chiudi</string>
     <string name="plex_sign_in_again">L’accesso a Plex è scaduto. Accedi di nuovo.</string>
     <string name="plex_library_missing">Una libreria di questa sorgente non è più sul server.</string>
+    <string name="jellyfin_sign_in_again">L’accesso a Jellyfin è scaduto. Accedi di nuovo.</string>
     <string name="plex_report_row">Segnala a Plex cosa guardo</string>
     <string name="plex_report_note_on">Il server riceve titolo e punto raggiunto da %1$s, e aggiorna lo stato “visto” nell’account Plex collegato a questa sorgente.</string>
     <string name="plex_report_note_off">Disattivato per %1$s: ciò che guarda non viene segnalato a Plex.</string>

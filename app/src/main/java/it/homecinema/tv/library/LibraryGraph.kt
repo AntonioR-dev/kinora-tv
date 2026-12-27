@@ -138,7 +138,9 @@ object LibraryGraph {
                 ServerType.PLEX to PlexLibraryReader({ source, path, query, page ->
                     SourceGraph.plexSession(app).get(source, path, query, page)
                 }),
-                ServerType.JELLYFIN to UnavailableReader,
+                ServerType.JELLYFIN to JellyfinLibraryReader({ source, path, query ->
+                    SourceGraph.jellyfinSession(app).request(source, path, query)
+                }),
             ),
             enricherFor = ::enricherFor,
             scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),

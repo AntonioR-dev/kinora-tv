@@ -1,6 +1,7 @@
 package it.homecinema.tv.library
 
 import android.util.Log
+import it.homecinema.tv.data.jellyfin.JellyfinException
 import it.homecinema.tv.data.local.StorageAccess
 import it.homecinema.tv.data.plex.PlexException
 import it.homecinema.tv.library.model.Library
@@ -58,7 +59,9 @@ class LibraryRepository(
         ServerType.PLEX to PlexLibraryReader(
             { _, _, _, _ -> throw PlexException(PlexException.Kind.NO_SERVER) }, defaultDispatcher,
         ),
-        ServerType.JELLYFIN to UnavailableReader,
+        ServerType.JELLYFIN to JellyfinLibraryReader(
+            { _, _, _ -> throw JellyfinException(JellyfinException.Kind.NETWORK) }, defaultDispatcher,
+        ),
     ),
 ) {
     private val _library = MutableStateFlow<Library?>(null)

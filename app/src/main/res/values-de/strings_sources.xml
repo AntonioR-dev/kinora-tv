@@ -81,6 +81,7 @@
     <string name="drive_close">Schließen</string>
     <string name="plex_sign_in_again">Die Anmeldung bei Plex ist abgelaufen. Melde dich erneut an.</string>
     <string name="plex_library_missing">Eine Mediathek dieser Quelle ist nicht mehr auf dem Server.</string>
+    <string name="jellyfin_sign_in_again">Die Anmeldung bei Jellyfin ist abgelaufen. Melde dich erneut an.</string>
     <string name="plex_report_row">Gesehenes an Plex melden</string>
     <string name="plex_report_note_on">Der Server erhält Titel und Wiedergabeposition von %1$s und aktualisiert den Status „gesehen“ im zugehörigen Konto.</string>
     <string name="plex_report_note_off">Für %1$s ausgeschaltet: Gesehenes wird nicht an Plex gemeldet.</string>

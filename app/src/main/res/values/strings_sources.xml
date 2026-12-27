@@ -81,6 +81,7 @@
     <string name="drive_close">Close</string>
     <string name="plex_sign_in_again">The sign-in to Plex has expired. Sign in again.</string>
     <string name="plex_library_missing">A library of this source is no longer on the server.</string>
+    <string name="jellyfin_sign_in_again">The sign-in to Jellyfin has expired. Sign in again.</string>
     <string name="plex_report_row">Report to Plex what I watch</string>
     <string name="plex_report_note_on">The server receives the title and the position %1$s has reached, and updates the “watched” state in the Plex account linked to this source.</string>
     <string name="plex_report_note_off">Off for %1$s: what they watch is not reported to Plex.</string>

@@ -83,6 +83,7 @@
     <string name="drive_close">Fermer</string>
     <string name="plex_sign_in_again">La connexion à Plex a expiré. Reconnectez-vous.</string>
     <string name="plex_library_missing">Une bibliothèque de cette source n’est plus sur le serveur.</string>
+    <string name="jellyfin_sign_in_again">La connexion à Jellyfin a expiré. Reconnectez-vous.</string>
     <string name="plex_report_row">Signaler à Plex ce que je regarde</string>
     <string name="plex_report_note_on">Le serveur reçoit le titre et la position atteinte par %1$s, et met à jour l’état « vu » dans le compte Plex lié à cette source.</string>
     <string name="plex_report_note_off">Désactivé pour %1$s : ce que ce profil regarde n’est pas signalé à Plex.</string>
