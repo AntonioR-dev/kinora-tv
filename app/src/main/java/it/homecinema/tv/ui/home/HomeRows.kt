@@ -484,8 +484,9 @@ private fun HomePoster(
 }
 
 /**
- * Continue watching tile with a progress bar and, below it, "S1 E3 · Title" or the movie
- * title. OK and Play/Pause resume ([onResume]); MENU opens the detail screen ([onOpen]).
+ * Continue watching tile with a progress bar and, below it, the show or movie title and, for
+ * episodes, "S1 E3 · Title". OK and Play/Pause resume ([onResume]); MENU opens the detail
+ * screen ([onOpen]).
  */
 @Composable
 private fun ContinueCard(
@@ -515,9 +516,17 @@ private fun ContinueCard(
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            if (item.upNext) stringResource(R.string.home_next_episode, item.subtitle ?: "") else item.subtitle ?: item.title,
+            item.title,
             style = MaterialTheme.typography.titleSmall,
             color = Light,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        // Movies keep the line empty, so that the row has the same height whatever is on screen.
+        Text(
+            if (item.upNext) stringResource(R.string.home_next_episode, item.subtitle.orEmpty()) else item.subtitle.orEmpty(),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
