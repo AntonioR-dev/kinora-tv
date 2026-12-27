@@ -2,6 +2,7 @@ package it.homecinema.tv.data.jellyfin
 
 import it.homecinema.tv.BuildConfig
 import it.homecinema.tv.data.net.HttpClients
+import it.homecinema.tv.data.server.RangeStream
 import java.io.IOException
 import java.net.InetAddress
 import java.net.Proxy
@@ -212,6 +213,67 @@ class JellyfinHttp(
             request(connection.address, path, query, method, json, authorization(device, connection.token)),
             brief,
         )
+    }
+
+    /**
+     * [length] bytes, or, if negative, all of them from [position], of the file of the item [itemId], with the
+     * token of [connection]. The caller closes the stream.
+     */
+    suspend fun stream(
+        connection: JellyfinConnection,
+        device: JellyfinDevice,
+        itemId: String,
+        position: Long,
+        length: Long,
+    ): RangeStream = when (connection) {
+        is Verified -> {
+            val last = if (length > 0) (position + length - 1).toString() else ""
+            val file = request(
+                connection.address,
+                listOf("Items", itemId, "File"),
+                authorization = authorization(device, connection.token),
+            )
+            open(
+                file.newBuilder()
+                    .header("Accept", "*/*")
+                    .header("Accept-Encoding", "identity") // positions are those of the file
+                    .header("Range", "bytes=$position-$last")
+                    .build(),
+            )
+        }
+    }
+
+    private suspend fun open(request: Request): RangeStream {
+        val call = client.newCall(request)
+        return suspendCancellableCoroutine { cont ->
+            cont.invokeOnCancellation { call.cancel() }
+            call.enqueue(object : Callback {
+                override fun onFailure(call: Call, e: IOException) {
+                    cont.resumeWithException(JellyfinException(kindOf(e)))
+                }
+
+                override fun onResponse(call: Call, response: Response) {
+                    val stream = try {
+                        RangeStream(
+                            response.code,
+                            response.header("Content-Range"),
+                            response.body.contentLength(),
+                            response.body.byteStream(),
+                            onCancel = call::cancel,
+                            onClose = {
+                                call.cancel() // the rest of the body is not wanted: not read to the end
+                                runCatching { response.close() }
+                            },
+                        )
+                    } catch (e: Exception) { // anything thrown here would be logged by OkHttp with the URL
+                        runCatching { response.close() }
+                        cont.resumeWithException(JellyfinException(JellyfinException.Kind.NETWORK))
+                        return
+                    }
+                    cont.resume(stream) { _, _, _ -> stream.close() }
+                }
+            })
+        }
     }
 
     private suspend fun exchangeWithServer(request: Request, brief: Boolean): JellyfinResponse {

@@ -77,6 +77,10 @@ class JellyfinMediaSource(
     @SerialName("Type") val type: String? = null,
 )
 
+/** The answer of `/Items/{id}/PlaybackInfo`: the versions as they are now. Without the list it is refused. */
+@Serializable
+class JellyfinPlaybackInfo(@SerialName("MediaSources") val mediaSources: List<JellyfinMediaSource>)
+
 private val jellyfinJson = Json { ignoreUnknownKeys = true; coerceInputValues = true; isLenient = true }
 
 /** The body of a successful answer. */

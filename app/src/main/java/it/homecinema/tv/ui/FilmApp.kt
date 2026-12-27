@@ -51,6 +51,7 @@ import it.homecinema.tv.profile.Profile
 import it.homecinema.tv.profile.ProfileGraph
 import it.homecinema.tv.source.CurrentSource
 import it.homecinema.tv.data.jellyfin.JellyfinAccountKey
+import it.homecinema.tv.source.JellyfinMediaAccess
 import it.homecinema.tv.source.JellyfinSignInSaver
 import it.homecinema.tv.source.JellyfinSource
 import it.homecinema.tv.source.LibrarySource
@@ -829,6 +830,7 @@ fun FilmApp(prefill: NetworkPrefill) {
     // A file of a server that could not be played: its dialog is over the page it was asked from.
     var playFailed by remember(navKey) { mutableStateOf<Pair<Screen.Playback, PlayFailure>?>(null) }
     val plexMedia = remember { PlexMediaAccess { SourceGraph.plexSession(context) } }
+    val jellyfinMedia = remember { JellyfinMediaAccess { SourceGraph.jellyfinSession(context) } }
 
     /** Opens the player, or first asks for the drive the file is on. [retry]: asked again from that dialog. */
     fun openPlayback(screen: Screen.Playback, retry: Boolean = false) {
@@ -1378,7 +1380,7 @@ fun FilmApp(prefill: NetworkPrefill) {
                             val found by produceState<PlayableMedia?>(null, screen.source, screen.entry.path) {
                                 val asked = when (val from = screen.source) {
                                     is PlexSource -> plexMedia.prepare(from, screen.entry.path, screen.entry.size)
-                                    is JellyfinSource -> ServerPrepared.Failed(PlayFailure.OTHER)
+                                    is JellyfinSource -> jellyfinMedia.prepare(from, screen.entry.path, screen.entry.size)
                                 }
                                 when (asked) {
                                     is ServerPrepared.Ready -> value = asked.media

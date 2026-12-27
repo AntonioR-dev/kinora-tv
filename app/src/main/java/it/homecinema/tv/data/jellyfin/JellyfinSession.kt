@@ -1,5 +1,6 @@
 package it.homecinema.tv.data.jellyfin
 
+import it.homecinema.tv.data.server.RangeStream
 import it.homecinema.tv.source.JellyfinSource
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.cancellation.CancellationException
@@ -62,28 +63,59 @@ class JellyfinSession(
         method: JellyfinMethod = JellyfinMethod.GET,
         json: String? = null,
         brief: Boolean = false,
-    ): JellyfinResponse {
-        suspend fun ask(link: Link) = send(source, link) {
-            http.server(link.connection, link.device, path, query, method, json, brief)
-        }
+    ): JellyfinResponse = exchange(
+        source,
+        // Only a GET: a report that may have arrived is not repeated.
+        repeatable = method == JellyfinMethod.GET,
+        code = { it.code },
+        discard = {},
+        refusedAs = { it },
+    ) { link ->
+        http.server(link.connection, link.device, path, query, method, json, brief)
+    }
+
+    /**
+     * A range of the file of the item [itemId] of [source], as [JellyfinHttp.stream], by the same rules as
+     * [request]. The caller closes it. If a 401 turns out to be something else, which `/Users/Me` says with its
+     * status, that is thrown as a [JellyfinAnswerException].
+     */
+    suspend fun stream(source: JellyfinSource, itemId: String, position: Long, length: Long): RangeStream = exchange(
+        source,
+        repeatable = true,
+        code = { it.code },
+        discard = { it.close() },
+        refusedAs = { throw JellyfinAnswerException(it.code) },
+    ) { link ->
+        http.stream(link.connection, link.device, itemId, position, length)
+    }
+
+    private suspend fun <T> exchange(
+        source: JellyfinSource,
+        repeatable: Boolean,
+        code: (T) -> Int,
+        discard: (T) -> Unit,
+        refusedAs: (JellyfinResponse) -> T,
+        ask: suspend (Link) -> T,
+    ): T {
         var link = link(source)
         var response = try {
-            ask(link)
+            send(source, link) { ask(link) }
         } catch (e: JellyfinException) {
-            // Only a GET: a report that may have arrived is not repeated.
-            if (e.kind != JellyfinException.Kind.NETWORK || method != JellyfinMethod.GET) throw e
+            if (e.kind != JellyfinException.Kind.NETWORK || !repeatable) throw e
             link = link(source)
-            ask(link)
+            send(source, link) { ask(link) }
         }
-        if (response.code != 401) return response
+        if (code(response) != 401) return response
+        discard(response)
         // Signing in again on the same device ends the old token: a request made with it says nothing.
         if (account(source)?.token != link.token) {
             links.remove(source.id, link)
             link = link(source)
-            response = ask(link)
-            if (response.code != 401) return response
+            response = send(source, link) { ask(link) }
+            if (code(response) != 401) return response
+            discard(response)
         }
-        return refused(source, link)
+        return refusedAs(refused(source, link))
     }
 
     /** Forgets the connection of [source]: the next request checks the server again. */
