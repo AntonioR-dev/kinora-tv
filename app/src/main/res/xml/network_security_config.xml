@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A home server usually speaks plain HTTP, at an address the user chooses: Android cannot express that as a list
+     of exceptions, so plain HTTP is allowed here and limited in the code. The shared HTTP client is TLS only, and
+     the one client that may speak plain HTTP reaches private addresses only. The services below never use it.
+     Certificates installed by the user are not trusted. -->
+<network-security-config xmlns:tools="http://schemas.android.com/tools">
+    <base-config
+        cleartextTrafficPermitted="true"
+        tools:ignore="InsecureBaseConfiguration">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">themoviedb.org</domain>
+        <domain includeSubdomains="true">tmdb.org</domain>
+        <domain includeSubdomains="true">plex.tv</domain>
+        <domain includeSubdomains="true">plex.direct</domain>
+        <domain includeSubdomains="true">theintrodb.org</domain>
+        <domain includeSubdomains="true">github.com</domain>
+    </domain-config>
+</network-security-config>

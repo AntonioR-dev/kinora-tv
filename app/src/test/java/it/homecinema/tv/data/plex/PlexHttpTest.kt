@@ -120,7 +120,8 @@ class PlexHttpTest {
 
     /** A plain loopback socket: no request leaves the machine. A followed redirect would reach `/next`. */
     @Test fun redirectIsReturnedNotFollowed() {
-        val real = PlexHttp()
+        // A base that speaks plain HTTP, which the app's does not.
+        val real = PlexHttp(base = OkHttpClient())
         for (client in listOf(real.cloudClient, real.lanClient)) {
             val asked = CopyOnWriteArrayList<String>()
             ServerSocket(0, 5, InetAddress.getByName("127.0.0.1")).use { socket ->
