@@ -41,8 +41,8 @@ private const val FOCUS_DELAY_MS = 150L
 
 /**
  * Settings > Library > Source: every saved source, with a check on the one in use, and "Add local folder" and
- * "Add network folder" and "Add Plex".
- * [profileName] null = the guest, who cannot add a Plex account.
+ * "Add network folder", "Add Plex" and "Add Jellyfin".
+ * [profileName] null = the guest, who cannot add an account.
  */
 @Composable
 fun SourcesScreen(
@@ -53,6 +53,7 @@ fun SourcesScreen(
     onAddLocal: () -> Unit,
     onAddNetwork: () -> Unit,
     onAddPlex: () -> Unit,
+    onAddJellyfin: () -> Unit,
 ) {
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
     val focus = remember { FocusRequester() }
@@ -147,6 +148,19 @@ fun SourcesScreen(
                         onAddPlex()
                     },
                     modifier = if (target == sources.size + 2) Modifier.focusRequester(focus) else Modifier,
+                )
+            }
+            item {
+                MenuRow(
+                    label = stringResource(R.string.source_add_jellyfin),
+                    supporting = if (profileName == null) stringResource(R.string.source_add_plex_guest) else null,
+                    leadingIcon = R.drawable.ic_server,
+                    enabled = profileName != null,
+                    onClick = {
+                        opened = addServerRow(ServerType.JELLYFIN)
+                        onAddJellyfin()
+                    },
+                    modifier = if (target == sources.size + 3) Modifier.focusRequester(focus) else Modifier,
                 )
             }
         }

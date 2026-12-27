@@ -81,13 +81,13 @@ const val ADD_LOCAL = "+local"
 fun addServerRow(type: ServerType): String = "+" + type.entryType
 
 /** The rows of a source's page, in the order they are shown. */
-enum class SourceAction { USE, SIGN_IN, LIBRARIES, CHANGE_FOLDER, REPORT, VERIFY, REMOVE, OPEN }
+enum class SourceAction { USE, SIGN_IN, ADDRESS, LIBRARIES, CHANGE_FOLDER, REPORT, VERIFY, REMOVE, OPEN }
 
 /**
  * [usable]: this version can read the entry. The guest cannot remove. [browsable]: reached from the Network
  * screen, for the source in use, whose folder can then be opened. [server]: a server, which has no folder to change;
  * its libraries can be chosen, and it can be told what is watched and signed in to again ([signInExpired]), never
- * by the guest.
+ * by the guest. A Jellyfin server that does not answer ([unreachable]) may be looked for at a new address.
  */
 fun sourceActions(
     usable: Boolean,
@@ -95,10 +95,12 @@ fun sourceActions(
     browsable: Boolean,
     server: ServerType? = null,
     signInExpired: Boolean = false,
+    unreachable: Boolean = false,
 ): List<SourceAction> = buildList {
     if (usable) {
         add(SourceAction.USE)
         if (server != null && !guest && signInExpired) add(SourceAction.SIGN_IN)
+        if (server == ServerType.JELLYFIN && !guest && unreachable) add(SourceAction.ADDRESS)
         if (server != null && !guest) add(SourceAction.LIBRARIES)
         if (server == null) add(SourceAction.CHANGE_FOLDER)
         if (server != null && !guest) add(SourceAction.REPORT)

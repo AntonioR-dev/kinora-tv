@@ -3,6 +3,7 @@ package it.homecinema.tv.ui.settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,7 +16,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -29,6 +32,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -55,6 +63,9 @@ import java.util.Locale
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+
+/** How far one press scrolls a message that does not fit. */
+private const val SCROLL_STEP_PX = 160f
 
 /** A button of a message page. */
 internal class Choice(val label: Int, val onClick: () -> Unit)
@@ -234,7 +245,7 @@ fun PlexSignInScreen(
             )
             is PlexStep.Servers -> ServerChoice(s.rows, focus) { id -> start { flow.pick(id) } }
             is PlexStep.Libraries -> LibraryChoicePage(
-                serverName = s.serverName,
+                serverName = plexName(s.serverName),
                 choice = s.choice,
                 notes = emptyList(),
                 focus = focus,
@@ -252,18 +263,48 @@ fun PlexSignInScreen(
     )
 }
 
-/** Heading, text and buttons, the first of them focused. */
+/**
+ * Heading, text and buttons, the first of them focused. A [scrollable] text that does not fit is scrolled with Up
+ * and Down while the buttons stay. [extra] comes after the text.
+ */
 @Composable
-internal fun Message(title: String, heading: String, body: List<String>, choices: List<Choice>, focus: FocusRequester) {
+internal fun Message(
+    title: String,
+    heading: String,
+    body: List<String>,
+    choices: List<Choice>,
+    focus: FocusRequester,
+    scrollable: Boolean = false,
+    extra: (@Composable () -> Unit)? = null,
+) {
+    val scroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
     ScreenScaffold(title, titleMaxLines = 1) {
         Column(Modifier.padding(horizontal = 16.dp).widthIn(max = 720.dp)) {
-            Text(heading, style = MaterialTheme.typography.titleLarge, color = Light)
-            body.forEach { paragraph ->
-                Spacer(Modifier.height(10.dp))
-                Text(paragraph, style = MaterialTheme.typography.bodyLarge, color = Light.copy(alpha = 0.8f))
+            Column(if (scrollable) Modifier.weight(1f, fill = false).verticalScroll(scroll) else Modifier) {
+                Text(heading, style = MaterialTheme.typography.titleLarge, color = Light)
+                body.forEach { paragraph ->
+                    Spacer(Modifier.height(10.dp))
+                    Text(paragraph, style = MaterialTheme.typography.bodyLarge, color = Light.copy(alpha = 0.8f))
+                }
+                extra?.invoke()
             }
             Spacer(Modifier.height(20.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(
+                Modifier.onPreviewKeyEvent { event ->
+                    val direction = when (event.key) {
+                        Key.DirectionUp -> -1
+                        Key.DirectionDown -> 1
+                        else -> 0
+                    }
+                    if (!scrollable || direction == 0) return@onPreviewKeyEvent false
+                    if (event.type == KeyEventType.KeyDown) {
+                        scope.launch { scroll.animateScrollBy(direction * SCROLL_STEP_PX) }
+                    }
+                    true
+                },
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
                 choices.forEachIndexed { index, choice ->
                     PillButton(
                         text = stringResource(choice.label),

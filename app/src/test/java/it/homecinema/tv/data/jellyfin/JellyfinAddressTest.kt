@@ -34,9 +34,19 @@ class JellyfinAddressTest {
 
     @Test fun typedBare() {
         assertEquals(
-            listOf("https://10.0.0.5/", "https://10.0.0.5:8920/", "http://10.0.0.5:8096/"),
-            typed("  10.0.0.5 "),
+            listOf("https://nas.example/", "https://nas.example:8920/", "http://nas.example:8096/"),
+            typed("  nas.example "),
         )
+    }
+
+    @Test fun typedBareHomeIpAddressIsOnlyTheServersPlainPort() {
+        assertEquals(listOf("http://10.0.0.5:8096/"), typed("  10.0.0.5 "))
+        assertEquals(listOf("http://192.168.0.10:8096/jelly"), typed("192.168.0.10/jelly"))
+        assertEquals(listOf("http://[fd00::5]:8096/"), typed("fd00::5"))
+        assertEquals(listOf("http://[fd00::5]:8096/"), typed("[fd00::5]"))
+        // An address that is not a home one, a typed scheme and a typed port are as before.
+        assertEquals(3, typed("8.8.8.8").size)
+        assertEquals(listOf("https://10.0.0.5/"), typed("https://10.0.0.5"))
     }
 
     @Test fun basePathIsKeptInEveryCandidate() {
@@ -48,8 +58,6 @@ class JellyfinAddressTest {
 
     @Test fun ipv6WithAndWithoutBrackets() {
         assertEquals(listOf("http://[fd00::5]:8096/"), typed("http://[fd00::5]:8096"))
-        assertEquals("https://[fd00::5]/", typed("fd00::5").first())
-        assertEquals(3, typed("[fd00::5]").size)
     }
 
     @Test fun unreadableTextGivesNothing() {

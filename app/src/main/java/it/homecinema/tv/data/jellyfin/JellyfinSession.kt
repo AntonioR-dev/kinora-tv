@@ -125,14 +125,22 @@ class JellyfinSession(
         if (replaced != null) auth.logout(replaced, deviceName())
     }
 
+    /** Ends the sign-in of [account] on its server, as [JellyfinAuth.logout]. */
+    suspend fun logout(account: JellyfinAccount): Boolean = auth.logout(account, deviceName())
+
     /**
      * Looks for the server of [source] at what the user typed. No token is sent. A source saved over HTTPS is
-     * looked for over HTTP only if the text says `http://`.
+     * looked for over HTTP only if the text says `http://`. [onRefused] as in [JellyfinHttp.find].
      */
-    suspend fun findAddress(source: JellyfinSource, typed: String): JellyfinMove = find(
+    suspend fun findAddress(
+        source: JellyfinSource,
+        typed: String,
+        onRefused: (JellyfinAddress) -> Unit = {},
+    ): JellyfinMove = find(
         source,
         JellyfinAddress.typed(typed),
         httpAsked = typed.trim().startsWith("http://", ignoreCase = true),
+        onRefused,
     )
 
     /** As [findAddress], for addresses found by a search: after HTTPS, HTTP is never offered. */
@@ -150,6 +158,7 @@ class JellyfinSession(
         source: JellyfinSource,
         candidates: List<JellyfinAddress>,
         httpAsked: Boolean,
+        onRefused: (JellyfinAddress) -> Unit = {},
     ): JellyfinMove {
         val account = account(source)
         val from = account?.addresses?.firstOrNull() ?: throw JellyfinException(JellyfinException.Kind.SIGN_IN)
@@ -157,7 +166,7 @@ class JellyfinSession(
         if (allowed.isEmpty() && candidates.isNotEmpty()) {
             throw JellyfinException(JellyfinException.Kind.NOT_SECURE)
         }
-        return JellyfinMove(http.find(allowed, source.serverId), account.key, account.deviceId, from)
+        return JellyfinMove(http.find(allowed, source.serverId, onRefused), account.key, account.deviceId, from)
     }
 
     /**

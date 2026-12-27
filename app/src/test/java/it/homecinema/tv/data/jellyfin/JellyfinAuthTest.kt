@@ -313,7 +313,7 @@ class JellyfinAuthTest {
 
     @Test fun wrongUserOnSigningInAgainIsLoggedOut() = runTest {
         user = "someone-else"
-        assertEquals(JellyfinSignInState.WrongUser, auth.poll(code(account())))
+        assertTrue(auth.poll(code(account())) is JellyfinSignInState.WrongUser)
         assertLoggedOutTheNewToken()
     }
 

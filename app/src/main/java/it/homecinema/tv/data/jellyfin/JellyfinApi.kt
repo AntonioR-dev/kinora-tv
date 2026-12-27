@@ -27,6 +27,7 @@ class JellyfinAnswerException(val code: Int) : IOException("unusable answer") {
 class JellyfinView(
     @SerialName("Id") val id: String? = null,
     @SerialName("CollectionType") val collectionType: String? = null,
+    @SerialName("Name") val name: String? = null,
 )
 
 /** Without the list, an answer is not an empty library: it is refused. */

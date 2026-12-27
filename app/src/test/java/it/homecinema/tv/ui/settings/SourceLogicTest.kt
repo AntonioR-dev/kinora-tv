@@ -195,4 +195,16 @@ class SourceLogicTest {
         assertFalse(SourceAction.SIGN_IN in actions(guest = false, server = null))
         assertEquals(SourceAction.SIGN_IN, sourceActionFocus(actions(guest = false, server = ServerType.PLEX), inUse = true, last = null))
     }
+
+    @Test fun aNewAddressIsLookedForOnlyByAProfileForAJellyfinServerThatDoesNotAnswer() {
+        fun actions(type: ServerType, guest: Boolean, unreachable: Boolean) =
+            sourceActions(usable = true, guest = guest, browsable = false, server = type, unreachable = unreachable)
+        assertTrue(SourceAction.ADDRESS in actions(ServerType.JELLYFIN, guest = false, unreachable = true))
+        assertFalse(SourceAction.ADDRESS in actions(ServerType.JELLYFIN, guest = false, unreachable = false))
+        assertFalse(SourceAction.ADDRESS in actions(ServerType.PLEX, guest = false, unreachable = true))
+        assertEquals(
+            listOf(SourceAction.USE, SourceAction.VERIFY),
+            actions(ServerType.JELLYFIN, guest = true, unreachable = true),
+        )
+    }
 }

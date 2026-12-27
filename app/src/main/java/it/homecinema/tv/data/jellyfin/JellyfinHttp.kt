@@ -139,7 +139,12 @@ class JellyfinHttp(
      * token and no device is sent. A certificate that is not trusted, or a TLS refusal, ends the search: nothing
      * after it is tried, so that it never leads to plain HTTP.
      */
-    suspend fun find(candidates: List<JellyfinAddress>, expectedId: String? = null): JellyfinFound {
+    suspend fun find(
+        candidates: List<JellyfinAddress>,
+        expectedId: String? = null,
+        /** The candidate whose certificate or TLS was refused, told before the failure is thrown. */
+        onRefused: (JellyfinAddress) -> Unit = {},
+    ): JellyfinFound {
         if (candidates.isEmpty()) throw JellyfinException(JellyfinException.Kind.INVALID_REQUEST)
         val failures = mutableListOf<JellyfinException.Kind>()
         for (candidate in candidates) {
@@ -148,7 +153,10 @@ class JellyfinHttp(
                 if (expectedId == null || found.serverId == expectedId) return found
                 failures += JellyfinException.Kind.OTHER_SERVER
             } catch (e: JellyfinException) {
-                if (e.kind == JellyfinException.Kind.CERTIFICATE || e.kind == JellyfinException.Kind.TLS) throw e
+                if (e.kind == JellyfinException.Kind.CERTIFICATE || e.kind == JellyfinException.Kind.TLS) {
+                    onRefused(candidate)
+                    throw e
+                }
                 failures += e.kind
             }
         }

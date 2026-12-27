@@ -66,6 +66,8 @@ fun TextEntryDialog(
     /** Longer input is cut. */
     maxLength: Int? = null,
     imeAction: ImeAction = ImeAction.Done,
+    /** A line under the field, for what may be typed. */
+    hint: String? = null,
 ) {
     // remember and not rememberSaveable: the password must not go into the saved state.
     var value by remember { mutableStateOf(TextFieldValue(initial, TextRange(initial.length))) }
@@ -115,6 +117,9 @@ fun TextEntryDialog(
                     .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(10.dp))
                     .padding(14.dp),
             )
+            if (hint != null) {
+                Text(hint, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.6f))
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Button(onClick = { onConfirm(value.text) }) {
                     Text(stringResource(R.string.ok))

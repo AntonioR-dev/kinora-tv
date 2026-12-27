@@ -1,11 +1,13 @@
 package it.homecinema.tv.ui.settings
 
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -28,6 +30,7 @@ import it.homecinema.tv.source.PlexSource
 import it.homecinema.tv.source.SourceGraph
 import it.homecinema.tv.ui.components.CheckboxRow
 import it.homecinema.tv.ui.components.InitialFocus
+import it.homecinema.tv.ui.components.MenuRow
 import it.homecinema.tv.ui.components.PillButton
 import it.homecinema.tv.ui.components.ScreenScaffold
 import it.homecinema.tv.ui.components.SecondaryText
@@ -74,7 +77,7 @@ fun PlexLibrariesScreen(
             PlexLibrariesStep.Loading ->
                 Message(title, stringResource(R.string.plex_connecting), emptyList(), listOf(cancel), focus)
             is PlexLibrariesStep.Choose -> LibraryChoicePage(
-                serverName = source.serverName,
+                serverName = title,
                 choice = s.choice,
                 notes = listOfNotNull(
                     if (s.gone) stringResource(R.string.plex_libraries_gone) else null,
@@ -130,12 +133,16 @@ internal fun LibraryChoicePage(
     focus: FocusRequester,
     onToggle: (key: String) -> Unit,
     onContinue: () -> Unit,
+    /** Libraries that are listed and cannot be picked, with [mixedNote] under each. */
+    mixed: List<String> = emptyList(),
+    @StringRes mixedNote: Int? = null,
+    @StringRes unsupportedNote: Int = R.string.plex_libraries_unsupported,
 ) {
     ScreenScaffold(
         title = stringResource(R.string.plex_libraries_title),
         subtitle = {
             SecondaryText(
-                stringResource(R.string.plex_libraries_subtitle, plexName(serverName)),
+                stringResource(R.string.plex_libraries_subtitle, serverName),
                 overflow = TextOverflow.Ellipsis,
             )
         },
@@ -151,9 +158,14 @@ internal fun LibraryChoicePage(
                     supporting = type,
                 )
             }
+            if (mixedNote != null) {
+                items(mixed) { name ->
+                    MenuRow(label = name, supporting = stringResource(mixedNote), enabled = false, onClick = {})
+                }
+            }
             item {
                 Spacer(Modifier.height(12.dp))
-                (listOf(stringResource(R.string.plex_libraries_unsupported)) + notes).forEach { note ->
+                (listOf(stringResource(unsupportedNote)) + notes).forEach { note ->
                     Text(
                         note,
                         Modifier.padding(horizontal = 16.dp),

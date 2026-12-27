@@ -50,6 +50,8 @@ import it.homecinema.tv.profile.GuestMode
 import it.homecinema.tv.profile.Profile
 import it.homecinema.tv.profile.ProfileGraph
 import it.homecinema.tv.source.CurrentSource
+import it.homecinema.tv.data.jellyfin.JellyfinAccountKey
+import it.homecinema.tv.source.JellyfinSignInSaver
 import it.homecinema.tv.source.JellyfinSource
 import it.homecinema.tv.source.LibrarySource
 import it.homecinema.tv.source.ServerPrepared
@@ -131,7 +133,12 @@ import it.homecinema.tv.ui.settings.NetworkScreen
 import it.homecinema.tv.ui.settings.SmbLogin
 import it.homecinema.tv.ui.settings.SettingsScreen
 import it.homecinema.tv.ui.settings.SourceDetailScreen
+import it.homecinema.tv.ui.settings.JellyfinAddressScreen
+import it.homecinema.tv.ui.settings.JellyfinLibrariesScreen
+import it.homecinema.tv.ui.settings.JellyfinNotToldScreen
+import it.homecinema.tv.ui.settings.JellyfinSignInScreen
 import it.homecinema.tv.ui.settings.PlexReportPrefs
+import it.homecinema.tv.ui.settings.jellyfinName
 import it.homecinema.tv.ui.settings.PlexSignInSaver
 import it.homecinema.tv.ui.settings.PlexSignInScreen
 import it.homecinema.tv.ui.settings.PlexLibrariesScreen
@@ -236,6 +243,20 @@ private sealed interface Screen {
 
     /** The libraries a saved Plex source reads. */
     data class PlexLibraries(val sourceId: String) : Screen
+
+    /** Adding a Jellyfin source, or signing in again to [sourceId]. */
+    data class JellyfinSignIn(val sourceId: String? = null) : Screen
+
+    /** The libraries a saved Jellyfin source reads. */
+    data class JellyfinLibraries(val sourceId: String) : Screen
+
+    /** The new address of the server of a saved Jellyfin source. */
+    data class JellyfinAddress(val sourceId: String) : Screen
+
+    /** A removed source's server did not answer the logout. Its name is not saved with the navigation state. */
+    class JellyfinNotTold(val serverName: String) : Screen {
+        override fun toString() = "JellyfinNotTold"
+    }
     /** Where the player was when its server stopped answering; [savedMs] null = no position was saved. */
     data class ServerLost(val savedMs: Long?) : Screen
     /** Where the player was when its drive was taken out; [savedMs] null = no position was saved. */
@@ -280,6 +301,10 @@ private fun screenKeyOf(screen: Screen): String = when (screen) {
     is Screen.SpeedTest -> "speedtest:${screen.entry.path}"
     is Screen.PlexSignIn -> "plexSignIn:${screen.sourceId.orEmpty()}"
     is Screen.PlexLibraries -> "plexLibraries:${screen.sourceId}"
+    is Screen.JellyfinSignIn -> "jellyfinSignIn:${screen.sourceId.orEmpty()}"
+    is Screen.JellyfinLibraries -> "jellyfinLibraries:${screen.sourceId}"
+    is Screen.JellyfinAddress -> "jellyfinAddress:${screen.sourceId}"
+    is Screen.JellyfinNotTold -> "jellyfinNotTold"
     is Screen.ServerLost -> "serverLost"
     is Screen.DriveRemoved -> "driveRemoved"
 }
@@ -287,13 +312,13 @@ private fun screenKeyOf(screen: Screen): String = when (screen) {
 /** Where the source [sourceId], on a server of [type], is signed in to again. */
 private fun signInScreen(type: ServerType, sourceId: String): Screen? = when (type) {
     ServerType.PLEX -> Screen.PlexSignIn(sourceId)
-    ServerType.JELLYFIN -> null // no screen yet
+    ServerType.JELLYFIN -> Screen.JellyfinSignIn(sourceId)
 }
 
 /** Where the libraries read by the source [sourceId], on a server of [type], are chosen. */
 private fun librariesScreen(type: ServerType, sourceId: String): Screen? = when (type) {
     ServerType.PLEX -> Screen.PlexLibraries(sourceId)
-    ServerType.JELLYFIN -> null // no screen yet
+    ServerType.JELLYFIN -> Screen.JellyfinLibraries(sourceId)
 }
 
 /**
@@ -329,6 +354,7 @@ fun FilmApp(prefill: NetworkPrefill) {
     var saveFailed by remember { mutableStateOf(false) }
     var plexSaveFailed by remember { mutableStateOf(false) }
     var librariesSaveFailed by remember { mutableStateOf(false) }
+    var jellyfinSaveFailed by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val activity = LocalActivity.current
     val session = remember { ProfileGraph.session(context) }
@@ -482,7 +508,8 @@ fun FilmApp(prefill: NetworkPrefill) {
             useFailedId = null
         }
         if (removed is Screen.PlexSignIn) plexSaveFailed = false
-        if (removed is Screen.PlexLibraries) librariesSaveFailed = false
+        if (removed is Screen.PlexLibraries || removed is Screen.JellyfinLibraries) librariesSaveFailed = false
+        if (removed is Screen.JellyfinSignIn) jellyfinSaveFailed = false
         if (removed is Screen.NetworkLogin) {
             closeBrowser()
             loginFields = null
@@ -642,6 +669,43 @@ fun FilmApp(prefill: NetworkPrefill) {
         }
     }
 
+    /** As [finishPlex]. [saver] holds the account signed in, and gives it up if the source cannot be saved. */
+    fun finishJellyfin(saver: JellyfinSignInSaver, signed: JellyfinSource, again: Boolean) {
+        val profileId = (active as? Active.User)?.profile?.id ?: return
+        val screen = stack.lastOrNull() as? Screen.JellyfinSignIn ?: return
+        if (saving) return
+        saving = true
+        jellyfinSaveFailed = false
+        val previous = source
+        scope.launch {
+            try {
+                // Signing in again has saved the account already, and the source is as it was.
+                if (!again) saver.choose(signed)
+            } catch (e: CancellationException) {
+                saving = false
+                throw e
+            } catch (_: Exception) {
+                saving = false
+                if (stack.lastOrNull() === screen) jellyfinSaveFailed = true
+                return@launch
+            }
+            // An "off" already chosen by this profile stays.
+            if (!again && PlexReportPrefs.get(context, signed.id, profileId) == null) {
+                PlexReportPrefs.set(context, signed.id, profileId, true)
+            }
+            val offline = repo.status.value.let { it is ScanStatus.Offline || it is ScanStatus.Scanning }
+            if (sources.stillInUse(signed)) {
+                // A new token does not change the access: only a restart reads with it.
+                if (again) repo.refresh(signed, restart = true) else repo.choose(signed, previous, offline)
+            }
+            if (stack.lastOrNull() === screen) {
+                pop()
+                if (!again && stack.lastOrNull() == Screen.Sources) pop()
+            }
+            saving = false
+        }
+    }
+
     /**
      * The libraries chosen for a saved Plex source are saved and, if they changed, read again. The profile keeps
      * the source it was using.
@@ -656,6 +720,31 @@ fun FilmApp(prefill: NetworkPrefill) {
                 // Whole even if the caller is cancelled: a saved choice is never left unread.
                 withContext(NonCancellable) {
                     sources.setPlexLibraries(chosen)?.let { repo.contentsChanged(it, inUse = sources.stillInUse(it)) }
+                }
+            } catch (e: CancellationException) {
+                saving = false
+                throw e
+            } catch (_: Exception) {
+                saving = false
+                if (stack.lastOrNull() === screen) librariesSaveFailed = true
+                return@launch
+            }
+            if (stack.lastOrNull() === screen) pop()
+            saving = false
+        }
+    }
+
+    /** As [saveLibraries]. */
+    fun saveJellyfinLibraries(chosen: JellyfinSource) {
+        val screen = stack.lastOrNull() as? Screen.JellyfinLibraries ?: return
+        if (saving) return
+        saving = true
+        librariesSaveFailed = false
+        scope.launch {
+            try {
+                withContext(NonCancellable) {
+                    sources.setJellyfinLibraries(chosen)
+                        ?.let { repo.contentsChanged(it, inUse = sources.stillInUse(it)) }
                 }
             } catch (e: CancellationException) {
                 saving = false
@@ -695,9 +784,11 @@ fun FilmApp(prefill: NetworkPrefill) {
         useFailedId = null
         scope.launch {
             var removedServer: SmbServer? = null
+            var removedJellyfin: JellyfinSource? = null
             val removed = try {
                 // Read while it is still there: it says which session is its own.
                 removedServer = (sources.source(id) as? SmbSource)?.server
+                removedJellyfin = savedSources.firstOrNull { it.id == id }?.jellyfin
                 sources.remove(id) {
                     repo.clearById(id)
                     // The same server and account would get the same id again.
@@ -710,6 +801,18 @@ fun FilmApp(prefill: NetworkPrefill) {
                 false
             } finally {
                 removing = false
+            }
+            val jellyfin = removedJellyfin
+            if (removed && jellyfin != null) {
+                val key = JellyfinAccountKey(jellyfin.serverId, jellyfin.userId)
+                val told = SourceGraph.jellyfinCleaner(context).serverTold(key)
+                // Never over something else the user went on to do.
+                val top = stack.lastOrNull()
+                // The removed source's page may not have closed yet: it closes itself once uncovered.
+                val own = top is Screen.SourceDetail && top.id == id
+                if (told == false && (own || top == Screen.Sources || top == Screen.Network || top == Screen.Settings)) {
+                    open(Screen.JellyfinNotTold(jellyfinName(jellyfin.serverName)))
+                }
             }
             val gone = removedServer
             if (!removed || gone == null) return@launch
@@ -1092,6 +1195,7 @@ fun FilmApp(prefill: NetworkPrefill) {
                             onAddLocal = { open(Screen.LocalLibrary()) },
                             onAddNetwork = { open(Screen.Network) },
                             onAddPlex = { open(Screen.PlexSignIn()) },
+                            onAddJellyfin = { open(Screen.JellyfinSignIn()) },
                         )
                     }
                     is Screen.SourceDetail -> {
@@ -1134,6 +1238,7 @@ fun FilmApp(prefill: NetworkPrefill) {
                                 sharedAccount = sharesAccount(saved, savedSources),
                                 onSignInAgain = { saved.remote?.let { signInScreen(it.type, saved.id) }?.let { open(it) } },
                                 onLibraries = { saved.remote?.let { librariesScreen(it.type, saved.id) }?.let { open(it) } },
+                                onAddress = { open(Screen.JellyfinAddress(saved.id)) },
                                 scanStatus = scanStatus,
                                 useFailed = useFailedId == saved.id,
                                 removeFailed = removeFailedId == saved.id,
@@ -1396,6 +1501,59 @@ fun FilmApp(prefill: NetworkPrefill) {
                             )
                         }
                     }
+                    is Screen.JellyfinSignIn -> {
+                        val again = screen.sourceId?.let { id -> savedSources.firstOrNull { it.id == id }?.jellyfin }
+                        val name = profileName(who, registry.profiles)
+                        if (name == null || (screen.sourceId != null && again == null)) {
+                            LaunchedEffect(screen) { if (stack.lastOrNull() == screen) pop() }
+                        } else {
+                            JellyfinSignInScreen(
+                                again = again,
+                                profileName = name,
+                                saving = saving,
+                                saveFailed = jellyfinSaveFailed,
+                                onSignedIn = { saver, signed -> finishJellyfin(saver, signed, again = again != null) },
+                                onRetrySave = { jellyfinSaveFailed = false },
+                                onLeave = ::pop,
+                            )
+                        }
+                    }
+                    is Screen.JellyfinLibraries -> {
+                        val jellyfin = savedSources.firstOrNull { it.id == screen.sourceId }?.jellyfin
+                        if (who == Active.Guest || jellyfin == null) {
+                            LaunchedEffect(screen) { if (stack.lastOrNull() == screen) pop() }
+                        } else {
+                            JellyfinLibrariesScreen(
+                                source = jellyfin,
+                                saving = saving,
+                                saveFailed = librariesSaveFailed,
+                                onSave = ::saveJellyfinLibraries,
+                                onSignInAgain = { open(Screen.JellyfinSignIn(jellyfin.id)) },
+                                onAddress = { open(Screen.JellyfinAddress(jellyfin.id)) },
+                                onLeave = ::pop,
+                            )
+                        }
+                    }
+                    is Screen.JellyfinAddress -> {
+                        val jellyfin = savedSources.firstOrNull { it.id == screen.sourceId }?.jellyfin
+                        if (who == Active.Guest || jellyfin == null) {
+                            LaunchedEffect(screen) { if (stack.lastOrNull() == screen) pop() }
+                        } else {
+                            JellyfinAddressScreen(
+                                source = jellyfin,
+                                onMoved = {
+                                    // The library is read again from where the server is now.
+                                    scope.launch {
+                                        if (sources.stillInUse(jellyfin)) repo.refresh(jellyfin, restart = true)
+                                        if (stack.lastOrNull() == screen) pop()
+                                    }
+                                },
+                                onSignInAgain = { open(Screen.JellyfinSignIn(jellyfin.id)) },
+                                onLeave = ::pop,
+                            )
+                        }
+                    }
+                    is Screen.JellyfinNotTold -> JellyfinNotToldScreen(screen.serverName, onClose = ::pop)
                     is Screen.ServerLost -> ServerLostScreen(screen.savedMs, onClose = ::pop)
                 }
             }

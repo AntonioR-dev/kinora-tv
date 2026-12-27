@@ -1,5 +1,6 @@
 package it.homecinema.tv.ui.settings
 
+import android.content.Context
 import android.util.Log
 import androidx.annotation.StringRes
 import androidx.compose.foundation.verticalScroll
@@ -12,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -22,17 +24,21 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import it.homecinema.tv.R
+import it.homecinema.tv.data.jellyfin.JellyfinAccountKey
+import it.homecinema.tv.data.jellyfin.JellyfinException
 import it.homecinema.tv.data.plex.PlexException
 import it.homecinema.tv.data.smb.SmbBrowser
 import it.homecinema.tv.data.smb.SmbServer
 import it.homecinema.tv.data.smb.SmbStage
 import it.homecinema.tv.data.smb.smbErrorMessage
 import it.homecinema.tv.data.smb.smbLogDescription
+import it.homecinema.tv.library.JellyfinLibraryReader
 import it.homecinema.tv.library.PlexLibraryReader
 import it.homecinema.tv.library.model.ScanStatus
 import it.homecinema.tv.source.JellyfinSource
@@ -65,7 +71,12 @@ private sealed interface Verify {
     data object Running : Verify
     data class Ok(val count: Int) : Verify
     data object Reachable : Verify
-    data class Failed(@StringRes val message: Int, val signInExpired: Boolean = false) : Verify
+    data class Failed(
+        @StringRes val message: Int,
+        val signInExpired: Boolean = false,
+        /** The server did not answer: it may have moved. */
+        val unreachable: Boolean = false,
+    ) : Verify
 }
 
 /**
@@ -125,6 +136,45 @@ private suspend fun checkPlex(reader: PlexLibraryReader, source: PlexSource): Ve
     }
 }
 
+/** As [checkPlex]. */
+private suspend fun checkJellyfin(reader: JellyfinLibraryReader, source: JellyfinSource): Verify {
+    return try {
+        withTimeoutOrNull(LIST_TIMEOUT_MS) {
+            reader.check(source)
+            Verify.Reachable
+        } ?: Verify.Failed(R.string.error_slow, unreachable = true)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        // The kind only: nothing of the server may be logged.
+        Log.w("FilmPerf", "jellyfin verify failed: ${(e as? JellyfinException)?.kind ?: e.javaClass.simpleName}")
+        val problem = reader.problem(source, e)
+        Verify.Failed(
+            problem.message,
+            signInExpired = problem.kind == SourceProblem.Kind.SIGN_IN,
+            unreachable = problem.kind == SourceProblem.Kind.SERVER,
+        )
+    }
+}
+
+/** What a Jellyfin source's page says of its sign-in, read from the accounts on this device. */
+private class SignInDetails(val userName: String, val address: String?, val https: Boolean) {
+    override fun toString() = "SignInDetails"
+}
+
+private suspend fun signInDetails(context: Context, source: JellyfinSource): SignInDetails {
+    val key = JellyfinAccountKey(source.serverId, source.userId)
+    val account = try {
+        SourceGraph.jellyfinAccounts(context).load().firstOrNull { it.key == key }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null // the page is shown without them
+    }
+    val address = account?.addresses?.firstOrNull()
+    return SignInDetails(account?.userName.orEmpty(), address?.let(::shownAddress), address?.isHttps == true)
+}
+
 /**
  * One saved source (from the source list or the Network screen). [profileName] null = the guest.
  * [movies]/[shows]: what its saved library holds. [otherUsers] is asked when "Remove" is chosen: the names of the
@@ -155,6 +205,8 @@ fun SourceDetailScreen(
     onReporting: (Boolean) -> Unit = {},
     onSignInAgain: () -> Unit = {},
     onLibraries: () -> Unit = {},
+    /** Looks for the server of a Jellyfin source at a new address. */
+    onAddress: () -> Unit = {},
     sharedAccount: Boolean = false,
 ) {
     val server = source.server
@@ -167,6 +219,13 @@ fun SourceDetailScreen(
     var last by rememberSaveable { mutableStateOf<SourceAction?>(null) }
     var verify by remember { mutableStateOf<Verify>(Verify.Idle) }
     var verifying by remember { mutableStateOf<Job?>(null) }
+    // Null for another kind of source, and until it has been read.
+    val jellyfin = remote as? JellyfinSource
+    val details by produceState<SignInDetails?>(null, jellyfin?.id) {
+        value = jellyfin?.let { signInDetails(context, it) }
+    }
+    val unknownUser = stringResource(R.string.jellyfin_user_unknown)
+    val userName = details?.userName.orEmpty().ifBlank { unknownUser }
     val actions = sourceActions(
         usable = server != null || local != null || remote != null,
         guest = profileName == null,
@@ -174,6 +233,8 @@ fun SourceDetailScreen(
         server = remote?.type,
         signInExpired = (verify as? Verify.Failed)?.signInExpired == true ||
             (inUse && (scanStatus as? ScanStatus.Offline)?.kind == SourceProblem.Kind.SIGN_IN),
+        unreachable = (verify as? Verify.Failed)?.unreachable == true ||
+            (inUse && (scanStatus as? ScanStatus.Offline)?.kind == SourceProblem.Kind.SERVER),
     )
     // Non-null while the removal is being confirmed: the other profiles using the source.
     var confirm by remember { mutableStateOf<List<String>?>(null) }
@@ -194,7 +255,13 @@ fun SourceDetailScreen(
             } else if (remote != null) {
                 when (remote) {
                     is PlexSource -> checkPlex(PlexLibraryReader(SourceGraph.plexSession(context)::get), remote)
-                    is JellyfinSource -> Verify.Failed(R.string.error_generic)
+                    is JellyfinSource -> {
+                        val session = SourceGraph.jellyfinSession(context)
+                        checkJellyfin(
+                            JellyfinLibraryReader({ from, path, query -> session.request(from, path, query) }),
+                            remote,
+                        )
+                    }
                 }
             } else {
                 val full = withPassword()
@@ -249,6 +316,22 @@ fun SourceDetailScreen(
                 color = Light.copy(alpha = 0.85f),
             )
         }
+        details?.takeIf { it.userName.isNotBlank() || it.address != null }?.let { signIn ->
+            Text(
+                listOfNotNull(
+                    signIn.userName.takeIf { it.isNotEmpty() }
+                        ?.let { stringResource(R.string.jellyfin_details_user, it) },
+                    signIn.address,
+                    signIn.address?.let {
+                        if (signIn.https) "HTTPS" else stringResource(R.string.jellyfin_connection_http)
+                    },
+                ).joinToString("  ·  "),
+                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                color = Light.copy(alpha = 0.85f),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
         val status = when (val v = verify) {
             Verify.Running -> stringResource(R.string.verify_running)
             is Verify.Ok -> pluralStringResource(R.plurals.verify_ok, v.count, v.count)
@@ -287,6 +370,15 @@ fun SourceDetailScreen(
                                 last = action
                                 dropVerify()
                                 onSignInAgain()
+                            },
+                            row(action),
+                        )
+                        SourceAction.ADDRESS -> MenuRow(
+                            stringResource(R.string.jellyfin_address_row),
+                            {
+                                last = action
+                                dropVerify()
+                                onAddress()
                             },
                             row(action),
                         )
@@ -347,23 +439,36 @@ fun SourceDetailScreen(
             }
         }
         // Shown for the source being watched, and wherever reporting is on.
-        if (texts != null && (inUse || reporting)) {
+        // The Jellyfin note names the user, so it waits for it.
+        if (texts != null && (inUse || reporting) && (jellyfin == null || details != null)) {
             Spacer(Modifier.height(8.dp))
             // It wraps: a single line would cut the longer languages.
             Text(
                 when {
                     profileName == null -> stringResource(texts.reportNoteGuest)
-                    reporting -> stringResource(texts.reportNoteOn, profileName)
+                    reporting -> stringResource(texts.reportNoteOn, profileName, userName)
                     else -> stringResource(texts.reportNoteOff, profileName)
                 },
                 Modifier.padding(horizontal = 16.dp),
                 style = MaterialTheme.typography.bodySmall,
                 color = Light.copy(alpha = 0.6f),
             )
+            val signIn = details
+            if (profileName != null && signIn?.address != null && !signIn.https) {
+                Text(
+                    stringResource(R.string.jellyfin_http_warning),
+                    Modifier.padding(horizontal = 16.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Light.copy(alpha = 0.6f),
+                )
+            }
         }
     }
     // Also after "Use", whose row can no longer hold the focus.
-    if (focused != null) InitialFocus(requesters.getValue(focused), key = inUse to (SourceAction.SIGN_IN in actions))
+    if (focused != null) InitialFocus(
+        requesters.getValue(focused),
+        key = Triple(inUse, SourceAction.SIGN_IN in actions, SourceAction.ADDRESS in actions),
+    )
 
     if (notice && texts != null) {
         fun cancel() {
@@ -377,9 +482,9 @@ fun SourceDetailScreen(
                 stringResource(texts.useTitle, name, profileName)
             },
             body = when (useNotice(guest = profileName == null, reporting = reporting)) {
-                UseNotice.GUEST -> stringResource(texts.useBodyGuest)
-                UseNotice.REPORTING -> stringResource(texts.useBodyReporting, profileName.orEmpty())
-                UseNotice.NOT_REPORTING -> stringResource(texts.useBody, profileName.orEmpty())
+                UseNotice.GUEST -> stringResource(texts.useBodyGuest, userName)
+                UseNotice.REPORTING -> stringResource(texts.useBodyReporting, profileName.orEmpty(), userName)
+                UseNotice.NOT_REPORTING -> stringResource(texts.useBody, profileName.orEmpty(), userName)
             },
             confirm = stringResource(texts.useConfirm),
             cancel = stringResource(R.string.cancel),
@@ -428,7 +533,7 @@ private fun removeBody(
         if (users.isEmpty()) null else pluralStringResource(R.plurals.source_remove_used_by, users.size, names),
         stringResource(signsOut?.removeAccess ?: R.string.source_remove_kept),
         remote?.let { stringResource(it.removeFiles) },
-        signsOut?.let { stringResource(it.removeDevices) },
+        signsOut?.removeDevices?.let { stringResource(it) },
         server?.let { stringResource(R.string.source_remove_files) },
         if (local) stringResource(R.string.source_remove_files_drive) else null,
         // A guest login has no password to delete.

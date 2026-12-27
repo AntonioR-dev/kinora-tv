@@ -190,7 +190,8 @@ private suspend fun acceptsSmb(address: String): Boolean = coroutineScope {
     open
 }
 
-private fun ownAddress(context: Context): String? {
+/** This device's IPv4 address on the home network; null without one. */
+internal fun ownAddress(context: Context): String? {
     val manager = context.getSystemService(ConnectivityManager::class.java) ?: return null
     val network = manager.activeNetwork ?: return null
     return manager.getLinkProperties(network)?.linkAddresses

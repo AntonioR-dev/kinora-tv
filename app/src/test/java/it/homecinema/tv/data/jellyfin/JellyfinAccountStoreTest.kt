@@ -56,6 +56,19 @@ class JellyfinAccountStoreTest {
 
     private fun JellyfinAccount.values() = addresses.map { it.value }
 
+    @Test fun theUserNameIsSavedEncryptedAndAFileWithoutOneStillLoads() = runTest {
+        store.save(account())
+        assertEquals("", store.load().single().userName)
+        val named = JellyfinAccount(
+            SERVER, USER, "device-1", JellyfinToken(TOKEN), listOf(JellyfinAddress.parse(HOME)!!), "Invented Name",
+        )
+        store.save(named)
+        assertFalse(file.readText().contains("Invented Name"))
+        assertEquals("Invented Name", store.load().single().userName)
+        store.save(account())
+        assertEquals("Invented Name", store.load().single().userName)
+    }
+
     @Test fun oneAddressIsSavedEncryptedAndReadBack() = runTest {
         assertNull(store.save(account()))
         val text = file.readText()

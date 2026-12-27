@@ -49,6 +49,10 @@ class JellyfinHttpTest {
 
     private fun addresses(input: String) = JellyfinAddress.typed(input)
 
+    /** HTTPS first and HTTP last, as for a server given by name. */
+    private fun allWays() = listOf("https://192.168.7.7", "https://192.168.7.7:8920", "http://192.168.7.7:8096")
+        .flatMap(::addresses)
+
     private fun failure(block: suspend () -> Unit): JellyfinException {
         val error = runBlocking { runCatching { block() }.exceptionOrNull() }
         assertTrue("$error", error is JellyfinException)
@@ -82,7 +86,7 @@ class JellyfinHttpTest {
 
     @Test fun candidatesAreTriedInOrderUntilOneAnswers() = runTest {
         net.answer = { if (it.url.scheme == "http") FakeNet.Reply(200, info()) else throw IOException("refused") }
-        assertEquals("http://192.168.7.7:8096/", http.find(addresses("192.168.7.7")).address.value)
+        assertEquals("http://192.168.7.7:8096/", http.find(allWays()).address.value)
         assertEquals(
             listOf("https:443", "https:8920", "http:8096"),
             net.requests.map { "${it.url.scheme}:${it.url.port}" },
@@ -97,7 +101,7 @@ class JellyfinHttpTest {
                 else -> FakeNet.Reply(200, info())
             }
         }
-        assertEquals(8096, http.find(addresses("192.168.7.7")).address.url.port)
+        assertEquals(8096, http.find(allWays()).address.url.port)
         net.answer = { FakeNet.Reply(200, """{"Id":""}""") }
         assertEquals(JellyfinException.Kind.NOT_JELLYFIN, failure { http.find(listOf(home)) }.kind)
     }
@@ -184,7 +188,7 @@ class JellyfinHttpTest {
         for (shape in shapes) {
             net.requests.clear()
             net.answer = { if (it.url.isHttps) throw shape else FakeNet.Reply(200, info()) }
-            val error = failure { http.find(addresses("192.168.7.7")) }
+            val error = failure { http.find(allWays()) }
             assertEquals(JellyfinException.Kind.CERTIFICATE, error.kind)
             assertTrue(net.requests.all { it.url.isHttps })
             assertEquals(1, net.requests.size)
@@ -206,7 +210,7 @@ class JellyfinHttpTest {
         for (shape in shapes) {
             net.requests.clear()
             net.answer = { if (it.url.isHttps) throw shape else FakeNet.Reply(200, info()) }
-            assertEquals(JellyfinException.Kind.TLS, failure { http.find(addresses("192.168.7.7")) }.kind)
+            assertEquals(JellyfinException.Kind.TLS, failure { http.find(allWays()) }.kind)
             assertEquals(1, net.requests.size)
         }
     }
@@ -345,7 +349,7 @@ class JellyfinHttpTest {
 
     @Test fun serverWithAnotherIdIsSkippedForTheNext() = runTest {
         net.answer = { FakeNet.Reply(200, info(if (it.url.isHttps) "someone-else" else SERVER_ID)) }
-        val found = http.find(addresses("192.168.7.7"), SERVER_ID)
+        val found = http.find(allWays(), SERVER_ID)
         assertEquals("http://192.168.7.7:8096/", found.address.value)
         assertEquals(3, net.requests.size)
     }

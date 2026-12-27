@@ -22,7 +22,13 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /** A server that announced itself but whose certificate or TLS was refused: it is to be said, not stepped over. */
-class JellyfinRefused(val serverName: String, val address: JellyfinAddress, val kind: JellyfinException.Kind) {
+class JellyfinRefused(
+    val serverName: String,
+    val address: JellyfinAddress,
+    val kind: JellyfinException.Kind,
+    /** As announced, and not checked: only to say which known server this may be. Nothing is sent because of it. */
+    val serverId: String,
+) {
     override fun toString() = "JellyfinRefused(${kind.name})"
 }
 
@@ -167,7 +173,7 @@ class JellyfinDiscovery internal constructor(
             Checked(sender, found = http.find(candidates, expectedId = answer.id))
         } catch (e: JellyfinException) {
             if (e.kind == JellyfinException.Kind.CERTIFICATE || e.kind == JellyfinException.Kind.TLS) {
-                Checked(sender, refused = JellyfinRefused(serverText(answer.name), candidates.first(), e.kind))
+                Checked(sender, refused = JellyfinRefused(serverText(answer.name), candidates.first(), e.kind, answer.id))
             } else {
                 Checked(sender)
             }

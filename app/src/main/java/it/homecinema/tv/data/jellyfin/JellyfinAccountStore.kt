@@ -42,6 +42,8 @@ class JellyfinAccount(
     val token: JellyfinToken?,
     /** Confirmed by the user. One entry for now. */
     val addresses: List<JellyfinAddress> = emptyList(),
+    /** As the server names the user; only for display. Empty if it was not said. */
+    val userName: String = "",
 ) {
     val key: JellyfinAccountKey get() = JellyfinAccountKey(serverId, userId)
 
@@ -91,6 +93,7 @@ class JellyfinAccountStore(private val file: File, private val box: SecretBox) {
             } else {
                 account.addresses.map { AddressDto(box.encrypt(it.value)) }
             },
+            userName = account.userName.takeIf { it.isNotEmpty() }?.let(box::encrypt) ?: same?.userName,
         )
         write(AccountsDto(accounts = saved.accounts.filter { !it.isFor(account.key) } + entry))
         old?.takeIf { it !== same }?.let(::unseal)?.takeIf { it.token != null }
@@ -127,6 +130,7 @@ class JellyfinAccountStore(private val file: File, private val box: SecretBox) {
         } else {
             val moved = AccountDto(
                 old.serverId, old.userId, old.deviceId, old.token, listOf(AddressDto(box.encrypt(to.value))),
+                old.userName,
             )
             write(AccountsDto(accounts = saved.accounts.map { if (it === old) moved else it }))
             true
@@ -148,6 +152,7 @@ class JellyfinAccountStore(private val file: File, private val box: SecretBox) {
         deviceId = a.deviceId,
         token = open(a.token)?.let(::JellyfinToken),
         addresses = a.addresses.mapNotNull { open(it.url)?.let(JellyfinAddress::parse) },
+        userName = open(a.userName).orEmpty(),
     )
 
     private suspend fun <T> locked(block: () -> T): T = mutex.withLock { withContext(Dispatchers.IO) { block() } }
@@ -210,6 +215,7 @@ class JellyfinAccountStore(private val file: File, private val box: SecretBox) {
         val deviceId: String,
         val token: String? = null,
         val addresses: List<AddressDto> = emptyList(),
+        val userName: String? = null,
     )
 
     /** An object, so that later versions can say more about an address without a new format. */

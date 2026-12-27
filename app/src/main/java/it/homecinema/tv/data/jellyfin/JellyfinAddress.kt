@@ -43,6 +43,9 @@ class JellyfinAddress private constructor(internal val url: HttpUrl) {
             val written = split(input) ?: return emptyList()
             val port = written.port
             val tries = when {
+                // A bare home IP address: no certificate is expected for one, only the server's usual port.
+                written.scheme == null && port == null && isHomeLiteral(written.host) ->
+                    listOf(HTTP to SERVER_HTTP_PORT)
                 written.scheme == HTTPS -> listOf(HTTPS to (port ?: HTTPS_PORT))
                 written.scheme == HTTP && port != null -> listOf(HTTP to port)
                 written.scheme == HTTP -> listOf(HTTP to HTTP_PORT, HTTP to SERVER_HTTP_PORT)
@@ -65,6 +68,11 @@ class JellyfinAddress private constructor(internal val url: HttpUrl) {
                 .encodedPath(given?.url?.encodedPath ?: "/")
                 .build()
             return listOfNotNull(given, JellyfinAddress(fallback)).distinct()
+        }
+
+        private fun isHomeLiteral(host: String): Boolean {
+            val bare = host.removePrefix("[").removeSuffix("]")
+            return isAddressLiteral(bare) && literalAddress(bare)?.let(::isHomeAddress) == true
         }
 
         private class Written(val scheme: String?, val host: String, val port: Int?, val path: String)

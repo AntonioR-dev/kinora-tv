@@ -3,6 +3,7 @@ package it.homecinema.tv.source
 import it.homecinema.tv.data.jellyfin.JellyfinAccount
 import it.homecinema.tv.data.jellyfin.JellyfinAccountKey
 import it.homecinema.tv.data.jellyfin.JellyfinAccountStore
+import it.homecinema.tv.data.jellyfin.JellyfinException
 import it.homecinema.tv.data.jellyfin.JellyfinSession
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
@@ -77,10 +78,24 @@ class JellyfinSignInSaver(
     /** The account saved by [save], if it was not there before. */
     @Volatile private var added: JellyfinAccountKey? = null
 
-    /** As [JellyfinSession.save], with the same contract: no suspension point between the poll and this call. */
-    suspend fun save(account: JellyfinAccount): Unit = withContext(NonCancellable) {
+    /**
+     * As [JellyfinSession.save], with the same contract: no suspension point between the poll and this call.
+     *
+     * An account saved over HTTPS is not moved to HTTP unless the user typed `http://` ([httpAsked]): the new
+     * sign-in is logged out and [JellyfinException.Kind.NOT_SECURE] thrown.
+     */
+    suspend fun save(account: JellyfinAccount, httpAsked: Boolean = false): Unit = withContext(NonCancellable) {
+        val saved = runCatching { store.load() }.getOrNull()
+        val old = saved?.firstOrNull { it.key == account.key }
+        // Accounts that cannot be read may hold an HTTPS one.
+        if (!httpAsked && account.addresses.firstOrNull()?.isHttps == false &&
+            (saved == null || old?.addresses?.firstOrNull()?.isHttps == true)
+        ) {
+            session.logout(account)
+            throw JellyfinException(JellyfinException.Kind.NOT_SECURE)
+        }
         // Unreadable counts as there: an account in use must never be discarded.
-        val existed = runCatching { store.load().any { it.key == account.key } }.getOrDefault(true)
+        val existed = saved == null || old != null
         session.save(account)
         if (!existed) added = account.key
     }

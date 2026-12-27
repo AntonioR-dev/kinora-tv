@@ -74,8 +74,13 @@ sealed interface JellyfinSignInState {
     /** The server does not let this user sign in from here, or not now. */
     data object NotAllowed : JellyfinSignInState
 
-    /** Approved by someone else than the user signing in again. Logging that sign-in out has been tried. */
-    data object WrongUser : JellyfinSignInState
+    /**
+     * Approved by someone else than the user signing in again: [userName], for display. Logging that sign-in out
+     * has been tried.
+     */
+    class WrongUser(val userName: String) : JellyfinSignInState {
+        override fun toString() = "WrongUser"
+    }
 
     data object OtherServer : JellyfinSignInState
 
@@ -293,11 +298,13 @@ class JellyfinAuth(
         val problem = when {
             serverId == null || userId == null || !nameFits -> JellyfinSignInState.Failed(null)
             serverId != server.serverId -> JellyfinSignInState.OtherServer
-            pending.expectedUserId != null && userId != pending.expectedUserId -> JellyfinSignInState.WrongUser
+            pending.expectedUserId != null && userId != pending.expectedUserId ->
+                JellyfinSignInState.WrongUser(serverText(name.text().orEmpty()))
             else -> return Outcome(
                 JellyfinSignInState.SignedIn(
                     JellyfinAccount(
                         server.serverId, userId, pending.device.id, JellyfinToken(token), listOf(server.address),
+                        serverText(name.text().orEmpty()),
                     ),
                     serverText(name.text().orEmpty()),
                 ),

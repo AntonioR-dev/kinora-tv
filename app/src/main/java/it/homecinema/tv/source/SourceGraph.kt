@@ -5,6 +5,7 @@ import android.os.Build
 import it.homecinema.tv.data.KeystoreSecretBox
 import it.homecinema.tv.data.jellyfin.JellyfinAccountStore
 import it.homecinema.tv.data.jellyfin.JellyfinAuth
+import it.homecinema.tv.data.jellyfin.JellyfinDiscovery
 import it.homecinema.tv.data.jellyfin.JellyfinHttp
 import it.homecinema.tv.data.jellyfin.JellyfinSession
 import it.homecinema.tv.data.plex.PlexAccountStore
@@ -60,6 +61,11 @@ object SourceGraph {
 
     fun jellyfinAuth(): JellyfinAuth = jellyfinAuth
 
+    fun jellyfinHttp(): JellyfinHttp = jellyfinHttp
+
+    /** Looks for Jellyfin servers on the home network. */
+    fun jellyfinDiscovery(): JellyfinDiscovery = JellyfinDiscovery(jellyfinHttp)
+
     @Volatile private var jellyfinAccounts: JellyfinAccountStore? = null
 
     /** The signed-in Jellyfin accounts; the store must be one per process. */
@@ -92,8 +98,11 @@ object SourceGraph {
             ).also { jellyfinCleaner = it }
         }
 
+    /** For what must end even after the screen that asked for it is gone. */
+    val background: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     /** How a Jellyfin server names this installation. */
-    private fun deviceName(): String = Build.MODEL.orEmpty()
+    fun deviceName(): String = Build.MODEL.orEmpty()
 
     /** Jellyfin servers are not told what is played yet. */
     private val noReports = object : ServerReportSink {
