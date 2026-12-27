@@ -161,7 +161,15 @@ class JellyfinHttp(
     suspend fun connect(address: JellyfinAddress, serverId: String, token: String): JellyfinConnection? =
         if (publicInfo(address).serverId == serverId) Verified(serverId, address, token) else null
 
-    /** A request without a token, to sign in. [path] holds plain segments: it cannot change the host. */
+    /** For sign-in and logout: see [exchangeWithServer]. */
+    internal val briefClient: OkHttpClient = client.newBuilder()
+        .callTimeout(BRIEF_TIMEOUT_S, TimeUnit.SECONDS)
+        .build()
+
+    /**
+     * A request without a token, to sign in. [path] holds plain segments: it cannot change the host. A [brief]
+     * one is bounded in time and size; the pages of a library are not.
+     */
     suspend fun anonymous(
         address: JellyfinAddress,
         device: JellyfinDevice,
@@ -169,7 +177,9 @@ class JellyfinHttp(
         query: Map<String, String> = emptyMap(),
         method: JellyfinMethod = JellyfinMethod.GET,
         json: String? = null,
-    ): JellyfinResponse = send(client, request(address, path, query, method, json, authorization(device, null)))
+        brief: Boolean = false,
+    ): JellyfinResponse =
+        exchangeWithServer(request(address, path, query, method, json, authorization(device, null)), brief)
 
     /** A request with the token of [connection], as [anonymous] otherwise. */
     suspend fun server(
@@ -179,11 +189,20 @@ class JellyfinHttp(
         query: Map<String, String> = emptyMap(),
         method: JellyfinMethod = JellyfinMethod.GET,
         json: String? = null,
+        brief: Boolean = false,
     ): JellyfinResponse = when (connection) {
-        is Verified -> send(
-            client,
+        is Verified -> exchangeWithServer(
             request(connection.address, path, query, method, json, authorization(device, connection.token)),
+            brief,
         )
+    }
+
+    private suspend fun exchangeWithServer(request: Request, brief: Boolean): JellyfinResponse {
+        if (!brief) return send(client, request)
+        // A name lookup does not obey OkHttp's timeouts, as in publicInfo.
+        return withContext(Dispatchers.IO) {
+            withTimeoutOrNull(BRIEF_TIMEOUT_S * 1000) { send(briefClient, request, BRIEF_LIMIT) }
+        } ?: throw JellyfinException(JellyfinException.Kind.NETWORK)
     }
 
     private suspend fun publicInfo(address: JellyfinAddress): JellyfinFound {
@@ -198,7 +217,7 @@ class JellyfinHttp(
             null
         }
         if (info == null || info.id.isBlank()) throw JellyfinException(JellyfinException.Kind.NOT_JELLYFIN)
-        return JellyfinFound(address, info.id, info.serverName, info.version)
+        return JellyfinFound(address, info.id, serverText(info.serverName), serverText(info.version))
     }
 
     /**
@@ -290,10 +309,22 @@ class JellyfinHttp(
         const val PROBE_CONNECT_S = 3L
         const val PROBE_TIMEOUT_S = 5L
         const val PUBLIC_INFO_LIMIT = 64L * 1024
+        const val BRIEF_TIMEOUT_S = 20L
+        const val BRIEF_LIMIT = 64L * 1024
         val USER_AGENT = "$CLIENT/${BuildConfig.VERSION_NAME} (Android TV)"
         val json = Json { ignoreUnknownKeys = true }
     }
 }
+
+/**
+ * A name, version or user name as a server gives it, made fit to be shown: no control characters, nothing that
+ * changes the direction of the text around it, and at most [max] characters.
+ */
+internal fun serverText(value: String, max: Int = 100): String =
+    value.filterNot { it.isISOControl() || it in '\u2028'..'\u202E' || it in '\u2066'..'\u2069' ||
+        it == '\u200E' || it == '\u200F' || it == '\u061C' }
+        .take(max)
+        .dropLastWhile { it.isHighSurrogate() }
 
 /**
  * What a network failure means. A port that does not speak TLS also ends in a TLS exception, and there the next

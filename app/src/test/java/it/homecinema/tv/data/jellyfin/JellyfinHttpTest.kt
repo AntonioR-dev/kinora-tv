@@ -163,6 +163,15 @@ class JellyfinHttpTest {
         assertNoSecret(failure { http.server(connection, device, listOf("Users", "Me")) })
     }
 
+    @Test fun briefRequestsAreBoundedAndOthersAreNot() = runTest {
+        net.answer = { FakeNet.Reply(200, "x".repeat(70_000)) }
+        assertEquals(70_000, http.anonymous(home, device, listOf("Items")).body.length)
+        val error = failure { http.anonymous(home, device, listOf("Items"), brief = true) }
+        assertEquals(JellyfinException.Kind.NOT_JELLYFIN, error.kind)
+        assertEquals(20_000, http.briefClient.callTimeoutMillis)
+        assertEquals(0, http.client.callTimeoutMillis)
+    }
+
     @Test fun certificateFailuresOfJvmAndAndroidStopTheSearch() {
         val shapes = listOf(
             SSLHandshakeException("x").apply { initCause(CertificateException("x")) },
