@@ -11,12 +11,12 @@
 </p>
 
 <p align="center">
-  <img alt="version" src="https://img.shields.io/badge/version-0.12.0--beta-yellow">
+  <img alt="version" src="https://img.shields.io/badge/version-0.12.1--beta-yellow">
   <img alt="platform" src="https://img.shields.io/badge/platform-Fire%20OS%207%20%2F%20Android%20TV-blue">
   <img alt="license" src="https://img.shields.io/badge/license-GPL--3.0-green">
 </p>
 
-> **Status: beta (`v0.12.0-beta`).** Kinora already plays and organises a real library every day,
+> **Status: beta (`v0.12.1-beta`).** Kinora already plays and organises a real library every day,
 > but it is an early release: several screens are unfinished and some rough edges remain.
 > See [Current limitations](#current-limitations) and the [Roadmap](#roadmap).
 
@@ -46,7 +46,8 @@ logos and video frames belong to their respective owners; artwork and metadata c
 **Your library, beautifully presented**
 - Plays video files from an **SMB2/SMB3 share** (Windows PC, NAS, Samba). Nothing is uploaded anywhere:
   your files are streamed directly from your own machine.
-- **Automatic PC discovery** on the local network (port 445 scan) or manual entry of an address or name.
+- **Automatic computer discovery** on the local network (port 445 scan and mDNS announcements), showing each
+  computer by its own name, or manual entry of an address or name.
   After signing in you **pick the folder in a built-in explorer** (shares, then folders): no paths to type.
   **Guest access** is available for NAS devices that allow it. Credentials are stored encrypted with the
   Android Keystore.
@@ -199,7 +200,7 @@ Download the APK from the [Releases](../../releases) page or build it yourself (
 
 ```bash
 adb connect <stick-ip>:5555
-adb install -r kinora-0.12.0-beta.apk
+adb install -r kinora-0.12.1-beta.apk
 ```
 
 **To update**, install the newer APK over the current one in the same way: your data is kept. The latest release is
