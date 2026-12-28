@@ -93,4 +93,11 @@ class UserStateIndexTest {
 
     private fun ep(showKey: String, season: Int, episode: Int) =
         MediaRef(MediaKeys.episode(showKey, season, episode, ""), showKey, UserMediaType.EPISODE, 1399, season, episode)
+
+    @Test fun whenATitleWasMarkedWatched() {
+        val ref = MediaRef("m:one", "m:one", UserMediaType.MOVIE, tmdbId = 7)
+        val state = UserState(watched = mapOf("m:old-key" to Watched(UserMediaType.MOVIE, 7, atMs = 42)))
+        assertEquals(42L, UserStateIndex(state).watchedAt(ref))
+        assertNull(UserStateIndex(UserState()).watchedAt(ref))
+    }
 }

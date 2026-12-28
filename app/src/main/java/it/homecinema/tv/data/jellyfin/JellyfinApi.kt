@@ -75,11 +75,33 @@ class JellyfinMediaSource(
     @SerialName("IsRemote") val isRemote: Boolean? = null,
     /** "Default", "Grouping" or "Placeholder". */
     @SerialName("Type") val type: String? = null,
+    @SerialName("RunTimeTicks") val runTimeTicks: Long? = null,
 )
 
 /** The answer of `/Items/{id}/PlaybackInfo`: the versions as they are now. Without the list it is refused. */
 @Serializable
-class JellyfinPlaybackInfo(@SerialName("MediaSources") val mediaSources: List<JellyfinMediaSource>)
+class JellyfinPlaybackInfo(
+    @SerialName("MediaSources") val mediaSources: List<JellyfinMediaSource>,
+    @SerialName("PlaySessionId") val playSessionId: String? = null,
+)
+
+/** The answer of `/UserItems/{id}/UserData`. Without a position it is refused. */
+@Serializable
+class JellyfinUserData(
+    @SerialName("PlaybackPositionTicks") val positionTicks: Long,
+    @SerialName("LastPlayedDate") val lastPlayed: String? = null,
+)
+
+/** An item of `/Items` asked for by id, for its position only. */
+@Serializable
+class JellyfinPositionItem(
+    @SerialName("Id") val id: String? = null,
+    @SerialName("RunTimeTicks") val runTimeTicks: Long? = null,
+    @SerialName("UserData") val userData: JellyfinUserData? = null,
+)
+
+@Serializable
+class JellyfinPositionItems(@SerialName("Items") val items: List<JellyfinPositionItem>)
 
 private val jellyfinJson = Json { ignoreUnknownKeys = true; coerceInputValues = true; isLenient = true }
 

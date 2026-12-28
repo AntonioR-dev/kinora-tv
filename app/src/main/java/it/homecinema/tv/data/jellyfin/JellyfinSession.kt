@@ -63,15 +63,30 @@ class JellyfinSession(
         method: JellyfinMethod = JellyfinMethod.GET,
         json: String? = null,
         brief: Boolean = false,
+        // A write that may have arrived is repeated only if the caller says it can be.
+        repeatable: Boolean = method == JellyfinMethod.GET,
     ): JellyfinResponse = exchange(
         source,
-        // Only a GET: a report that may have arrived is not repeated.
-        repeatable = method == JellyfinMethod.GET,
+        repeatable = repeatable,
         code = { it.code },
         discard = {},
         refusedAs = { it },
     ) { link ->
         http.server(link.connection, link.device, path, query, method, json, brief)
+    }
+
+    /**
+     * As a brief [request], tried once, for what is worth less than the playback going on: a failure or a refusal
+     * leaves the connection that playback is using as it is, and any status is returned.
+     */
+    suspend fun requestOnce(
+        source: JellyfinSource,
+        path: List<String>,
+        method: JellyfinMethod,
+        json: String?,
+        query: Map<String, String> = emptyMap(),
+    ): JellyfinResponse = link(source).let { link ->
+        http.server(link.connection, link.device, path, query, method, json, brief = true)
     }
 
     /**

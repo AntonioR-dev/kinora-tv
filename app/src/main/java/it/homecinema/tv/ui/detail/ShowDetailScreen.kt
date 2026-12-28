@@ -81,8 +81,10 @@ private val OVERVIEW_3_LINES = 66.dp
 fun ShowDetailScreen(
     model: ShowDetailModel?,
     onPlayEpisode: (EpisodeUi, startMs: Long) -> Unit,
+    onPlayFromStart: (EpisodeUi) -> Unit,
     onToggleFavorite: () -> Unit,
     onSetWatched: (List<MediaRef>, Boolean) -> Unit,
+    onSeasonShown: (Int) -> Unit,
 ) {
     val fmt = rememberFormatStrings()
     if (model == null) {
@@ -101,6 +103,7 @@ fun ShowDetailScreen(
     val season = DetailLogic.seasonOrFirst(model.seasons, selectedSeason)
     val targetIndex = season?.let { DetailLogic.targetEpisodeIndex(it, model.startEpisodeKey) } ?: 0
     val hasEpisodes = season != null && season.episodes.isNotEmpty()
+    LaunchedEffect(season?.number) { season?.let { onSeasonShown(it.number) } }
 
     val moreFocus = remember { FocusRequester() }
     val tabFocus = remember { FocusRequester() }
@@ -332,7 +335,7 @@ fun ShowDetailScreen(
             onDismiss = ::closeEpisodePanel,
             onPlayFromStart = { ep ->
                 episodePanelOpen = false
-                onPlayEpisode(ep, 0L)
+                onPlayFromStart(ep)
             },
             onToggleWatched = { ep ->
                 onSetWatched(listOf(ep.ref), !ep.watched)

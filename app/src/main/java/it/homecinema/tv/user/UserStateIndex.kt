@@ -11,8 +11,14 @@ import it.homecinema.tv.user.model.Watched
  * (type, tmdbId[, season, episode]), which covers merged movies and renamed files.
  */
 class UserStateIndex(private val state: UserState) {
-    private val watchedIds: Set<StateIdentity> =
-        state.watched.values.mapNotNullTo(HashSet()) { it.identity() }
+    /** The latest mark of each identity. */
+    private val watchedAtById: Map<StateIdentity, Long> = buildMap {
+        for (w in state.watched.values) {
+            val id = w.identity() ?: continue
+            val old = get(id)
+            if (old == null || w.atMs > old) put(id, w.atMs)
+        }
+    }
 
     private val progressById: Map<StateIdentity, Progress> = buildMap {
         for (p in state.progress.values) {
@@ -22,6 +28,10 @@ class UserStateIndex(private val state: UserState) {
         }
     }
 
+    /** When the title was marked as watched; null if it is not. */
+    fun watchedAt(ref: MediaRef): Long? = state.watched[ref.mediaKey]?.atMs
+        ?: identityOf(ref)?.let { watchedAtById[it] }
+
     private val favoriteIds: Set<StateIdentity> =
         state.favorites.values.mapNotNullTo(HashSet()) { favoriteIdentityOf(it.type, it.tmdbId) }
 
@@ -29,7 +39,7 @@ class UserStateIndex(private val state: UserState) {
         state.progress[ref.mediaKey] ?: identityOf(ref)?.let { progressById[it] }
 
     fun isWatched(ref: MediaRef): Boolean =
-        ref.mediaKey in state.watched || identityOf(ref)?.let { it in watchedIds } == true
+        ref.mediaKey in state.watched || identityOf(ref)?.let { it in watchedAtById } == true
 
     /** Favorites are per movie or show: a reference to an episode counts for its show. */
     fun isFavorite(ref: MediaRef): Boolean =

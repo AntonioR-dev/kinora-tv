@@ -1,11 +1,22 @@
 package it.homecinema.tv.data.jellyfin
 
 import it.homecinema.tv.data.server.PlayFailure
+import it.homecinema.tv.data.server.ReportDetails
 import it.homecinema.tv.source.JellyfinSource
 import kotlin.coroutines.cancellation.CancellationException
 
-/** One version of a title as the server has it now. [id] is its item id: the file is asked for by it. */
-class JellyfinFile(val id: String, val size: Long?) {
+/**
+ * One version of a title as the server has it now. [id] is its item id: the file is asked for by it. [reports] is
+ * what reports of its playback need; null where none may be sent. [durationMs] is 0 if unknown; [versionIds] are
+ * those of every version of the item.
+ */
+class JellyfinFile(
+    val id: String,
+    val size: Long?,
+    val reports: ReportDetails? = null,
+    val durationMs: Long = 0L,
+    val versionIds: List<String> = emptyList(),
+) {
     override fun toString() = "JellyfinFile"
 }
 
@@ -36,9 +47,19 @@ class JellyfinPlayback(private val server: JellyfinGet) {
         if (!isId(itemId) || !isId(versionId)) return null
         val response = server.get(source, listOf("Items", itemId, "PlaybackInfo"), emptyMap())
         if (response.code == 404) return null
-        return response.decoded(JellyfinPlaybackInfo.serializer()).mediaSources
-            .firstOrNull { it.id == versionId }
-            ?.let { JellyfinFile(versionId, it.size) }
+        val info = response.decoded(JellyfinPlaybackInfo.serializer())
+        val version = info.mediaSources.firstOrNull { it.id == versionId } ?: return null
+        // Of a title whose duration it does not know, the server takes any report as "played". Reports name the
+        // item too: its own version has to be there with a duration as well.
+        val own = info.mediaSources.firstOrNull { it.id == itemId }
+        val timed = listOf(version, own).all { (it?.runTimeTicks ?: 0) > 0 }
+        return JellyfinFile(
+            versionId,
+            version.size,
+            ReportDetails(versionId, info.playSessionId).takeIf { timed },
+            durationMs = (version.runTimeTicks ?: 0) / 10_000,
+            versionIds = info.mediaSources.mapNotNull { it.id },
+        )
     }
 
     /** An id of dots would change the path of the request. */

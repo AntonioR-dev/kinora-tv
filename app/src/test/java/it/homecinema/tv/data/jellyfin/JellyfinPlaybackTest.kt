@@ -6,6 +6,7 @@ import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
@@ -24,7 +25,8 @@ class JellyfinPlaybackTest {
         JellyfinResponse(status, body)
     }
 
-    private fun version(id: String, size: Long?) = """{"Id":"$id"${size?.let { ",\"Size\":$it" }.orEmpty()}}"""
+    private fun version(id: String, size: Long?, ticks: Long? = null) =
+        """{"Id":"$id"${size?.let { ",\"Size\":$it" }.orEmpty()}${ticks?.let { ",\"RunTimeTicks\":$it" }.orEmpty()}}"""
 
     private fun info(vararg versions: String) = """{"MediaSources":[${versions.joinToString()}],"PlaySessionId":"s"}"""
 
@@ -100,6 +102,32 @@ class JellyfinPlaybackTest {
             assertEquals(path, PlayFailure.GONE, failure(path))
         }
         assertEquals(emptyList<String>(), asked)
+    }
+
+    @Test fun reportsNeedTheServerToKnowTheDuration() {
+        body = info(version("item", 1, ticks = 10), version("v2", 200, ticks = 10))
+        val details = file("jellyfin/item/v2/Film.mkv").reports!!
+        assertEquals("v2", details.versionKey)
+        assertEquals("s", details.sessionId)
+
+        for (ticks in listOf(null, 0L)) {
+            body = info(version("item", 1, ticks = 10), version("v2", 200, ticks = ticks))
+            assertNull(file("jellyfin/item/v2/Film.mkv").reports)
+        }
+    }
+
+    @Test fun theDurationAndEveryVersionAreKept() {
+        body = info(version("item", 1, ticks = 10), version("v2", 200, ticks = 600_000_000))
+        val file = file("jellyfin/item/v2/Film.mkv")
+        assertEquals(60_000L, file.durationMs)
+        assertEquals(listOf("item", "v2"), file.versionIds)
+    }
+
+    @Test fun reportsNeedTheDurationOfTheItemsOwnVersionToo() {
+        body = info(version("item", 1, ticks = null), version("v2", 200, ticks = 10))
+        assertNull(file("jellyfin/item/v2/Film.mkv").reports)
+        body = info(version("v2", 200, ticks = 10))
+        assertNull(file("jellyfin/item/v2/Film.mkv").reports)
     }
 
     @Test fun cancellationIsNotAFailure() {

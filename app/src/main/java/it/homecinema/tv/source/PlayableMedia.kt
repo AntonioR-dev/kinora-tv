@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
+import it.homecinema.tv.data.server.ReportDetails
 import it.homecinema.tv.segments.Chapter
 
 /**
@@ -23,6 +24,10 @@ class PlayableMedia(
     val skipsIntros: Boolean = true,
     /** Set where the file is on a server: true once reading it has failed because the server cannot be reached. */
     val serverLost: (() -> Boolean)? = null,
+    /** Set by a server that needs it to be told of this playback: without it, such a server is told nothing. */
+    val reportDetails: ReportDetails? = null,
+    /** Where to start, if the server had a say in it; null: where the screen asked. */
+    val startMs: Long? = null,
 )
 
 /** Playing a file of a source. */

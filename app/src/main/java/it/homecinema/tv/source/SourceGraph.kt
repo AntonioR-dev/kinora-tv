@@ -7,7 +7,9 @@ import it.homecinema.tv.data.jellyfin.JellyfinAccountStore
 import it.homecinema.tv.data.jellyfin.JellyfinAuth
 import it.homecinema.tv.data.jellyfin.JellyfinDiscovery
 import it.homecinema.tv.data.jellyfin.JellyfinHttp
+import it.homecinema.tv.data.jellyfin.JellyfinServerSink
 import it.homecinema.tv.data.jellyfin.JellyfinSession
+import it.homecinema.tv.data.jellyfin.JellyfinSessionSend
 import it.homecinema.tv.data.plex.PlexAccountStore
 import it.homecinema.tv.data.plex.PlexAuth
 import it.homecinema.tv.data.plex.PlexHttp
@@ -15,8 +17,6 @@ import it.homecinema.tv.data.plex.PlexServerSink
 import it.homecinema.tv.data.plex.PlexSessionSink
 import it.homecinema.tv.data.plex.PlexSession
 import it.homecinema.tv.data.server.PlaybackReporter
-import it.homecinema.tv.data.server.ReportState
-import it.homecinema.tv.data.server.ServerReportSink
 import it.homecinema.tv.data.smb.SmbStore
 import it.homecinema.tv.library.LibraryGraph
 import it.homecinema.tv.profile.ActiveProfilePrefs
@@ -104,21 +104,6 @@ object SourceGraph {
     /** How a Jellyfin server names this installation. */
     fun deviceName(): String = Build.MODEL.orEmpty()
 
-    /** Jellyfin servers are not told what is played yet. */
-    private val noReports = object : ServerReportSink {
-        override fun itemKeyOf(path: String): String? = null
-        override suspend fun progress(
-            source: ServerSource,
-            itemKey: String,
-            sessionId: String,
-            state: ReportState,
-            positionMs: Long,
-            durationMs: Long,
-        ): Int = 200
-        override suspend fun mark(source: ServerSource, itemKey: String, watched: Boolean): Int = 200
-        override fun isRefusal(error: Exception): Boolean = false
-    }
-
     @Volatile private var reporter: PlaybackReporter? = null
 
     /**
@@ -129,10 +114,11 @@ object SourceGraph {
         reporter ?: synchronized(this) {
             reporter ?: context.applicationContext.let { app ->
                 val plex = PlexServerSink(PlexSessionSink { plexSession(app) })
+                val jellyfin = JellyfinServerSink(JellyfinSessionSend { jellyfinSession(app) })
                 PlaybackReporter(
                     sinkFor = { source -> when (source) {
                         is PlexSource -> plex
-                        is JellyfinSource -> noReports
+                        is JellyfinSource -> jellyfin
                     } },
                     scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
                     enabled = { sourceId, profileId -> PlexReportPrefs.get(app, sourceId, profileId) == true },

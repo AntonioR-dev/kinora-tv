@@ -67,6 +67,7 @@ private enum class MoviePanel { NONE, MORE, VERSIONS }
 fun MovieDetailScreen(
     model: MovieDetailModel?,
     onPlay: (file: FileRef, startMs: Long) -> Unit,
+    onRestart: (file: FileRef) -> Unit,
     onToggleFavorite: () -> Unit,
     onSetWatched: (Boolean) -> Unit,
     onClearProgress: () -> Unit,
@@ -146,7 +147,7 @@ fun MovieDetailScreen(
                     onPlay = {
                         if (mainFile != null) onPlay(mainFile, DetailLogic.resumeMs(model.progress))
                     },
-                    onRestart = { if (mainFile != null) onPlay(mainFile, 0L) },
+                    onRestart = { if (mainFile != null) onRestart(mainFile) },
                     onToggleFavorite = onToggleFavorite,
                     onToggleWatched = { onSetWatched(!model.isWatched) },
                     onVersions = { panel = MoviePanel.VERSIONS },

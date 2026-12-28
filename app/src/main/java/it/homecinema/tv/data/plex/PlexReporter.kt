@@ -2,10 +2,10 @@ package it.homecinema.tv.data.plex
 
 import it.homecinema.tv.data.server.ReportState
 import it.homecinema.tv.data.server.ServerReportSink
+import it.homecinema.tv.data.server.versionsOf
 import it.homecinema.tv.library.model.Library
 import it.homecinema.tv.source.PlexSource
 import it.homecinema.tv.source.ServerSource
-import it.homecinema.tv.user.model.MediaKeys
 import it.homecinema.tv.user.model.MediaRef
 
 /** The item behind a library path, `plex/<ratingKey>/<partId>/<file name>`. */
@@ -16,13 +16,7 @@ fun plexRatingKey(path: String): String? {
 
 /** The items of the server behind [refs]: every version of each movie or episode, not only the one shown. */
 fun plexRatingKeys(library: Library, refs: List<MediaRef>): List<String> {
-    val wanted = refs.mapTo(HashSet()) { it.mediaKey }
-    val movies = library.movies.filter { MediaKeys.movie(it.key) in wanted }.flatMap { it.files }
-    val episodes = library.shows.flatMap { show ->
-        show.episodes.filter { MediaKeys.episode(show.key, it.season, it.episode, it.file.path) in wanted }
-            .map { it.file }
-    }
-    return (movies + episodes).mapNotNull { plexRatingKey(it.path) }.distinct()
+    return versionsOf(library, refs).mapNotNull { plexRatingKey(it.path) }.distinct()
 }
 
 /** Where the reports go. Both return the HTTP status and may throw. */
@@ -59,7 +53,9 @@ class PlexServerSink(private val plex: PlexReportSink) : ServerReportSink {
     override suspend fun progress(
         source: ServerSource,
         itemKey: String,
+        versionKey: String?,
         sessionId: String,
+        first: Boolean,
         state: ReportState,
         positionMs: Long,
         durationMs: Long,

@@ -27,22 +27,38 @@ fun reportStateOf(playbackState: Int, isPlaying: Boolean, playWhenReady: Boolean
     else -> null
 }
 
+/** What a server said of a file when asked for it, which the reports of its playback need. */
+class ReportDetails(val versionKey: String, val sessionId: String?) {
+    override fun toString() = "ReportDetails"
+}
+
 /** How one type of server is told. The requests return the HTTP status and may throw. */
 interface ServerReportSink {
     /** What a server calls the title of the file at [path]; null if the path does not say. */
     fun itemKeyOf(path: String): String?
 
-    /** [sessionId] is the same for one playback. */
+    /** True if a playback without [ReportDetails] is not to be reported. */
+    val needsDetails: Boolean get() = false
+
+    /**
+     * [sessionId] is the same for one playback, [versionKey] is that of its [ReportDetails]. [first] is true for
+     * the first request of a playback, and of one going on after a stop.
+     */
     suspend fun progress(
         source: ServerSource,
         itemKey: String,
+        versionKey: String?,
         sessionId: String,
+        first: Boolean,
         state: ReportState,
         positionMs: Long,
         durationMs: Long,
     ): Int
 
     suspend fun mark(source: ServerSource, itemKey: String, watched: Boolean): Int
+
+    /** Forgets where [itemKey] was left. Only for a server whose position is read back. */
+    suspend fun clearPosition(source: ServerSource, itemKey: String): Int = 0
 
     /** True if [error] says the account is no longer accepted: nothing more of that playback is sent. */
     fun isRefusal(error: Exception): Boolean
@@ -121,8 +137,17 @@ class PlaybackReporter(
     private val timeoutMs: Long = TIMEOUT_MS,
     private val finalTimeoutMs: Long = FINAL_TIMEOUT_MS,
 ) {
-    private class Playback(val source: ServerSource, val profileId: String, val itemKey: String) {
-        val sessionId = UUID.randomUUID().toString()
+    private class Playback(
+        val source: ServerSource,
+        val profileId: String,
+        val itemKey: String,
+        details: ReportDetails?,
+    ) {
+        val versionKey = details?.versionKey
+        val sessionId = details?.sessionId ?: UUID.randomUUID().toString()
+
+        /** A request of it has been made since the start or the last stop. Used by the worker only. */
+        var announced = false
 
         /** Something of it has been queued. Guarded by the queue. */
         var started = false
@@ -132,6 +157,14 @@ class PlaybackReporter(
     }
 
     private sealed class Job(val source: ServerSource, val profileId: String) {
+        /** As [Mark]: one job however many titles, so that a whole show does not fill the queue. */
+        class Clear(
+            source: ServerSource,
+            profileId: String,
+            val itemKeys: ArrayDeque<String>,
+            val tally: Tally = Tally(),
+        ) : Job(source, profileId)
+
         class Timeline(val playback: Playback, val state: ReportState, val positionMs: Long, val durationMs: Long) :
             Job(playback.source, playback.profileId)
 
@@ -161,11 +194,21 @@ class PlaybackReporter(
         }
     }
 
+    /** Whether [profileId] tells the source what it watches. */
+    fun reports(sourceId: String, profileId: String): Boolean = enabled(sourceId, profileId)
+
     /** For one playback of the file at [path]; null if this profile reports nothing about it. */
-    fun playback(source: ServerSource, path: String, profileId: String): PlaybackReport? {
-        val itemKey = sinkFor(source).itemKeyOf(path) ?: return null
+    fun playback(
+        source: ServerSource,
+        path: String,
+        profileId: String,
+        details: ReportDetails? = null,
+    ): PlaybackReport? {
+        val sink = sinkFor(source)
+        if (sink.needsDetails && details == null) return null
+        val itemKey = sink.itemKeyOf(path) ?: return null
         if (!enabled(source.id, profileId)) return null
-        val playback = Playback(source, profileId, itemKey)
+        val playback = Playback(source, profileId, itemKey, details)
         return PlaybackReport(clock) { state, position, duration ->
             add(Job.Timeline(playback, state, position, duration))
         }
@@ -175,6 +218,12 @@ class PlaybackReporter(
     fun setWatched(source: ServerSource, profileId: String, itemKeys: List<String>, watched: Boolean) {
         if (itemKeys.isEmpty()) return
         add(Job.Mark(source, profileId, ArrayDeque(itemKeys), watched))
+    }
+
+    /** Progress removed by hand. It waits its turn, after the end of a playback, and replaces nothing. */
+    fun clearPositions(source: ServerSource, profileId: String, itemKeys: List<String>) {
+        if (itemKeys.isEmpty()) return
+        add(Job.Clear(source, profileId, ArrayDeque(itemKeys)))
     }
 
     private fun add(job: Job) {
@@ -198,12 +247,13 @@ class PlaybackReporter(
             if (job is Job.Timeline && !job.playback.started) {
                 job.playback.started = true
                 sendNext(job.source.id, job.playback.itemKey)
+                clearNext(job.source.id, listOfNotNull(job.playback.itemKey, job.playback.versionKey))
             }
             queue.addLast(job)
             // A server that does not answer must not make the queue grow: progress goes first, then marks.
             while (queue.size > MAX_PENDING) {
                 var spare = queue.indexOfFirst { it is Job.Timeline && it.state != ReportState.STOPPED }
-                if (spare < 0) spare = queue.indexOfFirst { it is Job.Mark }
+                if (spare < 0) spare = queue.indexOfFirst { it is Job.Mark || it is Job.Clear }
                 queue.removeAt(spare.coerceAtLeast(0))
             }
         }
@@ -221,6 +271,22 @@ class PlaybackReporter(
         )
     }
 
+    /**
+     * As [sendNext], for the positions of [itemKeys] still waiting to be removed: sent later, they would remove
+     * what this playback leaves. Called with the queue held.
+     */
+    private fun clearNext(sourceId: String, itemKeys: List<String>) {
+        val waiting = queue.filterIsInstance<Job.Clear>()
+            .filter { it.source.id == sourceId && it.itemKeys.any(itemKeys::contains) }
+        for (clear in waiting) {
+            val now = clear.itemKeys.filter(itemKeys::contains)
+            clear.itemKeys.removeAll(now.toSet())
+            if (clear.itemKeys.isEmpty()) queue.remove(clear)
+            // One job each: what is left of a job goes to the end of the queue, behind the playback.
+            now.forEach { queue.addLast(Job.Clear(clear.source, clear.profileId, ArrayDeque(listOf(it)), clear.tally)) }
+        }
+    }
+
     private suspend fun run(job: Job) {
         when (job) {
             is Job.Timeline -> {
@@ -229,13 +295,32 @@ class PlaybackReporter(
                 val sink = sinkFor(job.source)
                 val last = job.state == ReportState.STOPPED
                 val refused = { e: Exception -> if (sink.isRefusal(e)) playback.refused = true }
+                // Set before asking: a first request that may have arrived is not made again.
+                val first = !playback.announced
+                playback.announced = !last
                 attempt(if (last) finalTimeoutMs else timeoutMs, refused) {
                     sink.progress(
-                        job.source, playback.itemKey, playback.sessionId, job.state, job.positionMs, job.durationMs,
+                        job.source, playback.itemKey, playback.versionKey, playback.sessionId, first,
+                        job.state, job.positionMs, job.durationMs,
                     )
                 }
             }
             is Job.Mark -> mark(job)
+            is Job.Clear -> clear(job)
+        }
+    }
+
+    /** As [mark], for positions to be removed. */
+    private suspend fun clear(job: Job.Clear) {
+        if (!enabled(job.source.id, job.profileId)) return
+        val itemKey = synchronized(queue) {
+            job.itemKeys.removeFirstOrNull().also { if (job.itemKeys.isNotEmpty()) queue.addLast(job) }
+        } ?: return
+        val answered = attempt(finalTimeoutMs, {}) { sinkFor(job.source).clearPosition(job.source, itemKey) }
+        synchronized(queue) {
+            val tally = job.tally
+            tally.failures = if (answered) 0 else tally.failures + 1
+            if (tally.failures >= MAX_FAILURES) queue.removeAll { it is Job.Clear && it.tally === tally }
         }
     }
 
