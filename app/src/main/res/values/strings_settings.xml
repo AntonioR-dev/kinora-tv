@@ -7,7 +7,7 @@
     <string name="settings_on">On</string>
     <string name="settings_off">Off</string>
     <string name="settings_skip_online_privacy">When on, Kinora sends TheIntroDB only the show\'s TMDB id and the season and episode number.</string>
-    <string name="settings_theintrodb_about">TheIntroDB is a community database of intro and recap timestamps. It is used by the Skip intro / Skip recap button.</string>
+    <string name="settings_theintrodb_about">TheIntroDB is a community database with the times of intros, recaps and end credits. It adds to the times found in the video or on the server.</string>
     <string name="settings_subtitles">Subtitles</string>
     <string name="settings_sub_style">Style</string>
     <string name="settings_sub_style_default">Default</string>

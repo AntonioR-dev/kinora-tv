@@ -29,10 +29,11 @@
     <string name="credit_androidx">AndroidX y Compose</string>
     <string name="credit_kotlin">Bibliotecas de Kotlin</string>
     <string name="credit_notices">Avisos de terceros</string>
-    <string name="credits_non_affiliation">Kinora es un proyecto independiente: no está afiliado ni respaldado por Apple, Amazon, Netflix, Plex ni ninguna otra empresa citada.</string>
+    <string name="credits_non_affiliation">Kinora es un proyecto independiente: no está afiliado ni respaldado por Apple, Amazon, Netflix, Plex, Jellyfin ni ninguna otra empresa citada.</string>
     <string name="privacy_intro">Sin telemetría, sin publicidad, sin cuenta de Kinora. Esto es todo con lo que contacta Kinora:</string>
     <string name="privacy_source_title">Tu carpeta de red o tu servidor Plex</string>
     <string name="privacy_source">Para leer la biblioteca y reproducir los vídeos. Al abrir la pantalla de la carpeta de red también busca ordenadores que compartan archivos en la red de casa. Con la opción activada, el servidor Plex recibe y registra lo que ves y el punto por el que vas.</string>
+    <string name="privacy_jellyfin">Solo tu servidor. La búsqueda automática lo busca en la red de casa. El servidor recibe el nombre del dispositivo, un identificador aleatorio y el nombre y la versión de la app. Con el envío activado recibe también lo que ves, el punto por el que vas y las marcas de «visto», y Kinora lee los puntos guardados allí. Con HTTP la conexión no está cifrada.</string>
     <string name="privacy_plextv">Solo si añades Plex: para iniciar sesión y encontrar la dirección del servidor. Un identificador aleatorio creado al iniciar sesión se envía a plex.tv y a tu servidor Plex.</string>
     <string name="privacy_tmdb">Para sinopsis e imágenes: busca los títulos de tu biblioteca con tu clave.</string>
     <string name="privacy_introdb">Para saltar intros, resúmenes y créditos: envía el código de TMDB, la temporada y el episodio. Se puede desactivar.</string>

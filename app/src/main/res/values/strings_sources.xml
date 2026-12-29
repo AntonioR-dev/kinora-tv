@@ -151,7 +151,7 @@
     <string name="plex_play_gone">File not available. Update the library.</string>
     <string name="plex_lost_title">Server no longer reachable</string>
     <string name="plex_lost_body">Check that the server is on and on the same network as this device.</string>
-    <string name="home_status_sign_in">Sign in to Plex again</string>
+    <string name="home_status_sign_in">Sign in to the server again</string>
     <string name="plex_use_body_new">This source is linked to a Plex account: %1$s will see everything that account sees in the chosen libraries. What %1$s watches is reported to Plex; you can turn that off in the source details.</string>
     <string name="plex_use_body_new_off">This source is linked to a Plex account: %1$s will see everything that account sees in the chosen libraries. What %1$s watches is not reported to Plex, as chosen before; you can turn that on in the source details.</string>
     <string name="plex_again_save_failed_body">The sign-in was not renewed. Try again.</string>
@@ -170,7 +170,7 @@
     <string name="jellyfin_intro_code">Kinora shows a code to approve from a phone or computer already connected to your server. The password is not asked for.</string>
     <string name="jellyfin_intro_server">You connect a server on your home network. Files are played as they are, without conversion.</string>
     <string name="jellyfin_intro_http">With HTTP the connection is not encrypted: anyone on the same network can read the access key and the video, or pose as the server. Use a Jellyfin user that is not an administrator.</string>
-    <string name="jellyfin_intro_data">The server receives the name of this device. While you watch with profile %1$s it also receives the title and your position: you can turn this off in the source details. What you already watched is not imported.</string>
+    <string name="jellyfin_intro_data">The server receives the name of this device and a random identifier. While you watch with profile %1$s it also receives the title and your position, and saved resume points are read: you can turn this off in the source details. Watched marks are not imported.</string>
     <string name="jellyfin_searching">Looking for servers on your home network…</string>
     <string name="jellyfin_type_address">Type the address</string>
     <string name="jellyfin_servers_subtitle">Servers found on your home network  ·  each source uses a single server</string>
@@ -230,8 +230,8 @@
     <string name="jellyfin_libraries_mixed">Mixed library: not supported yet</string>
     <string name="jellyfin_libraries_unsupported">Music, photos, collections and live TV are not supported.</string>
     <string name="jellyfin_report_row">Report to Jellyfin what I watch</string>
-    <string name="jellyfin_report_note_on">The server receives the title and the position %1$s has reached, and updates the “watched” state of the user %2$s.</string>
-    <string name="jellyfin_report_note_off">Off for %1$s: what they watch is not reported to Jellyfin.</string>
+    <string name="jellyfin_report_note_on">The server receives the title and the position %1$s has reached, and updates the “watched” state of the user %2$s. Resume points saved on the server are read.</string>
+    <string name="jellyfin_report_note_off">Off for %1$s: nothing is reported to Jellyfin and its resume points are not used.</string>
     <string name="jellyfin_report_note_guest">As a guest, nothing is reported to Jellyfin.</string>
     <string name="jellyfin_http_warning">Unencrypted connection: use it only on a network you trust.</string>
     <string name="jellyfin_use_body">This source is linked to the Jellyfin user “%2$s”: %1$s will see everything that user sees in the chosen libraries. What %1$s watches is not reported until you turn it on here.</string>

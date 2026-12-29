@@ -2,7 +2,7 @@ Kinora
 Credits and third-party notices
 
 Kinora is a media player for Fire TV / Android TV that plays video files from an
-SMB share, a Plex server or the device itself. It is free software under the GNU
+SMB share, a Plex or Jellyfin server or the device itself. It is free software under the GNU
 General Public License version 3.0 (file LICENSE). Source code:
 https://github.com/AntonioR-dev/kinora-tv
 
@@ -90,8 +90,9 @@ API key: the distributed (release) build contains no TMDB key. Users enter their
 key in Settings. Debug and profile test builds use a development key read from
 local.properties, which is never committed to the repository.
 
-Skip intro / recap and end credits times come from the community database
-TheIntroDB (https://theintrodb.org).
+Skip intro / recap and end credits times come from the chapters of the file, from the
+media segments of a Jellyfin server and from the community database TheIntroDB
+(https://theintrodb.org).
 
 Kinora is an independent project: it is not affiliated with or endorsed by Apple,
-Amazon, Netflix, Plex or any other company.
+Amazon, Netflix, Plex, Jellyfin or any other company.

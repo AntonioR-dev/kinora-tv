@@ -17,8 +17,8 @@ android {
         applicationId = "it.homecinema.tv"
         minSdk = 28
         targetSdk = 36
-        versionCode = 14
-        versionName = "0.12.1-beta"
+        versionCode = 15
+        versionName = "0.13.0-beta"
     }
 
     compileOptions {

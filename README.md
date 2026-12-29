@@ -6,17 +6,17 @@
 
 <p align="center">
   A modern, Apple&nbsp;TV&#8209;style media player for <b>Fire&nbsp;TV</b> and <b>Android&nbsp;TV</b><br>
-  that plays the movies and TV shows stored on your own computer or NAS (SMB&nbsp;share), on your Plex server
-  or on the device itself.
+  that plays the movies and TV shows stored on your own computer or NAS (SMB&nbsp;share), on your Plex or Jellyfin
+  server or on the device itself.
 </p>
 
 <p align="center">
-  <img alt="version" src="https://img.shields.io/badge/version-0.12.1--beta-yellow">
+  <img alt="version" src="https://img.shields.io/badge/version-0.13.0--beta-yellow">
   <img alt="platform" src="https://img.shields.io/badge/platform-Fire%20OS%207%20%2F%20Android%20TV-blue">
   <img alt="license" src="https://img.shields.io/badge/license-GPL--3.0-green">
 </p>
 
-> **Status: beta (`v0.12.1-beta`).** Kinora already plays and organises a real library every day,
+> **Status: beta (`v0.13.0-beta`).** Kinora already plays and organises a real library every day,
 > but it is an early release: several screens are unfinished and some rough edges remain.
 > See [Current limitations](#current-limitations) and the [Roadmap](#roadmap).
 
@@ -55,8 +55,9 @@ logos and video frames belong to their respective owners; artwork and metadata c
   folder as the library. Files are only read, never changed or deleted. If the drive is unplugged the saved library
   stays, and it is scanned again when the drive comes back.
 - **Plex server** on your home network: see [Plex support](#plex-support).
-- **Saved sources**: network folders, local folders and Plex servers are remembered, and each profile uses the one it
-  chose. A Plex server is never assigned to a profile automatically.
+- **Jellyfin server** on your home network: see [Jellyfin support](#jellyfin-support).
+- **Saved sources**: network folders, local folders, Plex and Jellyfin servers are remembered, and each profile uses
+  the one it chose. A Plex or Jellyfin server is never assigned to a profile automatically.
 - **Automatic library scan**: movies and TV shows are recognised from folder and file names
   (title, year, `SxxEyy`), including multi-episode files, specials and movie collections.
 - **Metadata and artwork from TMDB**: posters, backdrops, title logos, overviews, genres, content
@@ -74,7 +75,7 @@ logos and video frames belong to their respective owners; artwork and metadata c
   the Home screen. The data saved before profiles goes to the first one you create.
 - Each profile keeps its own watched state, resume points, favorites, interface and metadata language, subtitle
   style, view choices and library source. The saved sources and the TMDB key are shared. A guest cannot add a Plex
-  server.
+  or Jellyfin server.
 - **Continue as Guest** and nothing is saved, except the sources you add. There is no PIN: profiles separate preferences, they do not protect them.
 
 **A player built for the living room**
@@ -85,11 +86,11 @@ logos and video frames belong to their respective owners; artwork and metadata c
   audio and subtitle menus (including **PGS** subtitles), video zoom (Fit / Fill / Zoom).
 - **Info and Episodes tabs** inside the player: plot, technical details of the stream, and a season/episode
   browser to jump to any episode without leaving the player.
-- **Next episode**: a card appears when the end credits start (from TheIntroDB or an ending chapter of the file,
+- **Next episode**: a card appears when the end credits start (from the Jellyfin server, TheIntroDB or an ending chapter of the file,
   otherwise near the end) and the next episode starts after the chosen delay (Back cancels it). With a scene after
   the credits, or when the end of the credits is uncertain, it waits for the end of the file.
 - **Skip intro / Skip recap**: a pill appears at the bottom right when an intro or recap starts, taken from named
-  chapters in MKV files and from the community database [TheIntroDB](https://theintrodb.org) (which can be
+  chapters in MKV files, from the media segments of a Jellyfin server and from the community database [TheIntroDB](https://theintrodb.org) (which can be
   switched off in Settings > Library > External databases > TheIntroDB). OK skips it, Back dismisses it.
   Not offered on videos played from Plex.
 - **Preferences per profile**: audio language (including the title's original one), subtitle mode and language,
@@ -136,6 +137,43 @@ libraries. To remove the device from your account, use the list of authorized de
 Kinora is an independent project: it is not affiliated with or endorsed by Plex, and does not use its logo. Use it
 with your own media and according to the Plex terms of service.
 
+## Jellyfin support
+
+> New in `v0.13.0-beta`.
+
+Kinora can use a [Jellyfin](https://jellyfin.org) server on your home network as a library source.
+**Jellyfin 12 or newer is required.**
+
+**What it does**
+- **Finds the server** on your network, or you type its address.
+- **Sign-in with Quick Connect**: Kinora shows a code that you approve from a device already signed in to your server.
+  No password is typed on the TV. The access token is stored encrypted with the Android Keystore.
+- **One server and one user per source.** You choose which movie and TV show libraries are included.
+- **Direct play**: files are played as they are, without conversion.
+- **Progress and watched state**: while you watch, the server receives the title and your position, and marking a
+  title as watched or unwatched is passed on. Resume points saved on the server are shown, also in *Continue
+  watching*. Reporting is on for the profile that signed in and off for the others; change it in the source details
+  with *Report to Jellyfin what I watch*. A guest never reports.
+- **Skip intro / recap and end credits** use the media segments of the server, when it has them.
+- Posters, titles and plots come from TMDB, as for the other sources, so you still need your TMDB key.
+
+**To set it up:** **Menu → Settings → Library → Source → Add Jellyfin**, pick the server, approve the code and choose
+the libraries. Use a Jellyfin user that is not an administrator.
+
+**Limits**
+- Home network only: no remote access.
+- A server without a certificate is reached over **plain HTTP, which is not encrypted**: anyone on the same network
+  can read the access token and the video, or pose as the server. Kinora accepts HTTP only towards home network
+  addresses and warns you. A server added over HTTPS, or one whose certificate was refused, is never moved to HTTP by itself. Self-signed certificates are not accepted.
+- No password sign-in: Quick Connect must be enabled on the server.
+- No transcoding: a file the device cannot play will not play.
+- Watched marks made in other Jellyfin apps are not imported; resume points are read.
+- Tried on a Fire TV Stick 4K Max with a Jellyfin 12.4 server on Linux and a small library. Android TV and other
+  servers are untested.
+
+Kinora is an independent project: it is not affiliated with or endorsed by the Jellyfin project, and does not use its
+logo. Use it with your own media.
+
 ## Current limitations
 
 This is a beta. Known gaps, all planned:
@@ -152,7 +190,7 @@ This is a beta. Known gaps, all planned:
   depends on the device).
 - **USB drives**: which formats can be read depends on the device, and a FAT32 drive cannot hold files over 4 GB.
   USB drives on Fire TV sticks have not been tested.
-- **No other sources**: no NFS, WebDAV, UPnP/DLNA or Jellyfin.
+- **No other sources**: no NFS, WebDAV or UPnP/DLNA.
 - **No external subtitle files** (`.srt`, `.ass`) yet; only subtitles embedded in the video file.
 - **No automatic refresh-rate switching** (24 Hz / 50 Hz); 24p content plays on whatever mode the
   stick outputs.
@@ -179,7 +217,9 @@ This is a beta. Known gaps, all planned:
   search of your home network for computers with file sharing), the only network traffic is to TMDB
   (metadata and images); if you add a Plex source, to `plex.tv` (sign-in and server address) and to your Plex server
   (library and video; where enabled, the server also receives and records what you watch and your position), both of
-  which receive a random identifier created when you sign in; and, unless you turn it off in Settings, to TheIntroDB for skip intro / recap and end-credits times
+  which receive a random identifier created when you sign in; if you add a Jellyfin source, to your Jellyfin server
+  only (a search of your home network to find it, then sign-in, library and video; it receives a random identifier and
+  the name of the device and, where enabled, what you watch and your position); and, unless you turn it off in Settings, to TheIntroDB for skip intro / recap and end-credits times
   (the request carries the show's TMDB id plus the season and episode number: no duration, no account and no
   TMDB key; as with any HTTPS request, the standard app User-Agent with the app name and version and your
   device's IP address are visible to the service). Turning the setting off also deletes the local cache of
@@ -200,7 +240,7 @@ Download the APK from the [Releases](../../releases) page or build it yourself (
 
 ```bash
 adb connect <stick-ip>:5555
-adb install -r kinora-0.12.1-beta.apk
+adb install -r kinora-0.13.0-beta.apk
 ```
 
 **To update**, install the newer APK over the current one in the same way: your data is kept. The latest release is
@@ -220,6 +260,7 @@ API key (*Settings → API*), then in Kinora open **Menu → Settings → Librar
 - **From this device or a USB drive:** **Menu → Settings → Library → Local library**: allow access, browse to your
   videos folder and press **Use as library folder**.
 - **From a Plex server:** see [Plex support](#plex-support).
+- **From a Jellyfin server:** see [Jellyfin support](#jellyfin-support).
 
 Let the first scan finish.
 
@@ -269,12 +310,12 @@ Kinora stands on the shoulders of many open-source projects. Thank you!
 - Icons are original, drawn in the spirit of Google's
   [Material Symbols](https://github.com/google/material-design-icons) (Apache-2.0).
 - **[TMDB](https://www.themoviedb.org/)** — all metadata and artwork.
-- **[TheIntroDB](https://theintrodb.org)** — community-contributed intro and recap timestamps.
+- **[TheIntroDB](https://theintrodb.org)** — community-contributed intro, recap and end-credits timestamps.
 
 *This product uses the TMDB API but is not endorsed or certified by TMDB.*
 
 The visual design is inspired by Apple TV's tvOS interface. Kinora is an independent project and is **not
-affiliated with or endorsed by Apple, Amazon, Netflix, Plex or any other company** mentioned here.
+affiliated with or endorsed by Apple, Amazon, Netflix, Plex, Jellyfin or any other company** mentioned here.
 
 ## License
 

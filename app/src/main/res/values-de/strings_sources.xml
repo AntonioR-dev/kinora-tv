@@ -151,7 +151,7 @@
     <string name="plex_play_gone">Datei nicht verfügbar. Aktualisiere die Mediathek.</string>
     <string name="plex_lost_title">Server nicht mehr erreichbar</string>
     <string name="plex_lost_body">Prüfe, ob der Server eingeschaltet und im selben Netzwerk wie dieses Gerät ist.</string>
-    <string name="home_status_sign_in">Erneut bei Plex anmelden</string>
+    <string name="home_status_sign_in">Erneut beim Server anmelden</string>
     <string name="plex_use_body_new">Diese Quelle ist mit einem Plex-Konto verbunden: %1$s sieht alles, was dieses Konto in den gewählten Mediatheken sieht. Was %1$s ansieht, wird an Plex gemeldet; das kannst du in den Quellendetails ausschalten.</string>
     <string name="plex_use_body_new_off">Diese Quelle ist mit einem Plex-Konto verbunden: %1$s sieht alles, was dieses Konto in den gewählten Mediatheken sieht. Was %1$s ansieht, wird wie zuvor gewählt nicht an Plex gemeldet; du kannst das in den Quellendetails einschalten.</string>
     <string name="plex_again_save_failed_body">Die Anmeldung wurde nicht erneuert. Versuche es erneut.</string>
@@ -170,7 +170,7 @@
     <string name="jellyfin_intro_code">Kinora zeigt einen Code an, den du auf einem Smartphone oder Computer bestätigst, der bereits mit deinem Server verbunden ist. Nach dem Passwort wird nicht gefragt.</string>
     <string name="jellyfin_intro_server">Du verbindest einen Server im Heimnetz. Dateien werden unverändert abgespielt, ohne Umwandlung.</string>
     <string name="jellyfin_intro_http">Mit HTTP ist die Verbindung nicht verschlüsselt: Wer im selben Netzwerk ist, kann den Zugangsschlüssel und das Video mitlesen oder sich als Server ausgeben. Verwende einen Jellyfin-Benutzer ohne Administratorrechte.</string>
-    <string name="jellyfin_intro_data">Der Server erhält den Namen dieses Geräts. Während du mit dem Profil %1$s schaust, erhält er auch Titel und Position: Das kannst du in den Details der Quelle abschalten. Bereits Gesehenes wird nicht importiert.</string>
+    <string name="jellyfin_intro_data">Der Server erhält den Namen dieses Geräts und eine zufällige Kennung. Während du mit dem Profil %1$s schaust, erhält er auch Titel und Position, und gespeicherte Positionen werden gelesen: abschaltbar in den Details der Quelle. „Gesehen“ wird nicht importiert.</string>
     <string name="jellyfin_searching">Server im Heimnetz werden gesucht…</string>
     <string name="jellyfin_type_address">Adresse eingeben</string>
     <string name="jellyfin_servers_subtitle">Im Heimnetz gefundene Server  ·  jede Quelle nutzt nur einen Server</string>
@@ -230,8 +230,8 @@
     <string name="jellyfin_libraries_mixed">Gemischte Mediathek: noch nicht unterstützt</string>
     <string name="jellyfin_libraries_unsupported">Musik, Fotos, Sammlungen und Live-TV werden nicht unterstützt.</string>
     <string name="jellyfin_report_row">Jellyfin melden, was ich ansehe</string>
-    <string name="jellyfin_report_note_on">Der Server erhält Titel und Position von %1$s und aktualisiert den „Gesehen“-Status des Benutzers %2$s.</string>
-    <string name="jellyfin_report_note_off">Für %1$s ausgeschaltet: Was angesehen wird, wird nicht an Jellyfin gemeldet.</string>
+    <string name="jellyfin_report_note_on">Der Server erhält Titel und Position von %1$s und aktualisiert den „Gesehen“-Status des Benutzers %2$s. Gespeicherte Positionen werden gelesen.</string>
+    <string name="jellyfin_report_note_off">Für %1$s ausgeschaltet: Nichts wird an Jellyfin gemeldet, und dessen Positionen werden nicht genutzt.</string>
     <string name="jellyfin_report_note_guest">Als Gast wird nichts an Jellyfin gemeldet.</string>
     <string name="jellyfin_http_warning">Unverschlüsselte Verbindung: Nutze sie nur in einem Netzwerk, dem du vertraust.</string>
     <string name="jellyfin_use_body">Diese Quelle ist mit dem Jellyfin-Benutzer „%2$s“ verbunden: %1$s sieht alles, was dieser Benutzer in den gewählten Mediatheken sieht. Was %1$s ansieht, wird nicht gemeldet, bis du es hier einschaltest.</string>

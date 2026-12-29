@@ -155,7 +155,7 @@
     <string name="plex_play_gone">File non disponibile. Aggiorna la libreria.</string>
     <string name="plex_lost_title">Server non più raggiungibile</string>
     <string name="plex_lost_body">Controlla che il server sia acceso e sulla stessa rete di questo dispositivo.</string>
-    <string name="home_status_sign_in">Accedi di nuovo a Plex</string>
+    <string name="home_status_sign_in">Accedi di nuovo al server</string>
     <string name="plex_use_body_new">Questa sorgente è collegata a un account Plex: %1$s vedrà tutto ciò che vede quell’account nelle librerie scelte. Ciò che guarda %1$s viene segnalato a Plex; puoi disattivarlo nei dettagli della sorgente.</string>
     <string name="plex_use_body_new_off">Questa sorgente è collegata a un account Plex: %1$s vedrà tutto ciò che vede quell’account nelle librerie scelte. Ciò che guarda %1$s non viene segnalato a Plex, come scelto in precedenza; puoi attivarlo nei dettagli della sorgente.</string>
     <string name="plex_again_save_failed_body">L’accesso non è stato rinnovato. Riprova.</string>
@@ -174,7 +174,7 @@
     <string name="jellyfin_intro_code">Kinora mostra un codice da approvare da un telefono o un computer già collegato al tuo server. La password non viene chiesta.</string>
     <string name="jellyfin_intro_server">Colleghi un server sulla rete di casa. I file vengono riprodotti così come sono, senza conversione.</string>
     <string name="jellyfin_intro_http">Con HTTP la connessione non è cifrata: chi è sulla stessa rete può leggere la chiave di accesso e il video, o fingersi il server. Usa un utente Jellyfin che non sia amministratore.</string>
-    <string name="jellyfin_intro_data">Il server riceve il nome di questo dispositivo. Mentre guardi col profilo %1$s riceve anche titolo e punto raggiunto: puoi disattivarlo nei dettagli della sorgente. Ciò che hai già visto non viene importato.</string>
+    <string name="jellyfin_intro_data">Il server riceve il nome di questo dispositivo e un identificativo casuale. Mentre guardi col profilo %1$s riceve anche titolo e punto raggiunto, e vengono letti i punti di ripresa: puoi disattivarlo nei dettagli della sorgente. I segni “visto” non vengono importati.</string>
     <string name="jellyfin_searching">Ricerca dei server sulla rete di casa…</string>
     <string name="jellyfin_type_address">Scrivi l’indirizzo</string>
     <string name="jellyfin_servers_subtitle">Server trovati sulla rete di casa  ·  ogni sorgente usa un solo server</string>
@@ -234,8 +234,8 @@
     <string name="jellyfin_libraries_mixed">Libreria mista: non ancora supportata</string>
     <string name="jellyfin_libraries_unsupported">Musica, foto, raccolte e TV in diretta non sono supportate.</string>
     <string name="jellyfin_report_row">Segnala a Jellyfin cosa guardo</string>
-    <string name="jellyfin_report_note_on">Il server riceve titolo e punto raggiunto da %1$s, e aggiorna lo stato “visto” dell’utente %2$s.</string>
-    <string name="jellyfin_report_note_off">Disattivato per %1$s: ciò che guarda non viene segnalato a Jellyfin.</string>
+    <string name="jellyfin_report_note_on">Il server riceve titolo e punto raggiunto da %1$s, e aggiorna lo stato “visto” dell’utente %2$s. Vengono letti i punti di ripresa salvati sul server.</string>
+    <string name="jellyfin_report_note_off">Disattivato per %1$s: nulla viene segnalato a Jellyfin e i suoi punti di ripresa non vengono usati.</string>
     <string name="jellyfin_report_note_guest">Da ospite non viene segnalato nulla a Jellyfin.</string>
     <string name="jellyfin_http_warning">Connessione non cifrata: usala solo su una rete di cui ti fidi.</string>
     <string name="jellyfin_use_body">Questa sorgente è collegata all’utente Jellyfin “%2$s”: %1$s vedrà tutto ciò che vede quell’utente nelle librerie scelte. Ciò che guarda %1$s non viene segnalato, finché non lo attivi qui.</string>

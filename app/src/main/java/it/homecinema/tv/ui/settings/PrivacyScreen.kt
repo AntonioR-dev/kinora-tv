@@ -31,6 +31,7 @@ fun PrivacyScreen() {
             Text(stringResource(R.string.privacy_intro), style = MaterialTheme.typography.bodyLarge, color = Light)
             Service(stringResource(R.string.privacy_source_title), R.string.privacy_source)
             Service("plex.tv", R.string.privacy_plextv)
+            Service("Jellyfin", R.string.privacy_jellyfin)
             Service("TMDB", R.string.privacy_tmdb)
             Service("TheIntroDB", R.string.privacy_introdb)
             Service("GitHub", R.string.privacy_github)

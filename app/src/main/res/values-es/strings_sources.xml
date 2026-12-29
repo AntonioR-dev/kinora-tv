@@ -155,7 +155,7 @@
     <string name="plex_play_gone">Archivo no disponible. Actualiza la biblioteca.</string>
     <string name="plex_lost_title">Se ha perdido la conexión con el servidor</string>
     <string name="plex_lost_body">Comprueba que el servidor esté encendido y en la misma red que este dispositivo.</string>
-    <string name="home_status_sign_in">Vuelve a iniciar sesión en Plex</string>
+    <string name="home_status_sign_in">Vuelve a iniciar sesión en el servidor</string>
     <string name="plex_use_body_new">Esta fuente está vinculada a una cuenta de Plex: %1$s verá todo lo que esa cuenta ve en las bibliotecas elegidas. Lo que ve %1$s se comunica a Plex; puedes desactivarlo en los detalles de la fuente.</string>
     <string name="plex_use_body_new_off">Esta fuente está vinculada a una cuenta de Plex: %1$s verá todo lo que esa cuenta ve en las bibliotecas elegidas. Lo que ve %1$s no se comunica a Plex, como se eligió antes; puedes activarlo en los detalles de la fuente.</string>
     <string name="plex_again_save_failed_body">No se ha renovado el acceso. Inténtalo de nuevo.</string>
@@ -174,7 +174,7 @@
     <string name="jellyfin_intro_code">Kinora muestra un código que debes aprobar desde un móvil o un ordenador ya conectado a tu servidor. No se pide la contraseña.</string>
     <string name="jellyfin_intro_server">Conectas un servidor de tu red doméstica. Los archivos se reproducen tal como son, sin conversión.</string>
     <string name="jellyfin_intro_http">Con HTTP la conexión no está cifrada: quien esté en la misma red puede leer la clave de acceso y el vídeo, o hacerse pasar por el servidor. Usa un usuario de Jellyfin que no sea administrador.</string>
-    <string name="jellyfin_intro_data">El servidor recibe el nombre de este dispositivo. Mientras ves con el perfil %1$s, también recibe el título y el punto en el que vas: puedes desactivarlo en los detalles de la fuente. Lo que ya has visto no se importa.</string>
+    <string name="jellyfin_intro_data">El servidor recibe el nombre de este dispositivo y un identificador aleatorio. Mientras ves con el perfil %1$s, recibe también el título y el punto en el que vas, y se leen los puntos guardados: puedes desactivarlo en los detalles de la fuente. Las marcas de «visto» no se importan.</string>
     <string name="jellyfin_searching">Buscando servidores en la red doméstica…</string>
     <string name="jellyfin_type_address">Escribir la dirección</string>
     <string name="jellyfin_servers_subtitle">Servidores encontrados en la red doméstica  ·  cada fuente usa un solo servidor</string>
@@ -234,8 +234,8 @@
     <string name="jellyfin_libraries_mixed">Biblioteca mixta: aún no compatible</string>
     <string name="jellyfin_libraries_unsupported">La música, las fotos, las colecciones y la televisión en directo no son compatibles.</string>
     <string name="jellyfin_report_row">Informar a Jellyfin de lo que veo</string>
-    <string name="jellyfin_report_note_on">El servidor recibe el título y el punto al que ha llegado %1$s, y actualiza el estado «visto» del usuario %2$s.</string>
-    <string name="jellyfin_report_note_off">Desactivado para %1$s: no se informa a Jellyfin de lo que ve.</string>
+    <string name="jellyfin_report_note_on">El servidor recibe el título y el punto al que ha llegado %1$s, y actualiza el estado «visto» del usuario %2$s. Se leen los puntos guardados en el servidor.</string>
+    <string name="jellyfin_report_note_off">Desactivado para %1$s: no se informa de nada a Jellyfin y no se usan sus puntos guardados.</string>
     <string name="jellyfin_report_note_guest">Como invitado no se informa de nada a Jellyfin.</string>
     <string name="jellyfin_http_warning">Conexión sin cifrar: úsala solo en una red de confianza.</string>
     <string name="jellyfin_use_body">Esta fuente está vinculada al usuario de Jellyfin «%2$s»: %1$s verá todo lo que ve ese usuario en las bibliotecas elegidas. No se informa de lo que ve %1$s hasta que lo actives aquí.</string>

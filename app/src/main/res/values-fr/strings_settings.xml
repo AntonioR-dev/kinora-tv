@@ -6,7 +6,7 @@
     <string name="settings_on">Activé</string>
     <string name="settings_off">Désactivé</string>
     <string name="settings_skip_online_privacy">Si activé, Kinora envoie à TheIntroDB uniquement l\'id TMDB de la série et les numéros de saison et d\'épisode.</string>
-    <string name="settings_theintrodb_about">TheIntroDB est une base de données communautaire des horaires des génériques et des résumés. Elle sert au bouton Passer le générique / Passer le résumé.</string>
+    <string name="settings_theintrodb_about">TheIntroDB est une base de données communautaire des horaires des génériques, des résumés et du générique de fin. Elle complète les horaires de la vidéo ou du serveur.</string>
     <string name="settings_subtitles">Sous-titres</string>
     <string name="settings_sub_style">Style</string>
     <string name="settings_sub_style_default">Par défaut</string>

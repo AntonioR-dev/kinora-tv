@@ -6,7 +6,7 @@
     <string name="settings_on">Activado</string>
     <string name="settings_off">Desactivado</string>
     <string name="settings_skip_online_privacy">Si está activado, Kinora envía a TheIntroDB solo el id de TMDB de la serie y los números de temporada y episodio.</string>
-    <string name="settings_theintrodb_about">TheIntroDB es una base de datos de la comunidad con los tiempos de intros y resúmenes. Se usa en el botón Saltar intro / Saltar resumen.</string>
+    <string name="settings_theintrodb_about">TheIntroDB es una base de datos de la comunidad con los tiempos de intros, resúmenes y créditos finales. Complementa los tiempos del vídeo o del servidor.</string>
     <string name="settings_subtitles">Subtítulos</string>
     <string name="settings_sub_style">Estilo</string>
     <string name="settings_sub_style_default">Predeterminado</string>

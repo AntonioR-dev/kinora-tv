@@ -155,7 +155,7 @@
     <string name="plex_play_gone">Fichier non disponible. Actualisez la bibliothèque.</string>
     <string name="plex_lost_title">Le serveur ne répond plus</string>
     <string name="plex_lost_body">Vérifiez que le serveur est allumé et sur le même réseau que cet appareil.</string>
-    <string name="home_status_sign_in">Reconnectez-vous à Plex</string>
+    <string name="home_status_sign_in">Reconnectez-vous au serveur</string>
     <string name="plex_use_body_new">Cette source est liée à un compte Plex : %1$s verra tout ce que ce compte voit dans les bibliothèques choisies. Ce que regarde %1$s est signalé à Plex ; vous pouvez le désactiver dans les détails de la source.</string>
     <string name="plex_use_body_new_off">Cette source est liée à un compte Plex : %1$s verra tout ce que ce compte voit dans les bibliothèques choisies. Ce que regarde %1$s n’est pas signalé à Plex, comme choisi auparavant ; vous pouvez l’activer dans les détails de la source.</string>
     <string name="plex_again_save_failed_body">La connexion n’a pas été renouvelée. Réessayez.</string>
@@ -174,7 +174,7 @@
     <string name="jellyfin_intro_code">Kinora affiche un code à approuver depuis un téléphone ou un ordinateur déjà connecté à votre serveur. Le mot de passe n’est pas demandé.</string>
     <string name="jellyfin_intro_server">Vous connectez un serveur de votre réseau domestique. Les fichiers sont lus tels quels, sans conversion.</string>
     <string name="jellyfin_intro_http">Avec HTTP, la connexion n’est pas chiffrée : toute personne sur le même réseau peut lire la clé d’accès et la vidéo, ou se faire passer pour le serveur. Utilisez un utilisateur Jellyfin qui n’est pas administrateur.</string>
-    <string name="jellyfin_intro_data">Le serveur reçoit le nom de cet appareil. Pendant que vous regardez avec le profil %1$s, il reçoit aussi le titre et votre position : vous pouvez le désactiver dans les détails de la source. Ce que vous avez déjà regardé n’est pas importé.</string>
+    <string name="jellyfin_intro_data">Le serveur reçoit le nom de cet appareil et un identifiant aléatoire. Pendant que vous regardez avec le profil %1$s, il reçoit aussi le titre et votre position, et les positions enregistrées sont lues : désactivable dans les détails de la source. Les marques « vu » ne sont pas importées.</string>
     <string name="jellyfin_searching">Recherche des serveurs sur le réseau domestique…</string>
     <string name="jellyfin_type_address">Saisir l’adresse</string>
     <string name="jellyfin_servers_subtitle">Serveurs trouvés sur le réseau domestique  ·  chaque source utilise un seul serveur</string>
@@ -234,8 +234,8 @@
     <string name="jellyfin_libraries_mixed">Bibliothèque mixte : pas encore prise en charge</string>
     <string name="jellyfin_libraries_unsupported">La musique, les photos, les collections et la télévision en direct ne sont pas prises en charge.</string>
     <string name="jellyfin_report_row">Signaler à Jellyfin ce que je regarde</string>
-    <string name="jellyfin_report_note_on">Le serveur reçoit le titre et la position atteinte par %1$s, et met à jour l’état « vu » de l’utilisateur %2$s.</string>
-    <string name="jellyfin_report_note_off">Désactivé pour %1$s : ce qui est regardé n’est pas signalé à Jellyfin.</string>
+    <string name="jellyfin_report_note_on">Le serveur reçoit le titre et la position atteinte par %1$s, et met à jour l’état « vu » de l’utilisateur %2$s. Les positions enregistrées sur le serveur sont lues.</string>
+    <string name="jellyfin_report_note_off">Désactivé pour %1$s : rien n’est signalé à Jellyfin et ses positions ne sont pas utilisées.</string>
     <string name="jellyfin_report_note_guest">En tant qu’invité, rien n’est signalé à Jellyfin.</string>
     <string name="jellyfin_http_warning">Connexion non chiffrée : utilisez-la uniquement sur un réseau de confiance.</string>
     <string name="jellyfin_use_body">Cette source est liée à l’utilisateur Jellyfin « %2$s » : %1$s verra tout ce que voit cet utilisateur dans les bibliothèques choisies. Ce que regarde %1$s n’est pas signalé tant que vous ne l’activez pas ici.</string>
