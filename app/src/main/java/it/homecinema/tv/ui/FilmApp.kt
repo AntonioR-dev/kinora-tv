@@ -185,6 +185,9 @@ import it.homecinema.tv.data.jellyfin.jellyfinItemIds
 import it.homecinema.tv.data.jellyfin.jellyfinPositionIds
 import it.homecinema.tv.data.jellyfin.ResumeRequest
 import it.homecinema.tv.data.jellyfin.SeenPosition
+import it.homecinema.tv.data.jellyfin.ServerResume
+import it.homecinema.tv.data.jellyfin.resumeByTitle
+import it.homecinema.tv.data.jellyfin.withOneRetry
 import it.homecinema.tv.data.jellyfin.clearedAtMs
 import it.homecinema.tv.data.jellyfin.jellyfinSeasonTitles
 import it.homecinema.tv.data.jellyfin.kinoraAtMs
@@ -197,6 +200,9 @@ private const val AUTOMATIC_CHECK_DELAY_MS = 30_000L
 
 /** How long a season stays on screen before the server is asked for its positions. */
 private const val SEASON_READ_DELAY_MS = 300L
+
+/** How long Home stays on screen before the server is asked what there is to resume. */
+private const val RESUME_READ_DELAY_MS = 500L
 
 private sealed interface Screen {
     data object Home : Screen
@@ -843,9 +849,19 @@ fun FilmApp(prefill: NetworkPrefill) {
     val clearedAt = remember(navKey) { mutableStateMapOf<String, Long>() }
     // How many such changes each has had: a reading of the server started before one of them is not used.
     val handChanges = remember(navKey) { mutableStateMapOf<String, Int>() }
+    // What the server of the source in use has to resume, for Home. Held here, not by Home: on return from another
+    // screen the tile to focus must be there in the first frame.
+    var serverResume by remember(navKey, source?.id) { mutableStateOf<ServerResume?>(null) }
+    val libRefs = remember(lib) { libraryRefs(lib) }
+    val resumeMatched = remember(libRefs, serverResume?.byId) {
+        serverResume?.let { resumeByTitle(libRefs, it.byId) }.orEmpty()
+    }
 
     fun changedByHand(ref: MediaRef, seen: SeenPosition?) {
-        clearedAt[ref.mediaKey] = clearedAtMs(System.currentTimeMillis(), seen?.position?.playedAtMs)
+        // Home may have read a later position than the page did.
+        val held = resumeMatched.entries.firstOrNull { it.key.mediaKey == ref.mediaKey }?.value
+        val playedAtMs = listOfNotNull(seen?.position?.playedAtMs, held?.position?.playedAtMs).maxOrNull()
+        clearedAt[ref.mediaKey] = clearedAtMs(System.currentTimeMillis(), playedAtMs)
         handChanges[ref.mediaKey] = (handChanges[ref.mediaKey] ?: 0) + 1
     }
 
@@ -913,8 +929,6 @@ fun FilmApp(prefill: NetworkPrefill) {
         )
     }
 
-    val libRefs = remember(lib) { libraryRefs(lib) }
-
     /** The title of the active library that the local file [path] of the volume [volumeKey] is; null if none. */
     fun localRef(volumeKey: String, path: String): MediaRef? {
         val from = (source as? LocalSource)?.takeIf { it.volumeId == volumeKey } ?: return null
@@ -976,7 +990,42 @@ fun FilmApp(prefill: NetworkPrefill) {
             holder.SaveableStateProvider(screenKeyOf(screen)) {
                 when (screen) {
                     Screen.Home -> {
-                        val model = remember(lib, user, fmt) { CatalogMapper.home(lib, user, System.currentTimeMillis(), fmt) }
+                        // As on the detail pages, for what the server has to resume.
+                        val from = source as? JellyfinSource
+                        val profileId = (who as? Active.User)?.profile?.id
+                        val reading = from != null && profileId != null && lib?.sourceId == from.id &&
+                            SourceGraph.reporter(context).reports(from.id, profileId)
+                        LaunchedEffect(reading, source) {
+                            if (!reading || from == null) return@LaunchedEffect
+                            var first = true
+                            suspend fun read(): ServerResume? {
+                                val before = handChanges.toMap()
+                                return jellyfinMedia.resumePositions(from)?.let { ServerResume(it, before) }
+                            }
+                            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                                delay(RESUME_READ_DELAY_MS)
+                                val got = if (first) withOneRetry(::read) else read()
+                                first = false
+                                if (got != null) serverResume = got
+                            }
+                        }
+                        val cleared = clearedAt.toMap()
+                        val changes = handChanges.toMap()
+                        // The history with the server's positions, for the "Continue watching" row only.
+                        val homeUser = remember(user, lib, serverResume, cleared, changes, reading) {
+                            val held = serverResume
+                            if (!reading || held == null || resumeMatched.isEmpty()) {
+                                user
+                            } else {
+                                val history = UserStateIndex(user)
+                                user.withServer(held.stillValid(resumeMatched, changes)) {
+                                    kinoraAtMs(history, it, cleared[it.mediaKey])
+                                }
+                            }
+                        }
+                        val model = remember(lib, homeUser, fmt) {
+                            CatalogMapper.home(lib, homeUser, System.currentTimeMillis(), fmt)
+                        }
                         val shows = remember(lib) { CatalogMapper.shows(lib) }
                         val favShows = remember(shows, user) { CatalogMapper.favoriteShowKeys(shows, user) }
                         HomeScreen(
@@ -999,8 +1048,9 @@ fun FilmApp(prefill: NetworkPrefill) {
                                 )
                             },
                             onOpenCollection = { open(Screen.CollectionGrid(it)) },
-                            onResume = { c -> resume(c, lib, user, fmt, ::open, ::play) },
+                            onResume = { c -> resume(c, lib, homeUser, fmt, ::open, ::play) },
                             updateAvailable = availableVersion != null,
+                            serverContinue = reading,
                             onMenuAction = { action ->
                                 when (action) {
                                     MenuAction.REFRESH -> source?.let { repo.refresh(it, force = true) }

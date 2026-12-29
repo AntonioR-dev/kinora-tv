@@ -27,9 +27,13 @@ fun jellyfinPositionIds(library: Library, refs: List<MediaRef>): List<String> =
     versionsOf(library, refs).flatMap { positionIdsOf(it.path) }.distinct()
 
 /** The ids of the server behind one library path: the item and the version. */
-internal fun positionIdsOf(path: String): List<String> =
-    jellyfinItemId(path)?.let { listOf(it, path.split('/')[2]) }.orEmpty()
-        .filter { it.isNotBlank() && it != "." && it != ".." }
+internal fun positionIdsOf(path: String): List<String> {
+    val parts = path.split('/')
+    fun isId(id: String) = id.isNotBlank() && id != "." && id != ".."
+    // The first is the item's, without which there is none.
+    if (parts.size < 4 || parts[0] != "jellyfin" || !isId(parts[1])) return emptyList()
+    return listOf(parts[1], parts[2]).filter(::isId)
+}
 
 /** A request to the server of a source, giving its status. It may throw. */
 fun interface JellyfinSend {

@@ -11,8 +11,8 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * Reads where the profile's user left a title, from `/UserItems/{id}/UserData`. [server] asks once: a playback is
- * waiting.
+ * Reads where the profile's user left a title, from `/UserItems/{id}/UserData`, `/Items` or `/UserItems/Resume`.
+ * [server] asks once: a playback is waiting, or what is read is worth less than the one going on.
  */
 class JellyfinPositions(
     private val server: JellyfinGet,
@@ -57,6 +57,40 @@ class JellyfinPositions(
                 put(title.key, SeenPosition(position, answered.getValue(title.versionId).runTimeTicks!! / TICKS_PER_MS))
             }
         }
+    }
+
+    /**
+     * What the server has to resume in the chosen libraries, by the server's id: that of the item, or of the version
+     * played. The libraries are read one after the other. An item without a duration is left out. Null if a request
+     * failed or all of them took too long: a part of the list would look like the whole of it.
+     */
+    suspend fun resumable(source: JellyfinSource): Map<String, SeenPosition>? = try {
+        withTimeoutOrNull(listTimeoutMs) {
+            buildMap {
+                for (section in source.sections.sorted()) {
+                    val query = mapOf(
+                        "parentId" to section,
+                        "includeItemTypes" to "Movie,Episode",
+                        "enableUserData" to "true",
+                        "enableImages" to "false",
+                        "enableTotalRecordCount" to "false",
+                        "limit" to RESUME_LIMIT.toString(),
+                    )
+                    val items = server.get(source, listOf("UserItems", "Resume"), query)
+                        .decoded(JellyfinPositionItems.serializer()).items
+                    for (item in items) {
+                        val id = item.id ?: continue
+                        val data = item.userData ?: continue
+                        val durationMs = (item.runTimeTicks ?: 0L) / TICKS_PER_MS
+                        if (durationMs > 0) put(id, SeenPosition(positionOf(data), durationMs))
+                    }
+                }
+            }
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        null
     }
 
     private suspend fun askMany(source: JellyfinSource, ids: List<String>): List<JellyfinPositionItem> = try {
@@ -106,6 +140,8 @@ class JellyfinPositions(
         const val LIST_TIMEOUT_MS = 10_000L
         /** Titles asked for in one request: the answer stays short of the limit of a brief one. */
         const val CHUNK = 25
+        /** Titles to resume asked for in one library, for the same reason. */
+        const val RESUME_LIMIT = 25
         const val TICKS_PER_MS = 10_000L
     }
 }

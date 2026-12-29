@@ -273,4 +273,20 @@ class HomeLogicTest {
         }
         assertEquals(CompactStatus.Tmdb(TmdbAvailability.INVALID_KEY), CompactStatus.of(ScanStatus.Idle, TmdbAvailability.INVALID_KEY))
     }
+
+    @Test fun whatTheRowsDoWhenContinueWatchingChanges() {
+        fun change(
+            serverTiles: Boolean = true, untouched: Boolean = false, hasTiles: Boolean = true,
+            inRows: Boolean = true, continueFocused: Boolean = false,
+        ) = HomeLogic.continueChange(serverTiles, untouched, hasTiles, inRows, continueFocused)
+        assertEquals(ContinueChange.NONE, change(serverTiles = false, untouched = true))
+        assertEquals(ContinueChange.NONE, change(serverTiles = false, inRows = false))
+        assertEquals(ContinueChange.FOCUS_FIRST, change(untouched = true))
+        assertEquals(ContinueChange.FOCUS_FIRST, change(untouched = true, continueFocused = true))
+        assertEquals(ContinueChange.ROW_TO_START, change(untouched = true, hasTiles = false))
+        assertEquals(ContinueChange.COLUMN_AND_ROW_TO_START, change(untouched = true, inRows = false))
+        assertEquals(ContinueChange.COLUMN_AND_ROW_TO_START, change(inRows = false))
+        assertEquals(ContinueChange.NONE, change(continueFocused = true))
+        assertEquals(ContinueChange.ROW_TO_START, change())
+    }
 }

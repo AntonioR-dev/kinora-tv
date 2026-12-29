@@ -29,6 +29,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.focus.FocusRequester
@@ -115,6 +118,8 @@ fun HomeScreen(
     onProfileSettings: () -> Unit,
     favoriteShowKeys: Set<String> = emptySet(),
     updateAvailable: Boolean = false,
+    /** A server's titles can arrive in "Continue watching" while Home is on screen. */
+    serverContinue: Boolean = false,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -126,6 +131,8 @@ fun HomeScreen(
     var showFocusKey by rememberSaveable { mutableStateOf<String?>(null) }
     // Saved card to restore, fixed on entry.
     val entryKey = remember { homeFocusKey }
+    // Whether a key has been pressed since Home was entered; read by effects only.
+    val keyPressed = remember { booleanArrayOf(false) }
     // Card that [restoreFocus] goes to, only while [focusCard] is working (never the currently focused
     // card, so the FocusRequester does not jump from card to card).
     var restoreKey by remember { mutableStateOf<String?>(null) }
@@ -359,7 +366,11 @@ fun HomeScreen(
     FocusLabelHost(
         Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+            .background(MaterialTheme.colorScheme.background)
+            .onPreviewKeyEvent {
+                if (it.type == KeyEventType.KeyDown) keyPressed[0] = true
+                false
+            },
     ) {
         if (homeVisible) {
             BackdropLayer(url = backdropUrl, scrim = ScrimStyle.Home, fadeMs = heroFade)
@@ -428,6 +439,8 @@ fun HomeScreen(
                             entryFocus = entryFocus,
                             restoreFocus = restoreFocus,
                             restoreKey = restoreKey,
+                            serverTiles = serverContinue,
+                            untouched = { entryKey == null && !keyPressed[0] },
                             itemOf = { byKey[it] },
                             onCardFocused = { key, item ->
                                 // On entry into the rows follow the focused card at once; the 400 ms delay

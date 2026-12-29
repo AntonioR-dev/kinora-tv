@@ -84,6 +84,9 @@ enum class HomeRowStyle { CONTINUE, WIDE, POSTER }
 /** Home row with its look and the titles in the order shown; for CONTINUE [items] is empty (the model is used instead). */
 data class HomeRow(val kind: HomeRowKind, val style: HomeRowStyle, val items: List<CatalogItem>)
 
+/** What the rows do when the "Continue watching" titles change while Home is on screen. */
+enum class ContinueChange { NONE, ROW_TO_START, COLUMN_AND_ROW_TO_START, FOCUS_FIRST }
+
 /** Pure logic of the Home (tested in `HomeLogicTest`). */
 object HomeLogic {
 
@@ -104,6 +107,25 @@ object HomeLogic {
         section(HomeRowKind.MOVIES, model.movies)
         section(HomeRowKind.SHOWS, model.shows)
         section(HomeRowKind.FAVORITES, model.favorites)
+    }
+
+    /**
+     * With [serverTiles] (a server's titles can arrive in the row), else nothing is done. [untouched]: a fresh entry,
+     * with no card to restore, and no key pressed yet: focus goes to the first tile. Afterwards nothing moves under
+     * the focus.
+     */
+    fun continueChange(
+        serverTiles: Boolean,
+        untouched: Boolean,
+        hasTiles: Boolean,
+        inRows: Boolean,
+        continueFocused: Boolean,
+    ): ContinueChange = when {
+        !serverTiles -> ContinueChange.NONE
+        untouched && hasTiles && inRows -> ContinueChange.FOCUS_FIRST
+        !inRows -> ContinueChange.COLUMN_AND_ROW_TO_START
+        continueFocused -> ContinueChange.NONE
+        else -> ContinueChange.ROW_TO_START
     }
 
     /** Kinds of the rows to show (see [layout]). */
@@ -182,6 +204,8 @@ private class RowNav {
     var widthPx = 0
     /** The rows (the LazyColumn) currently hold focus. */
     var inRows = false
+    /** The row that holds focus, while [inRows]. */
+    var focusedRow: HomeRowKind? = null
 }
 
 /** Platform scrolling towards the focused card, except after our own Up/Down moves: then only if the card is clipped. */
@@ -224,6 +248,7 @@ private val NoAutoScroll = object : BringIntoViewSpec {
  * (chosen by the caller: on entry or when the focused card changes row; the row brings it into view).
  * [onMoveVertical] is the last resort of an Up/Down move whose destination card could not be focused (its row
  * was not composed): the caller brings the card with key `key` into view and focuses it.
+ * [serverTiles] and [untouched]: see [HomeLogic.continueChange].
  * [onCardFocused] receives the card's key and the catalog item (for the backdrop that follows).
  */
 @Composable
@@ -240,6 +265,8 @@ internal fun HomeRows(
     onOpen: (CatalogItem) -> Unit,
     onResume: (ContinueItem) -> Unit,
     onMoveVertical: suspend (key: String) -> Unit,
+    serverTiles: Boolean,
+    untouched: () -> Boolean,
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
@@ -256,6 +283,32 @@ internal fun HomeRows(
         val wide = shown.filter { it.style == HomeRowStyle.WIDE }
             .sumOf { row -> row.items.count { WideLayouts.artOf(it) is WideArt.Backdrop } }
         Log.i(UI_TAG, "wide eligible $wide/${shown.sumOf { it.items.size }} home")
+    }
+    // The "Continue watching" titles can change while Home is on screen (what a server has to resume). Tiles are keyed
+    // by title, so a focused one keeps focus; the lists also keep their first visible key, which would leave a new
+    // first tile, or the new row, out of view.
+    val continueKeys = model.continueWatching.map { it.itemKey }
+    val shownContinueKeys = remember { arrayOf(continueKeys) }
+    LaunchedEffect(continueKeys) {
+        if (shownContinueKeys[0] == continueKeys) return@LaunchedEffect
+        shownContinueKeys[0] = continueKeys
+        val change = HomeLogic.continueChange(
+            serverTiles = serverTiles,
+            untouched = untouched(),
+            hasTiles = continueKeys.isNotEmpty(),
+            inRows = nav.inRows,
+            continueFocused = nav.inRows && nav.focusedRow == HomeRowKind.CONTINUE,
+        )
+        if (change == ContinueChange.NONE) return@LaunchedEffect
+        // Without waiting: a row that is not composed would hold a scrollToItem back.
+        if (change != ContinueChange.ROW_TO_START) listState.requestScrollToItem(0)
+        rowStates.getValue(HomeRowKind.CONTINUE).requestScrollToItem(0)
+        if (change != ContinueChange.FOCUS_FIRST) return@LaunchedEffect
+        val first = HomeLogic.cardKey(HomeRowKind.CONTINUE, continueKeys.first())
+        repeat(VERTICAL_FOCUS_TRIES) {
+            withFrameNanos { }
+            if (!untouched() || requesters[first]?.tryFocusNow() == true) return@LaunchedEffect
+        }
     }
     // The horizontal rows keep the normal scrolling towards the focused card.
     val platformSpec = LocalBringIntoViewSpec.current
@@ -346,7 +399,12 @@ internal fun HomeRows(
                     Modifier
                         .fillMaxWidth()
                         .onFocusChanged { state ->
-                            if (state.hasFocus) scope.launch { listState.scrollRowToTop(index) }
+                            if (state.hasFocus) {
+                                nav.focusedRow = row.kind
+                                scope.launch { listState.scrollRowToTop(index) }
+                            } else if (nav.focusedRow == row.kind) {
+                                nav.focusedRow = null
+                            }
                         },
                 ) {
                     Text(

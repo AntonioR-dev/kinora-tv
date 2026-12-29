@@ -63,6 +63,18 @@ class JellyfinMediaAccess(private val session: () -> JellyfinSession) {
             }
         }
 
+    /** What the server has to resume, by its ids; null if it cannot be told. */
+    suspend fun resumePositions(source: JellyfinSource): Map<String, SeenPosition>? =
+        withContext(Dispatchers.IO) {
+            try {
+                positionsOf(session()).resumable(source)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+        }
+
     private fun positionsOf(connections: JellyfinSession) = JellyfinPositions({ from, segments, query ->
         connections.requestOnce(from, segments, JellyfinMethod.GET, null, query)
     })

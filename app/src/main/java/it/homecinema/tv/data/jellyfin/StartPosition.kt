@@ -4,7 +4,12 @@ import it.homecinema.tv.data.server.ReportDetails
 import it.homecinema.tv.source.JellyfinSource
 
 /** Where the server says a title was left. 0: nothing to resume. [playedAtMs] null: it gives no date. */
-class ServerPosition(val positionMs: Long, val playedAtMs: Long?)
+class ServerPosition(val positionMs: Long, val playedAtMs: Long?) {
+    override fun equals(other: Any?) =
+        other is ServerPosition && other.positionMs == positionMs && other.playedAtMs == playedAtMs
+
+    override fun hashCode() = 31 * positionMs.hashCode() + playedAtMs.hashCode()
+}
 
 /**
  * What Kinora knows of a title about to be played. [fromStart]: the user asked for the beginning. [reports]: the
