@@ -148,7 +148,7 @@
     <string name="plex_play_unreachable_episode">Zum Abspielen dieser Folge wird der Server „%1$s“ benötigt. Prüfe, ob er eingeschaltet und im selben Netzwerk wie dieses Gerät ist, und wähle dann „Erneut versuchen“.</string>
     <string name="plex_play_refused_title">Direkte Wiedergabe nicht erlaubt</string>
     <string name="plex_play_refused_body">Der Server „%1$s“ erlaubt keine direkte Wiedergabe dieser Datei. Kinora wandelt keine Videos um: Prüfe die Einstellungen des Servers.</string>
-    <string name="plex_play_gone">Diese Datei ist nicht mehr auf dem Server. Die Mediathek wird aktualisiert.</string>
+    <string name="plex_play_gone">Datei nicht verfügbar. Aktualisiere die Mediathek.</string>
     <string name="plex_lost_title">Server nicht mehr erreichbar</string>
     <string name="plex_lost_body">Prüfe, ob der Server eingeschaltet und im selben Netzwerk wie dieses Gerät ist.</string>
     <string name="home_status_sign_in">Erneut bei Plex anmelden</string>

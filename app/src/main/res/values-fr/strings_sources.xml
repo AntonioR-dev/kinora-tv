@@ -152,7 +152,7 @@
     <string name="plex_play_unreachable_episode">Pour lire cet épisode, le serveur « %1$s » est nécessaire. Vérifiez qu’il est allumé et sur le même réseau que cet appareil, puis appuyez sur Réessayer.</string>
     <string name="plex_play_refused_title">Lecture directe non autorisée</string>
     <string name="plex_play_refused_body">Le serveur « %1$s » n’autorise pas la lecture directe de ce fichier. Kinora ne convertit pas les vidéos : vérifiez les réglages du serveur.</string>
-    <string name="plex_play_gone">Ce fichier n’est plus sur le serveur. La bibliothèque est en cours de mise à jour.</string>
+    <string name="plex_play_gone">Fichier non disponible. Actualisez la bibliothèque.</string>
     <string name="plex_lost_title">Le serveur ne répond plus</string>
     <string name="plex_lost_body">Vérifiez que le serveur est allumé et sur le même réseau que cet appareil.</string>
     <string name="home_status_sign_in">Reconnectez-vous à Plex</string>

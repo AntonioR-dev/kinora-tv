@@ -148,7 +148,7 @@
     <string name="plex_play_unreachable_episode">To play this episode you need the server “%1$s”. Check that it is on and on the same network as this device, then press Try again.</string>
     <string name="plex_play_refused_title">Direct play not allowed</string>
     <string name="plex_play_refused_body">The server “%1$s” does not allow direct play of this file. Kinora does not convert videos: check the server’s settings.</string>
-    <string name="plex_play_gone">This file is no longer on the server. The library is being updated.</string>
+    <string name="plex_play_gone">File not available. Update the library.</string>
     <string name="plex_lost_title">Server no longer reachable</string>
     <string name="plex_lost_body">Check that the server is on and on the same network as this device.</string>
     <string name="home_status_sign_in">Sign in to Plex again</string>
