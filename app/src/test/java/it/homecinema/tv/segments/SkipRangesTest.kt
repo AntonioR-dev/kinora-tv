@@ -35,55 +35,75 @@ class SkipRangesTest {
     }
 
     @Test fun mergeUnknownDurationIsEmpty() {
-        assertTrue(SkipRanges.merge(listOf(intro(60_000, 120_000)), emptyList(), -9223372036854775807L).isEmpty())
+        assertTrue(SkipRanges.merge(listOf(intro(60_000, 120_000)), emptyList(), emptyList(), -9223372036854775807L).isEmpty())
     }
     @Test fun mergeDropsInvalid() {
-        assertTrue(SkipRanges.merge(listOf(intro(0, 9_000), intro(0, 301_000)), listOf(recap(0, 0)), duration).isEmpty())
+        assertTrue(SkipRanges.merge(listOf(intro(0, 9_000), intro(0, 301_000)), emptyList(), listOf(recap(0, 0)), duration).isEmpty())
     }
     @Test fun chapterBeatsOnline() {
         val c = intro(60_000, 120_000)
         val o = intro(70_000, 130_000)
-        assertEquals(listOf(c), SkipRanges.merge(listOf(c), listOf(o), duration))
+        assertEquals(listOf(c), SkipRanges.merge(listOf(c), emptyList(), listOf(o), duration))
     }
     @Test fun onlineFillsMissingKind() {
         val c = intro(60_000, 120_000)
         val o = recap(0, 30_000)
-        assertEquals(listOf(o, c), SkipRanges.merge(listOf(c), listOf(o), duration))
+        assertEquals(listOf(o, c), SkipRanges.merge(listOf(c), emptyList(), listOf(o), duration))
     }
     @Test fun invalidChapterFallsBackToOnline() {
         val o = intro(70_000, 130_000)
-        assertEquals(listOf(o), SkipRanges.merge(listOf(intro(0, 5_000)), listOf(o), duration))
+        assertEquals(listOf(o), SkipRanges.merge(listOf(intro(0, 5_000)), emptyList(), listOf(o), duration))
     }
     @Test fun firstValidPerKind() {
         val first = intro(60_000, 120_000)
-        val result = SkipRanges.merge(emptyList(), listOf(intro(0, 5_000), first, intro(200_000, 260_000)), duration)
+        val result = SkipRanges.merge(emptyList(), emptyList(), listOf(intro(0, 5_000), first, intro(200_000, 260_000)), duration)
         assertEquals(listOf(first), result)
     }
     @Test fun recapEarlierOverlapTrimmedToIntroStart() {
         val r = recap(0, 90_000)
         val i = intro(60_000, 150_000)
-        assertEquals(listOf(recap(0, 60_000), i), SkipRanges.merge(emptyList(), listOf(i, r), duration))
+        assertEquals(listOf(recap(0, 60_000), i), SkipRanges.merge(emptyList(), emptyList(), listOf(i, r), duration))
     }
     @Test fun recapEarlierTrimmedTooShortDropped() {
         val i = intro(60_000, 150_000)
-        assertEquals(listOf(i), SkipRanges.merge(emptyList(), listOf(i, recap(55_000, 100_000)), duration))
+        assertEquals(listOf(i), SkipRanges.merge(emptyList(), emptyList(), listOf(i, recap(55_000, 100_000)), duration))
     }
     @Test fun introEarlierOverlapTrimsRecapStart() {
         val i = intro(0, 60_000)
         val r = recap(30_000, 120_000)
-        assertEquals(listOf(i, recap(60_000, 120_000)), SkipRanges.merge(listOf(i), listOf(r), duration))
+        assertEquals(listOf(i, recap(60_000, 120_000)), SkipRanges.merge(listOf(i), emptyList(), listOf(r), duration))
     }
     @Test fun introEarlierTrimmedTooShortDropped() {
         val i = intro(0, 60_000)
-        assertEquals(listOf(i), SkipRanges.merge(listOf(i), listOf(recap(30_000, 65_000)), duration))
+        assertEquals(listOf(i), SkipRanges.merge(listOf(i), emptyList(), listOf(recap(30_000, 65_000)), duration))
     }
     @Test fun introContainingRecapDropsRecap() {
         val i = intro(0, 120_000)
-        assertEquals(listOf(i), SkipRanges.merge(listOf(i), listOf(recap(20_000, 80_000)), duration))
+        assertEquals(listOf(i), SkipRanges.merge(listOf(i), emptyList(), listOf(recap(20_000, 80_000)), duration))
     }
     @Test fun nonOverlappingKeptAndSorted() {
         val i = intro(100_000, 160_000)
         val r = recap(0, 50_000)
-        assertEquals(listOf(r, i), SkipRanges.merge(listOf(i, r), emptyList(), duration))
+        assertEquals(listOf(r, i), SkipRanges.merge(listOf(i, r), emptyList(), emptyList(), duration))
+    }
+
+    @Test fun chaptersThenServerThenOnlineForEachKind() {
+        for (make in listOf(::intro, ::recap)) {
+            val c = make(60_000, 120_000)
+            val s = make(70_000, 130_000)
+            val o = make(80_000, 140_000)
+            assertEquals(listOf(c), SkipRanges.merge(listOf(c), listOf(s), listOf(o), duration))
+            assertEquals(listOf(s), SkipRanges.merge(emptyList(), listOf(s), listOf(o), duration))
+            assertEquals(listOf(o), SkipRanges.merge(emptyList(), emptyList(), listOf(o), duration))
+        }
+    }
+    @Test fun invalidChapterFallsBackToServer() {
+        val s = intro(70_000, 130_000)
+        val o = intro(80_000, 140_000)
+        assertEquals(listOf(s), SkipRanges.merge(listOf(intro(0, 5_000)), listOf(s), listOf(o), duration))
+    }
+    @Test fun invalidServerFallsBackToOnline() {
+        val o = recap(80_000, 140_000)
+        assertEquals(listOf(o), SkipRanges.merge(emptyList(), listOf(recap(0, 5_000)), listOf(o), duration))
     }
 }

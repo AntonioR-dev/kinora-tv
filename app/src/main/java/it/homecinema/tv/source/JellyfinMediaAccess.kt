@@ -10,6 +10,7 @@ import it.homecinema.tv.data.jellyfin.JellyfinMethod
 import it.homecinema.tv.data.jellyfin.JellyfinPlayback
 import it.homecinema.tv.data.jellyfin.JellyfinPositions
 import it.homecinema.tv.data.jellyfin.JellyfinResolved
+import it.homecinema.tv.data.jellyfin.JellyfinSegmentReader
 import it.homecinema.tv.data.jellyfin.JellyfinSession
 import it.homecinema.tv.data.jellyfin.PositionTitle
 import it.homecinema.tv.data.jellyfin.SeenPosition
@@ -18,10 +19,19 @@ import it.homecinema.tv.data.jellyfin.jellyfinFileReader
 import it.homecinema.tv.data.jellyfin.jellyfinStart
 import it.homecinema.tv.segments.ByteReader
 import it.homecinema.tv.segments.MkvChapters
+import it.homecinema.tv.segments.Segments
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+
+/**
+ * The segments of the version [versionId], asked once: a failure leaves the connection that playback uses as it is.
+ */
+internal suspend fun serverSegments(session: JellyfinSession, source: JellyfinSource, versionId: String): Segments? =
+    JellyfinSegmentReader { from, segments, query ->
+        session.requestOnce(from, segments, JellyfinMethod.GET, null, query)
+    }.read(source, versionId)
 
 /**
  * Playing from a Jellyfin server. Like [PlexMediaAccess] it asks the server first. [session] is looked up at the
@@ -115,6 +125,7 @@ class JellyfinMediaAccess(private val session: () -> JellyfinSession) {
                     serverLost = { video.serverLost },
                     reportDetails = start.reports,
                     startMs = start.positionMs,
+                    readServerSegments = { withContext(Dispatchers.IO) { serverSegments(connections, source, file.id) } },
                 ),
             )
         }

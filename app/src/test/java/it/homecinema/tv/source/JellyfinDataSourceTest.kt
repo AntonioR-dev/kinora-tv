@@ -16,6 +16,7 @@ import it.homecinema.tv.data.jellyfin.JellyfinSession
 import it.homecinema.tv.data.jellyfin.JellyfinToken
 import it.homecinema.tv.data.jellyfin.jellyfinFileReader
 import it.homecinema.tv.data.plex.FakeNet
+import it.homecinema.tv.segments.Segments
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.runBlocking
@@ -41,6 +42,7 @@ private const val HOST = "192.168.7.7"
 private const val INFO = "/System/Info/Public"
 private const val ME = "/Users/Me"
 private const val FILE = "/Items/v1/File"
+private const val SEGMENTS = "/MediaSegments/v1"
 
 /** Playing a file of a Jellyfin server: the session, the reader and the data source. All values are invented. */
 class JellyfinDataSourceTest {
@@ -56,6 +58,7 @@ class JellyfinDataSourceTest {
     private var serverDown = false
     private var status = 206
     private var meStatus: Int? = null
+    private var segmentsStatus: Int? = 200
     private var body: ResponseBody? = null
     private var closedBodies = 0
 
@@ -81,6 +84,10 @@ class JellyfinDataSourceTest {
             asked()
         }
         val good = request.header("Authorization")!!.contains("Token=\"$accepted\"")
+        if (path.endsWith(SEGMENTS)) {
+            val answer = segmentsStatus ?: throw IOException("reset by $HOST")
+            return FakeNet.Reply(answer, """{"Items":[]}""")
+        }
         if (path.endsWith(ME)) return FakeNet.Reply(meStatus ?: if (good) 200 else 401)
         if (path.endsWith("/PlaybackInfo")) {
             return FakeNet.Reply(200, """{"MediaSources":[{"Id":"v1","Size":4},{"Id":"v2","Size":4}]}""")
@@ -281,6 +288,21 @@ class JellyfinDataSourceTest {
         serverDown = true
         code()
         assertTrue(net.requests.all { it.url.isHttps })
+    }
+
+    @Test fun aFailedSegmentRequestLeavesTheConnectionOfPlayback() {
+        signIn()
+        reader.readFully(0, 4)
+        assertEquals(Segments(), runBlocking { serverSegments(session, source, "v1") })
+        for (answer in listOf(500, 401, null)) {
+            segmentsStatus = answer
+            assertNull(runBlocking { serverSegments(session, source, "v1") })
+            reader.readFully(0, 4)
+        }
+        // Asked once each time, and the server was not checked again.
+        assertEquals(4, count(SEGMENTS))
+        assertEquals(1, count(INFO))
+        assertEquals(0, count(ME))
     }
 
     @Test fun eachFileResolvedIsTheOneStreamedAndTheServerIsToldNothing() {

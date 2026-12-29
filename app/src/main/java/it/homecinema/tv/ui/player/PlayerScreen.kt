@@ -55,14 +55,13 @@ import it.homecinema.tv.data.server.ReportState
 import it.homecinema.tv.data.server.reportStateOf
 import it.homecinema.tv.segments.Chapter
 import it.homecinema.tv.segments.ChapterRanges
-import it.homecinema.tv.segments.CreditsMark
 import it.homecinema.tv.segments.CreditsRules
+import it.homecinema.tv.segments.SegmentMix
 import it.homecinema.tv.segments.SegmentQuery
+import it.homecinema.tv.segments.SegmentSource
 import it.homecinema.tv.segments.Segments
 import it.homecinema.tv.segments.SegmentsGraph
-import it.homecinema.tv.segments.SkipRange
-import it.homecinema.tv.segments.SkipRanges
-import it.homecinema.tv.segments.offeredSkips
+import it.homecinema.tv.segments.SkipKind
 import it.homecinema.tv.source.PlayableMedia
 import it.homecinema.tv.ui.catalog.EpisodeUi
 import it.homecinema.tv.ui.settings.LanguagePrefs
@@ -105,7 +104,7 @@ private const val PROGRESS_INTERVAL_MS = 15_000L
 /** How often the server's report looks at a playing file; it sends less often (see [PlaybackReport]). */
 private const val REPORT_TICK_MS = 1_000L
 
-/** Limit for each source of segments (chapters over SMB, online lookup). */
+/** Limit for each source of segments that is asked over the network (server, online lookup). */
 private const val SEGMENT_TIMEOUT_MS = 5_000L
 
 /**
@@ -282,35 +281,31 @@ fun PlayerScreen(
     }
 
     // Skip intro / recap and end credits: once the duration is known, they come from the file's chapters (read over
-    // SMB, once) and from the online database. Each source publishes on its own as soon as it answers, so a fast online
-    // answer never waits for a slow SMB read. The (non-interruptible) chapter read has no timeout: a late result is
-    // still merged in while this effect is active; the online lookup is limited to SEGMENT_TIMEOUT_MS.
+    // SMB, once), from the file's server where it marks them, and from the online database. Each source publishes on
+    // its own as soon as it answers, so a fast answer never waits for a slow SMB read. The (non-interruptible) chapter
+    // read has no timeout: a late result is still merged in while this effect is active; the server and the online
+    // lookup are limited to SEGMENT_TIMEOUT_MS each.
     LaunchedEffect(player) {
         snapshotFlow { readyOnce }.first { it }
         val duration = player.duration
         if (duration <= 0 || duration == C.TIME_UNSET) return@LaunchedEffect
         val online = PlayerPrefs.onlineSegments(context)
-        var chapterRanges = emptyList<SkipRange>()
-        var chapterCredits: CreditsMark? = null
-        var onlineSegments = Segments()
-        var creditsSource: String? = null
+        val mix = SegmentMix()
+        var creditsSource: SegmentSource? = null
         suspend fun publish() {
             // Ranges must never leak to another episode: only publish while this player's effect is alive.
             if (!currentCoroutineContext().isActive) return
-            val ranges = offeredSkips(media.skipsIntros, SkipRanges.merge(chapterRanges, onlineSegments.skips, duration))
-            ui.skipRanges = ranges
-            Log.i(TAG, "skip ranges count=${ranges.size}")
-            val fromDb = CreditsRules.pick(onlineSegments.credits, null, duration)
-            val credits = CreditsRules.pick(onlineSegments.credits, chapterCredits, duration)
-            ui.credits = credits
-            val source = when {
-                fromDb != null -> "db"
-                credits != null -> "chapter"
-                else -> "none"
-            }
-            if (source != creditsSource) {
-                creditsSource = source
-                Log.i(TAG, "credits src=$source")
+            val result = mix.result(duration, media.skipsIntros)
+            ui.skipRanges = result.ranges
+            Log.i(
+                TAG,
+                "skip ranges count=${result.ranges.size} " +
+                    "intro=${result.introSource.label} recap=${result.recapSource.label}",
+            )
+            ui.credits = result.credits
+            if (result.creditsSource != creditsSource) {
+                creditsSource = result.creditsSource
+                Log.i(TAG, "credits src=${result.creditsSource.label}")
             }
         }
         coroutineScope {
@@ -323,8 +318,8 @@ fun PlayerScreen(
                         emptyList<Chapter>()
                     }
                 }
-                chapterRanges = ChapterRanges.from(chapters, duration)
-                chapterCredits = CreditsRules.fromChapters(chapters, duration)
+                mix.chapterRanges = ChapterRanges.from(chapters, duration)
+                mix.chapterCredits = CreditsRules.fromChapters(chapters, duration)
                 publish()
             }
             if (segmentQuery != null && online) {
@@ -339,7 +334,31 @@ fun PlayerScreen(
                             }
                         } ?: Segments()
                     }
-                    onlineSegments = found
+                    mix.online = found
+                    publish()
+                }
+            }
+            // Films, specials and a turned off online database included.
+            media.readServerSegments?.let { read ->
+                launch {
+                    val found = withTimeoutOrNull(SEGMENT_TIMEOUT_MS) {
+                        try {
+                            read()
+                        } catch (e: Exception) {
+                            if (e is CancellationException) throw e
+                            null
+                        }
+                    }
+                    if (found == null) {
+                        Log.i(TAG, "server segments failed")
+                        return@launch
+                    }
+                    Log.i(
+                        TAG,
+                        "server segments ok intro=${found.skips.count { it.kind == SkipKind.INTRO }} " +
+                            "recap=${found.skips.count { it.kind == SkipKind.RECAP }} outro=${found.credits.size}",
+                    )
+                    mix.server = found
                     publish()
                 }
             }

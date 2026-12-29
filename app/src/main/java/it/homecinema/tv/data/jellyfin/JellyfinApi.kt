@@ -103,6 +103,18 @@ class JellyfinPositionItem(
 @Serializable
 class JellyfinPositionItems(@SerialName("Items") val items: List<JellyfinPositionItem>)
 
+/** The answer of `/MediaSegments/{id}`. Without the list it is refused. */
+@Serializable
+class JellyfinSegments(@SerialName("Items") val items: List<JellyfinSegment>)
+
+/** A marked stretch of a file. [type] is "Intro", "Outro", "Recap", "Preview", "Commercial" or "Unknown". */
+@Serializable
+class JellyfinSegment(
+    @SerialName("Type") val type: String? = null,
+    @SerialName("StartTicks") val startTicks: Long? = null,
+    @SerialName("EndTicks") val endTicks: Long? = null,
+)
+
 private val jellyfinJson = Json { ignoreUnknownKeys = true; coerceInputValues = true; isLenient = true }
 
 /** The body of a successful answer. */

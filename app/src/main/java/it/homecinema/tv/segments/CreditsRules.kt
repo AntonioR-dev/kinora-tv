@@ -49,6 +49,13 @@ object CreditsRules {
     }
 
     /**
+     * As above, with the marks of the file's server first: a plausible one wins over the database and the chapters,
+     * and is judged on its own. The lists are not joined, or a later database mark would win.
+     */
+    fun pick(server: List<CreditsMark>, online: List<CreditsMark>, chapter: CreditsMark?, durationMs: Long): EndCredits? =
+        pick(server, null, durationMs) ?: pick(online, chapter, durationMs)
+
+    /**
      * [mark] with its end clamped to the file, or null if it cannot be right: it must start in the second half
      * and in the last 15 minutes, early enough for the card to show for a while.
      */

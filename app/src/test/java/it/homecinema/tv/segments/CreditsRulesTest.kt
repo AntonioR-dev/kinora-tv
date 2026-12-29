@@ -118,4 +118,27 @@ class CreditsRulesTest {
         assertNull(from(chapter(dur - 4 * min, dur - 2 * min, "Finale"), chapter(dur - 2 * min, dur, "Chapter 9")))
         assertNull(from())
     }
+
+    private fun three(server: CreditsMark?, online: CreditsMark?, chapter: CreditsMark? = null) =
+        CreditsRules.pick(listOfNotNull(server), listOfNotNull(online), chapter, dur)
+
+    @Test fun serverMarkBeatsALaterDatabaseMark() {
+        val server = CreditsMark(dur - 3 * min, dur)
+        val later = CreditsMark(dur - 2 * min, null)
+        assertEquals(EndCredits(server.startMs, true), three(server, later, CreditsMark(dur - 1 * min, null)))
+    }
+
+    @Test fun implausibleServerMarkFallsBack() {
+        val wrong = CreditsMark(1_000, 60_000)
+        val db = CreditsMark(dur - 2 * min, null)
+        val chapter = CreditsMark(dur - 3 * min, null)
+        assertEquals(EndCredits(db.startMs, true), three(wrong, db, chapter))
+        assertEquals(EndCredits(chapter.startMs, true), three(wrong, null, chapter))
+        assertNull(three(wrong, null))
+    }
+
+    @Test fun serverMarkEndingEarlyForbidsTheEarlySwitch() {
+        val server = CreditsMark(dur - 3 * min, dur - 20_001)
+        assertEquals(EndCredits(server.startMs, false), three(server, CreditsMark(dur - 3 * min, dur)))
+    }
 }

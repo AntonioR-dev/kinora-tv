@@ -8,6 +8,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import it.homecinema.tv.data.server.ReportDetails
 import it.homecinema.tv.segments.Chapter
+import it.homecinema.tv.segments.Segments
 
 /**
  * What the player needs to play one file. [key] is [mediaKeyOf]; [factory] reads [uri].
@@ -28,6 +29,8 @@ class PlayableMedia(
     val reportDetails: ReportDetails? = null,
     /** Where to start, if the server had a say in it; null: where the screen asked. */
     val startMs: Long? = null,
+    /** Set where the file's server marks segments of its own: they are asked once; null if it cannot be told. */
+    val readServerSegments: (suspend () -> Segments?)? = null,
 )
 
 /** Playing a file of a source. */

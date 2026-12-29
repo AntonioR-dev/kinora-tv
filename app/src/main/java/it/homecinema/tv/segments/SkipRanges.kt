@@ -22,14 +22,20 @@ object SkipRanges {
     }
 
     /**
-     * Valid ranges from both sources, sorted by start. Per kind the first valid chapter range wins over the
-     * first valid online one (chapters describe this exact file). An intro and a recap never overlap: the
-     * recap is trimmed, or dropped if less than [MIN_MS] is left. Unknown duration gives an empty list.
+     * Valid ranges from the three sources, sorted by start. Per kind the first valid one wins, in this order:
+     * chapters (they describe this exact file), the file's server, the online database. An intro and a recap never
+     * overlap: the recap is trimmed, or dropped if less than [MIN_MS] is left. Unknown duration gives an empty list.
      */
-    fun merge(chapters: List<SkipRange>, online: List<SkipRange>, durationMs: Long): List<SkipRange> {
+    fun merge(
+        chapters: List<SkipRange>,
+        server: List<SkipRange>,
+        online: List<SkipRange>,
+        durationMs: Long,
+    ): List<SkipRange> {
         if (durationMs <= 0) return emptyList()
         fun pick(kind: SkipKind): SkipRange? =
             chapters.firstOrNull { it.kind == kind && valid(it, durationMs) }
+                ?: server.firstOrNull { it.kind == kind && valid(it, durationMs) }
                 ?: online.firstOrNull { it.kind == kind && valid(it, durationMs) }
 
         val intro = pick(SkipKind.INTRO)
