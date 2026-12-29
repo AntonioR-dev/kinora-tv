@@ -69,4 +69,29 @@ class NextUpStateTest {
         tick(dur - 9_000)
         assertEquals(9, state.seconds)
     }
+
+    @Test fun dismissedStaysDismissedWhenLaterCreditsArrive() {
+        tick(dur - 8_000)
+        state.dismissed = true
+        state.credits = EndCredits(dur - 9_000, switchEarly = true)
+        tick(dur - 8_000)
+        assertFalse(state.armed)
+        assertTrue(state.dismissed)
+        tick(dur - 4_000)
+        assertTrue(state.armed)
+        assertTrue(state.dismissed)
+        assertNull(ticksToSwitch(dur - 4_000))
+        tick(dur)
+        assertTrue(state.dismissed)
+    }
+
+    @Test fun seekingBeforeTheCardClearsTheDismissalAfterLaterCredits() {
+        tick(dur - 8_000)
+        state.dismissed = true
+        state.credits = EndCredits(dur - 9_000, switchEarly = true)
+        tick(dur - 8_000)
+        tick(dur - 4_000)
+        tick(dur - 60_000)
+        assertFalse(state.dismissed)
+    }
 }

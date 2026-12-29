@@ -127,6 +127,8 @@ private const val SEGMENT_TIMEOUT_MS = 5_000L
  * saved, or null if none was.
  * [report]: tells the file's server what is played; null where nothing is to be told. The one given with a player
  * stays with it.
+ * [onFileGone]: the server no longer has the file (on opening or mid-file); whoever receives it leaves the player and
+ * says so, and no error card is shown. Null: the error card, as for any other error.
  */
 @Composable
 fun PlayerScreen(
@@ -147,6 +149,7 @@ fun PlayerScreen(
     onRemoved: (savedMs: Long?) -> Unit = {},
     onSaveNow: () -> Unit = {},
     report: PlaybackReport? = null,
+    onFileGone: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val activity = LocalActivity.current as ComponentActivity
@@ -163,6 +166,7 @@ fun PlayerScreen(
     val latestPlayEpisode by rememberUpdatedState(onPlayEpisode)
     val removedCallback by rememberUpdatedState(onRemoved)
     val saveNowCallback by rememberUpdatedState(onSaveNow)
+    val fileGoneCallback by rememberUpdatedState(onFileGone)
     // Needed for the format (resizeMode) and subtitles; the view never takes focus.
     var playerView by remember { mutableStateOf<PlayerView?>(null) }
 
@@ -403,8 +407,13 @@ fun PlayerScreen(
                 // A local file's cause names the file, a server's the host: for those only the code is logged.
                 val namesPlace = isRemoved != null || media.serverLost != null
                 Log.e(TAG, "player error ${playbackError.errorCodeName}", playbackError.takeIf { !namesPlace })
-                error = playbackError.errorCodeName
                 reportState(ReportState.STOPPED)
+                val fileGone = fileGoneCallback
+                if (playbackError.errorCode == PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND && fileGone != null) {
+                    fileGone()
+                } else {
+                    error = playbackError.errorCodeName
+                }
             }
 
             override fun onEvents(player: Player, events: Player.Events) {

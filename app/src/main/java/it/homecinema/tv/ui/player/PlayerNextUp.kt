@@ -86,6 +86,10 @@ internal object NextUpRules {
             armed(positionMs, durationMs, leadMs)
         }
 
+    /** Position from which [armedAt] is true; [durationMs] must be known. */
+    fun cardStart(durationMs: Long, leadMs: Long = LEAD_MS, credits: EndCredits? = null): Long =
+        if (credits != null) credits.startMs + CreditsRules.CARD_DELAY_MS else durationMs - lead(durationMs, leadMs)
+
     /** Seconds left until the end, rounded up (never negative). */
     fun secondsLeft(positionMs: Long, durationMs: Long): Int =
         if (durationMs <= 0) 0 else ((durationMs - positionMs + 999) / 1000).coerceAtLeast(0).toInt()
@@ -140,6 +144,9 @@ internal class NextUpState(private val leadMs: Long, private val autoplay: Boole
 
     private val countdown = NextUpCountdown(leadMs)
 
+    /** Where the card last appeared; it stays while late credits move the start further on. */
+    private var cardFromMs = Long.MAX_VALUE
+
     /**
      * [deltaRealtimeMs] after the previous call. [unobstructed]: no controls, seek or error in the way of the
      * card. True once, when the countdown of an early switch runs out: the next episode is due.
@@ -148,9 +155,12 @@ internal class NextUpState(private val leadMs: Long, private val autoplay: Boole
         // Read before arming: the time just gone by only counts if the card was already there.
         val wasShown = armed && !dismissed
         armed = NextUpRules.armedAt(positionMs, durationMs, leadMs, credits)
-        if (!armed) {
-            // Going back within the file the card can reappear, with a full countdown.
-            dismissed = false
+        if (armed) {
+            cardFromMs = NextUpRules.cardStart(durationMs, leadMs, credits)
+        } else {
+            // Going back within the file the card can reappear, with a full countdown. A card only taken away by
+            // credits that start later stays dismissed.
+            if (positionMs < cardFromMs) dismissed = false
             countdown.reset()
         }
         val left = NextUpRules.secondsLeft(positionMs, durationMs)

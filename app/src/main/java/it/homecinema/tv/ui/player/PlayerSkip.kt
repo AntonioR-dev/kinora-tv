@@ -47,26 +47,32 @@ internal object SkipRules {
  * every tick. Per range it remembers where the position entered it, so the pill shows for [SkipRules.SHOW_MS]
  * from there; leaving the range and coming back (or a first tick inside it, e.g. when resuming) starts over.
  * A dismissed range stays hidden until the position leaves it.
+ *
+ * The ranges may be published again with other bounds while playing (a slower source answered): a new range takes
+ * over from one of the same kind that overlaps it. A dismissed one stays hidden until the position leaves both;
+ * otherwise the time already shown is kept, if the position is inside the new range.
  */
 internal class SkipTracker {
-    private val entry = HashMap<SkipRange, Long>()
-    private val dismissed = HashSet<SkipRange>()
+    /** [spanStartMs] until [spanEndMs]: where the position has to stay for this state to be remembered. */
+    private class State(val fromMs: Long, var dismissed: Boolean, val spanStartMs: Long, val spanEndMs: Long)
+
+    private val states = HashMap<SkipRange, State>()
 
     /** The range whose pill is visible at [positionMs], or null. The first of [ranges] wins if several qualify. */
     fun update(positionMs: Long, ranges: List<SkipRange>): SkipRange? {
-        entry.keys.retainAll(ranges.toSet())
-        dismissed.retainAll(ranges.toSet())
+        carryOver(positionMs, ranges)
         var active: SkipRange? = null
         for (r in ranges) {
-            if (positionMs < r.startMs || positionMs >= r.endMs) {
-                // Outside: forget it, so coming back re-arms it.
-                entry.remove(r)
-                dismissed.remove(r)
-                continue
+            var state = states[r]
+            if (state != null && (positionMs < state.spanStartMs || positionMs >= state.spanEndMs)) {
+                // Left: forget it, so coming back re-arms it.
+                states.remove(r)
+                state = null
             }
-            val from = entry.getOrPut(r) { positionMs }
-            if (active == null && r !in dismissed &&
-                positionMs < from + SkipRules.SHOW_MS && positionMs < r.endMs - SkipRules.END_GUARD_MS
+            if (positionMs < r.startMs || positionMs >= r.endMs) continue
+            val current = state ?: State(positionMs, false, r.startMs, r.endMs).also { states[r] = it }
+            if (active == null && !current.dismissed &&
+                positionMs < current.fromMs + SkipRules.SHOW_MS && positionMs < r.endMs - SkipRules.END_GUARD_MS
             ) {
                 active = r
             }
@@ -74,9 +80,31 @@ internal class SkipTracker {
         return active
     }
 
+    /** Moves the state of the ranges that are gone to the new ones that replace them. */
+    private fun carryOver(positionMs: Long, ranges: List<SkipRange>) {
+        val old = states.filterKeys { it !in ranges }
+        if (old.isEmpty()) return
+        states.keys.removeAll(old.keys)
+        for (r in ranges) {
+            if (r in states) continue
+            val replaced = old.filterKeys { it.kind == r.kind && it.startMs < r.endMs && r.startMs < it.endMs }.values
+            val dismissed = replaced.filter { it.dismissed }
+            if (dismissed.isNotEmpty()) {
+                states[r] = State(
+                    fromMs = positionMs,
+                    dismissed = true,
+                    spanStartMs = minOf(r.startMs, dismissed.minOf { it.spanStartMs }),
+                    spanEndMs = maxOf(r.endMs, dismissed.maxOf { it.spanEndMs }),
+                )
+            } else if (positionMs >= r.startMs && positionMs < r.endMs) {
+                replaced.firstOrNull()?.let { states[r] = State(it.fromMs, false, r.startMs, r.endMs) }
+            }
+        }
+    }
+
     /** Hides [range] until the position leaves it. */
     fun dismiss(range: SkipRange) {
-        dismissed += range
+        states.getOrPut(range) { State(range.startMs, false, range.startMs, range.endMs) }.dismissed = true
     }
 }
 

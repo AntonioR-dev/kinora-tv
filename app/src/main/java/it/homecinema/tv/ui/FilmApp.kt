@@ -874,6 +874,15 @@ fun FilmApp(prefill: NetworkPrefill) {
     val plexMedia = remember { PlexMediaAccess { SourceGraph.plexSession(context) } }
     val jellyfinMedia = remember { JellyfinMediaAccess { SourceGraph.jellyfinSession(context) } }
 
+    /** Leaves the player of [screen], if still on top, and says why its server's file could not be played. */
+    fun failPlayback(screen: Screen.Playback, failure: PlayFailure) {
+        if (stack.lastOrNull() != screen) return
+        pop()
+        playFailed = screen to failure
+        // The list is behind the server: read it again.
+        if (failure == PlayFailure.GONE) repo.refresh(screen.source, force = true)
+    }
+
     /** Opens the player, or first asks for the drive the file is on. [retry]: asked again from that dialog. */
     fun openPlayback(screen: Screen.Playback, retry: Boolean = false) {
         val from = screen.source as? LocalSource ?: return open(screen)
@@ -1574,14 +1583,7 @@ fun FilmApp(prefill: NetworkPrefill) {
                                 }
                                 when (asked) {
                                     is ServerPrepared.Ready -> value = asked.media
-                                    is ServerPrepared.Failed -> if (stack.lastOrNull() == screen) {
-                                        pop()
-                                        playFailed = screen to asked.failure
-                                        // The list is behind the server: read it again.
-                                        if (asked.failure == PlayFailure.GONE) {
-                                            repo.refresh(screen.source, force = true)
-                                        }
-                                    }
+                                    is ServerPrepared.Failed -> failPlayback(screen, asked.failure)
                                 }
                             }
                             found?.takeIf { it.key == mediaKeyOf(screen.source, screen.entry.path) }
@@ -1618,6 +1620,10 @@ fun FilmApp(prefill: NetworkPrefill) {
                         if (media == null) Box(Modifier.fillMaxSize().background(Color.Black)) else PlayerScreen(
                             media = media,
                             report = report,
+                            // A server's file deleted meanwhile: the same dialog as when it was already gone.
+                            onFileGone = (screen.source as? ServerSource)?.let {
+                                { failPlayback(screen, PlayFailure.GONE) }
+                            },
                             originalLanguage = originalLanguage,
                             path = screen.entry.path,
                             fileSize = screen.entry.size,
