@@ -32,6 +32,7 @@ import androidx.tv.material3.Text
 import it.homecinema.tv.R
 import it.homecinema.tv.data.jellyfin.JellyfinAccountKey
 import it.homecinema.tv.data.jellyfin.JellyfinException
+import it.homecinema.tv.data.jellyfin.JellyfinSession
 import it.homecinema.tv.data.plex.PlexException
 import it.homecinema.tv.data.smb.SmbBrowser
 import it.homecinema.tv.data.smb.SmbServer
@@ -76,6 +77,8 @@ private sealed interface Verify {
         val signInExpired: Boolean = false,
         /** The server did not answer: it may have moved. */
         val unreachable: Boolean = false,
+        /** What fills the placeholders of [message]. */
+        val args: List<String> = emptyList(),
     ) : Verify
 }
 
@@ -136,12 +139,21 @@ private suspend fun checkPlex(reader: PlexLibraryReader, source: PlexSource): Ve
     }
 }
 
-/** As [checkPlex]. */
-private suspend fun checkJellyfin(reader: JellyfinLibraryReader, source: JellyfinSource): Verify {
+/** As [checkPlex]; a server too old is said before anything else. */
+private suspend fun checkJellyfin(
+    session: JellyfinSession,
+    reader: JellyfinLibraryReader,
+    source: JellyfinSource,
+): Verify {
     return try {
         withTimeoutOrNull(LIST_TIMEOUT_MS) {
-            reader.check(source)
-            Verify.Reachable
+            val old = session.outdatedServer(source)
+            if (old != null) {
+                Verify.Failed(R.string.jellyfin_old_body, args = listOf(old.serverName, old.version))
+            } else {
+                reader.check(source)
+                Verify.Reachable
+            }
         } ?: Verify.Failed(R.string.error_slow, unreachable = true)
     } catch (e: CancellationException) {
         throw e
@@ -258,6 +270,7 @@ fun SourceDetailScreen(
                     is JellyfinSource -> {
                         val session = SourceGraph.jellyfinSession(context)
                         checkJellyfin(
+                            session,
                             JellyfinLibraryReader({ from, path, query -> session.request(from, path, query) }),
                             remote,
                         )
@@ -336,7 +349,9 @@ fun SourceDetailScreen(
             Verify.Running -> stringResource(R.string.verify_running)
             is Verify.Ok -> pluralStringResource(R.plurals.verify_ok, v.count, v.count)
             Verify.Reachable -> stringResource(checkNotNull(texts).verified)
-            is Verify.Failed -> stringResource(v.message)
+            // Formatted only with arguments: other messages may hold a "%" of their own.
+            is Verify.Failed ->
+                if (v.args.isEmpty()) stringResource(v.message) else stringResource(v.message, *v.args.toTypedArray())
             Verify.Idle -> when {
                 removeFailed -> stringResource(R.string.error_remove)
                 useFailed -> stringResource(R.string.error_use)

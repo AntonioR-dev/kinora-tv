@@ -33,6 +33,7 @@ class JellyfinSessionTest {
     }
 
     private var serverId = SERVER
+    private var version = "12.4.0"
     private var accepted = TOKEN
     private var itemsStatus = 200
     private var meStatus: Int? = null
@@ -59,7 +60,7 @@ class JellyfinSessionTest {
 
     private fun reply(request: Request): FakeNet.Reply {
         val path = request.url.encodedPath
-        if (path == INFO) return FakeNet.Reply(200, """{"Id":"$serverId","Version":"12.4.0"}""")
+        if (path == INFO) return FakeNet.Reply(200, """{"Id":"$serverId","Version":"$version"}""")
         if (drops > 0) {
             drops--
             throw IOException("failed to connect to ${request.url.host}")
@@ -90,6 +91,23 @@ class JellyfinSessionTest {
     private fun count(path: String) = net.requests.count { it.url.encodedPath == path }
 
     private fun withToken() = net.requests.filter { it.header("Authorization")?.contains("Token=") == true }
+
+    @Test fun anOutdatedServerIsToldWithoutTheTokenAndTheSignInIsKept() = runBlocking {
+        assertNull(session.outdatedServer(source))
+        version = "10.11.6"
+
+        assertEquals("10.11.6", session.outdatedServer(source)?.version)
+        assertTrue(withToken().isEmpty())
+        assertEquals(TOKEN, store.load().single().token?.value)
+    }
+
+    @Test fun withoutASignInTheVersionIsNotAsked() = runBlocking {
+        // Another device identifier: with the same one the saved token would be kept.
+        store.save(JellyfinAccount(SERVER, USER, "device-b", null, listOf(old)))
+
+        assertNull(session.outdatedServer(source))
+        assertTrue(net.requests.isEmpty())
+    }
 
     @Test fun theServerIsCheckedOnceBeforeTheTokenIsSent() = runBlocking {
         items()

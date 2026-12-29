@@ -349,16 +349,18 @@ class JellyfinAuth(
         /** The life the server gives a code. */
         const val CODE_LIFE_S = 600
         const val ABANDON_MS = 45_000L
+        private const val MIN_MAJOR = 12
         private val CODE = Regex("[0-9]{6}")
 
         private val json = Json { ignoreUnknownKeys = true }
 
-        /** 10.11 or later, compared as numbers. A version that cannot be read is not accepted. */
+        /** 12.0 or later, compared as numbers. A version that cannot be read is not accepted. */
         fun isSupported(version: String): Boolean {
             val parts = version.split('.')
             val major = parts.getOrNull(0)?.toIntOrNull() ?: return false
-            val minor = parts.getOrNull(1)?.takeWhile { it.isDigit() }?.toIntOrNull() ?: return false
-            return major > 10 || (major == 10 && minor >= 11)
+            // A major number alone is not a version a server gives.
+            if (parts.getOrNull(1)?.takeWhile { it.isDigit() }?.toIntOrNull() == null) return false
+            return major >= MIN_MAJOR
         }
     }
 }

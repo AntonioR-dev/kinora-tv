@@ -79,11 +79,11 @@ class JellyfinAuthTest {
     }
 
     @Test fun serverTooOldGetsNoRequest() = runTest {
-        for (version in listOf("10.9.11", "10.10.7", "9.11", "", "abc", "10")) {
+        for (version in listOf("10.11.6", "11.0.0", "9.11", "", "abc", "12", "v12.4", "12.x")) {
             assertEquals(version, JellyfinSignInStart.TooOld, auth.start(server(version), "Test TV"))
         }
         assertTrue(net.requests.isEmpty())
-        for (version in listOf("10.11.0", "10.11.0-rc1", "10.12", "12.4.0")) {
+        for (version in listOf("12.0.0", "12.0.0-rc1", "12.4", "12.4.0", "13.0.0")) {
             assertTrue(version, auth.start(server(version), "Test TV") is JellyfinSignInStart.Code)
         }
     }

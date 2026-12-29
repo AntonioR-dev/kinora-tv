@@ -318,12 +318,12 @@ class JellyfinSignInTest {
     }
 
     @Test fun anOldServerIsSaidBeforeAnythingElse() = runBlocking {
-        version = "10.9.3"
+        version = "10.11.6"
         val flow = flow()
         flow.typed("192.168.7.7")
         assertTrue(flow.step.value is JellyfinStep.TooOld)
         assertNoSecret(flow.step.value)
-        version = "10.11.0"
+        version = "12.0.0"
         flow.retry()
         assertTrue(flow.step.value is JellyfinStep.Confirm)
     }

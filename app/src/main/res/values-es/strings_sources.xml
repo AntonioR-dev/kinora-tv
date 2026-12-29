@@ -198,7 +198,7 @@
     <string name="jellyfin_not_home_body">«%1$s» no es una dirección de la red doméstica. Kinora solo se conecta a un servidor de la misma red que este dispositivo.</string>
     <string name="jellyfin_fix_address">Corregir la dirección</string>
     <string name="jellyfin_old_title">Hay que actualizar el servidor</string>
-    <string name="jellyfin_old_body">«%1$s» usa Jellyfin %2$s. Kinora necesita la versión 10.11 o posterior.</string>
+    <string name="jellyfin_old_body">«%1$s» usa Jellyfin %2$s. Kinora necesita Jellyfin 12 o posterior.</string>
     <string name="jellyfin_old_how">Actualiza el servidor e inténtalo de nuevo.</string>
     <string name="jellyfin_cert_title">Certificado no fiable</string>
     <string name="jellyfin_cert_body">El servidor en %1$s usa un certificado que este dispositivo no reconoce (por ejemplo, autofirmado, caducado o para otro nombre). Kinora no se conecta ni pasa por sí sola a HTTP.</string>

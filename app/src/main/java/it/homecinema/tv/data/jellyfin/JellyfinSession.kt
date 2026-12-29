@@ -133,6 +133,16 @@ class JellyfinSession(
         return refusedAs(refused(source, link))
     }
 
+    /**
+     * The server of [source], asked without a token at its saved address, if its version is too old; null if it is
+     * not, or without a saved sign-in and address: then signing in again comes first, and checks the version. Nothing
+     * saved is changed.
+     */
+    suspend fun outdatedServer(source: JellyfinSource): JellyfinFound? {
+        val address = account(source)?.takeIf { it.token != null }?.addresses?.firstOrNull() ?: return null
+        return http.find(listOf(address), source.serverId).takeUnless { JellyfinAuth.isSupported(it.version) }
+    }
+
     /** Forgets the connection of [source]: the next request checks the server again. */
     fun drop(source: JellyfinSource) {
         links.remove(source.id)
