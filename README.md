@@ -11,12 +11,12 @@
 </p>
 
 <p align="center">
-  <img alt="version" src="https://img.shields.io/badge/version-0.13.0--beta-yellow">
+  <img alt="version" src="https://img.shields.io/badge/version-0.14.0--beta-yellow">
   <img alt="platform" src="https://img.shields.io/badge/platform-Fire%20OS%207%20%2F%20Android%20TV-blue">
   <img alt="license" src="https://img.shields.io/badge/license-GPL--3.0-green">
 </p>
 
-> **Status: beta (`v0.13.0-beta`).** Kinora already plays and organises a real library every day,
+> **Status: beta (`v0.14.0-beta`).** Kinora already plays and organises a real library every day,
 > but it is an early release: several screens are unfinished and some rough edges remain.
 > See [Current limitations](#current-limitations) and the [Roadmap](#roadmap).
 
@@ -62,6 +62,10 @@ logos and video frames belong to their respective owners; artwork and metadata c
   (title, year, `SxxEyy`), including multi-episode files, specials and movie collections.
 - **Metadata and artwork from TMDB**: posters, backdrops, title logos, overviews, genres, content
   ratings, episode stills. You bring your own free TMDB API key (see [Getting started](#getting-started)).
+- **Fix a wrong match** (new in `v0.14.0-beta`): from **⋯ Options** on a movie or show page, search TMDb by title,
+  year or id and pick the right result, download the metadata again, or go back to the automatic match. The choice
+  applies to every profile, survives rescans and is kept by Kinora only: your files and your Plex or Jellyfin
+  server are not changed. Guests cannot fix a title.
 - **Home screen** with a large hero (title logo and backdrop) and rows for *Continue watching* (which also suggests the next episode of the series you are watching),
   *Movies*, *TV Shows* and *Favorites*.
 - **Movies and TV Shows** in three views: list, poster grid and 16:9 *tiles*; A–Z index, collections,
@@ -190,6 +194,9 @@ This is a beta. Known gaps, all planned:
   depends on the device).
 - **USB drives**: which formats can be read depends on the device, and a FAT32 drive cannot hold files over 4 GB.
   USB drives on Fire TV sticks have not been tested.
+- **Fixing a match:** a fix belongs to the source where it was made: it does not carry over to another folder or
+  server, and removing the source deletes it. Renaming the file loses the fix. Files with the same title and year are one title and cannot
+  be fixed separately, and when two files were matched to the same title automatically, a fix moves both.
 - **No other sources**: no NFS, WebDAV or UPnP/DLNA.
 - **No external subtitle files** (`.srt`, `.ass`) yet; only subtitles embedded in the video file.
 - **No automatic refresh-rate switching** (24 Hz / 50 Hz); 24p content plays on whatever mode the
@@ -215,7 +222,7 @@ This is a beta. Known gaps, all planned:
   text for that title, and always on collection tiles (TMDB has no textless poster for collections).
 - No telemetry, no ads and no Kinora account. Besides your SMB share (and, when you open the network folder screen, a
   search of your home network for computers with file sharing), the only network traffic is to TMDB
-  (metadata and images); if you add a Plex source, to `plex.tv` (sign-in and server address) and to your Plex server
+  (metadata and images, and what you type when you search for a title to fix a match); if you add a Plex source, to `plex.tv` (sign-in and server address) and to your Plex server
   (library and video; where enabled, the server also receives and records what you watch and your position), both of
   which receive a random identifier created when you sign in; if you add a Jellyfin source, to your Jellyfin server
   only (a search of your home network to find it, then sign-in, library and video; it receives a random identifier and
@@ -240,7 +247,7 @@ Download the APK from the [Releases](../../releases) page or build it yourself (
 
 ```bash
 adb connect <stick-ip>:5555
-adb install -r kinora-0.13.0-beta.apk
+adb install -r kinora-0.14.0-beta.apk
 ```
 
 **To update**, install the newer APK over the current one in the same way: your data is kept. The latest release is
