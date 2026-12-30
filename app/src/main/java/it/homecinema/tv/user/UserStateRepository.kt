@@ -1,5 +1,6 @@
 package it.homecinema.tv.user
 
+import it.homecinema.tv.library.model.Library
 import it.homecinema.tv.user.model.Favorite
 import it.homecinema.tv.user.model.MediaRef
 import it.homecinema.tv.user.model.Progress
@@ -57,6 +58,7 @@ class UserStateRepository(
     private var changeCount = 0L // under lock
     private var saveJob: Job? = null // under lock
     private var closed = false // under lock
+    private var alignTo: Library? = null // under lock: the library still to align with
 
     private val writeMutex = Mutex()
     private var savedCount = 0L // under writeMutex
@@ -80,6 +82,44 @@ class UserStateRepository(
                 phase == Phase.READY && changeCount > 0
             }
             if (needsSave) scheduleSave()
+            applyAlignment()
+        }
+    }
+
+    /**
+     * Brings the TMDb ids of the history up to date with [library] (see [alignedWith]); before the state is
+     * loaded, as soon as it is. Nothing is written when nothing changes.
+     */
+    fun align(library: Library) {
+        synchronized(lock) {
+            alignTo = library
+            if (phase == Phase.LOADING) return
+        }
+        applyAlignment()
+    }
+
+    /** Computed outside the lock, which the player takes too; again if the state or the library changed. */
+    private fun applyAlignment() {
+        while (true) {
+            val (before, library) = synchronized(lock) { _state.value to (alignTo ?: return) }
+            val next = before.alignedWith(library)
+            val schedule = synchronized(lock) {
+                when {
+                    _state.value !== before || alignTo !== library -> null
+                    else -> {
+                        alignTo = null
+                        if (next === before) {
+                            false
+                        } else {
+                            _state.value = next
+                            changeCount++
+                            phase == Phase.READY
+                        }
+                    }
+                }
+            } ?: continue
+            if (schedule) scheduleSave()
+            return
         }
     }
 

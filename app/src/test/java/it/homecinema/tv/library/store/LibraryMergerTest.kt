@@ -1,5 +1,6 @@
 package it.homecinema.tv.library.store
 
+import it.homecinema.tv.library.model.AbsorbedTitle
 import it.homecinema.tv.library.model.CachedSearch
 import it.homecinema.tv.library.model.EpisodeItem
 import it.homecinema.tv.library.model.EpisodeMeta
@@ -48,6 +49,19 @@ class LibraryMergerTest {
     private fun lib(movies: List<MovieItem> = emptyList(), shows: List<ShowItem> = emptyList(), source: String = src,
                     cache: Map<String, CachedSearch> = emptyMap()) =
         Library(sourceId = source, lastScanMs = 7, movies = movies, shows = shows, searchCache = cache)
+
+    @Test fun `a partial scan keeps the merged titles whose folder was not read`() {
+        val key = LibraryKeys.movie("Contact", 1997)
+        val old = prevMovie(key, FileRef("a\\x.mkv", 1, 1), FileRef("b\\y.mkv", 1, 1)).copy(
+            absorbed = listOf(AbsorbedTitle("m:other:", "Other", paths = listOf("b\\y.mkv"))),
+        )
+        val recognized = listOf(movie("Contact", 1997, sf("a\\x.mkv")))
+        val partial = LibraryMerger.merge(lib(listOf(old)), src, walk(listOf("b")), recognized, now)
+        assertEquals(old.absorbed, partial.library.movies.single().absorbed)
+        // A full scan builds the list again.
+        val full = LibraryMerger.merge(lib(listOf(old)), src, walk(), recognized, now)
+        assertTrue(full.library.movies.single().absorbed.isEmpty())
+    }
 
     @Test fun `first scan without a previous library`() {
         val r = LibraryMerger.merge(

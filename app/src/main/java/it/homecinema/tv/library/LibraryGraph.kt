@@ -143,6 +143,7 @@ object LibraryGraph {
                 }),
             ),
             enricherFor = ::enricherFor,
+            fixesFor = stores::fixesFor,
             scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
             clock = clock,
             currentYear = { Calendar.getInstance().get(Calendar.YEAR) },

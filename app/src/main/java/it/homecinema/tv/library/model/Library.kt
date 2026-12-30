@@ -31,6 +31,11 @@ data class Library(
     val scanAccess: String? = null,
     /** Videos the last reading found but cannot play, such as one split into several files. */
     val leftOut: Int = 0,
+    /**
+     * By item key, the TMDb ids of fixes that a reset removed: history must not keep them for that key
+     * (mandatory default).
+     */
+    val droppedIds: Map<String, Set<Int>> = emptyMap(),
 )
 
 @Serializable
@@ -99,6 +104,8 @@ data class MovieItem(
     val addedMs: Long,
     val meta: MovieMeta? = null,
     val match: MatchState = MatchState(),
+    /** Titles merged into this one, rebuilt at each scan (mandatory default: older files have none). */
+    val absorbed: List<AbsorbedTitle> = emptyList(),
 )
 
 @Serializable
@@ -163,6 +170,8 @@ data class ShowItem(
     val addedMs: Long,
     val meta: ShowMeta? = null,
     val match: MatchState = MatchState(),
+    /** Titles merged into this one, rebuilt at each scan (mandatory default: older files have none). */
+    val absorbed: List<AbsorbedTitle> = emptyList(),
 )
 
 @Serializable

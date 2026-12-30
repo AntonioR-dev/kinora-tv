@@ -4,11 +4,21 @@ import android.util.Log
 import it.homecinema.tv.data.jellyfin.JellyfinException
 import it.homecinema.tv.data.local.StorageAccess
 import it.homecinema.tv.data.plex.PlexException
+import it.homecinema.tv.library.model.FixType
 import it.homecinema.tv.library.model.Library
+import it.homecinema.tv.library.model.MatchState
+import it.homecinema.tv.library.model.MatchStatus
+import it.homecinema.tv.library.model.PendingReset
 import it.homecinema.tv.library.model.ScanStatus
+import it.homecinema.tv.library.model.TitleFix
+import it.homecinema.tv.library.model.TitleFixes
 import it.homecinema.tv.library.model.TmdbAvailability
+import it.homecinema.tv.library.model.capPaths
+import it.homecinema.tv.library.model.paths
+import it.homecinema.tv.library.store.FixStore
 import it.homecinema.tv.library.store.LibraryMerger
 import it.homecinema.tv.library.store.LibraryStore
+import it.homecinema.tv.library.store.MemoryFixStore
 import it.homecinema.tv.library.tmdb.MetadataEnricher
 import it.homecinema.tv.source.FileTreeSource
 import it.homecinema.tv.source.LibrarySource
@@ -66,6 +76,8 @@ class LibraryRepository(
             { _, _, _ -> throw JellyfinException(JellyfinException.Kind.NETWORK) }, defaultDispatcher,
         ),
     ),
+    /** The fixes of each source; by default they are only kept in memory. */
+    private val fixesFor: suspend (sourceId: String) -> FixStore = memoryFixes(),
 ) {
     private val _library = MutableStateFlow<Library?>(null)
     val library: StateFlow<Library?> = _library.asStateFlow()
@@ -94,6 +106,8 @@ class LibraryRepository(
 
     /** Guarded by [epochLock]. */
     private val refreshing = HashMap<TitleId, Deferred<TitleResult>>()
+    /** The last fix or reset asked for: each one waits for the one before. Guarded by [epochLock]. */
+    private var lastEdit: Job? = null
     /** Moves only when the source changes, unlike [epoch]. Written under [epochLock]. */
     @Volatile private var sourceGeneration = 0
 
@@ -333,10 +347,17 @@ class LibraryRepository(
     }
 
     private suspend fun refreshOne(generation: Int, type: TitleType, key: String, me: Job?): TitleResult {
-        val start = synchronized(epochLock) { if (generation == sourceGeneration) _library.value else null }
-            ?: return TitleResult.Gone
-        val enricher = enricherFor(start.sourceId)
-        val fetched = when (val answer = enricher.fetchTitle(start, type, key)) {
+        var start: Library? = null
+        var startFix: TitleFix? = null
+        stateLock.withLock {
+            val library = synchronized(epochLock) { if (generation == sourceGeneration) _library.value else null }
+                ?: return@withLock
+            start = library
+            startFix = fixOf(loadFixes(library.sourceId), library, type, key)
+        }
+        val before = start ?: return TitleResult.Gone
+        val enricher = enricherFor(before.sourceId)
+        val fetched = when (val answer = enricher.fetchTitle(before, type, key, startFix)) {
             is MetadataEnricher.Fetched.Failed -> return answer.result
             is MetadataEnricher.Fetched.Ready -> answer
         }
@@ -345,31 +366,275 @@ class LibraryRepository(
         return stateLock.withLock {
             val library = synchronized(epochLock) { if (generation == sourceGeneration) _library.value else null }
                 ?: return@withLock TitleResult.Gone
-            val present = when (type) {
-                TitleType.MOVIE -> library.movies.any { it.key == key }
-                TitleType.SHOW -> library.shows.any { it.key == key }
+            if (!isPresent(library, type, key)) return@withLock TitleResult.Gone
+            // Fixed, reset or matched to something else meanwhile: what was downloaded is about the old choice.
+            if (fixOf(loadFixes(library.sourceId), library, type, key)?.tmdbId != startFix?.tmdbId ||
+                idOf(library, type, key) != idOf(before, type, key)
+            ) {
+                return@withLock TitleResult.Done(key)
             }
-            val patched = (if (present) fetched.patch.applyTo(library) else null) ?: return@withLock TitleResult.Gone
-            val movies = DuplicateMerger.movies(patched.movies)
-            val shows = DuplicateMerger.shows(patched.shows)
-            val next = patched.copy(movies = movies.items, shows = shows.items)
-            changes.removeAll { it.generation != generation }
-            changes += Change(++changeSeq, generation, fetched.patch)
-            save(storeFor(next.sourceId), next)
-            val done = TitleResult.Done((movies.survivors + shows.survivors)[key] ?: key)
-            // Under the lock: a removal of the source, which waits for it, deletes what is written here.
-            if (generation != sourceGeneration) return@withLock TitleResult.Gone
-            enricher.replaceCached(next, type, fetched.patch.tmdbId)
-            synchronized(epochLock) {
-                if (generation != sourceGeneration) return@withLock TitleResult.Gone
-                // Before the library: the page of an absorbed title must know where it went as soon as it is gone.
+            commitLocked(generation, enricher, library, type, fetched.patch) { done ->
                 finishRefresh(generation, TitleId(type, key), done, me)
-                // The source may have been marked for a new scan meanwhile ([contentsChanged]).
-                val partial = next.partialScan || _library.value?.partialScan == true
-                _library.value = next.copy(partialScan = partial)
             }
-            done
         }
+    }
+
+    // ---- fix and reset ----
+
+    /**
+     * Gives the title [key] the metadata of the TMDb id chosen by the user, which from now on wins over automatic
+     * matching. If it cannot be downloaded or saved, nothing changes. It goes on when the caller is cancelled.
+     */
+    fun fixTitle(type: TitleType, key: String, tmdbId: Int): Deferred<TitleResult> =
+        edit { generation -> fixOne(generation, type, key, tmdbId) }
+
+    /**
+     * Forgets the fix of the title [key] and matches it automatically again. If TMDb cannot be asked, nothing
+     * changes; if it has no such title, the title is left unmatched.
+     */
+    fun resetTitle(type: TitleType, key: String): Deferred<TitleResult> =
+        edit { generation -> resetOne(generation, type, key) }
+
+    /** Runs [block] after the fixes and resets asked before it, in the repository's scope. */
+    private fun edit(block: suspend (generation: Int) -> TitleResult): Deferred<TitleResult> = synchronized(epochLock) {
+        val previous = lastEdit
+        val generation = sourceGeneration
+        val job = scope.async(start = CoroutineStart.LAZY) {
+            previous?.join()
+            try {
+                block(generation)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                log("title change failed: ${e.javaClass.simpleName}")
+                TitleResult.Unreachable
+            }
+        }
+        lastEdit = job
+        job.start()
+        job
+    }
+
+    private suspend fun fixOne(generation: Int, type: TitleType, key: String, tmdbId: Int): TitleResult {
+        // Again if the language changes while downloading: the choice must not be lost.
+        repeat(EDIT_ATTEMPTS) {
+            val start = synchronized(epochLock) { if (generation == sourceGeneration) _library.value else null }
+                ?: return TitleResult.Gone
+            val asked = keyOf(start, type, key) ?: return TitleResult.Gone
+            val enricher = enricherFor(start.sourceId)
+            val choice = TitleFix(fixType(type), listOf(asked), emptyList(), tmdbId, clock())
+            val fetched = when (val answer = enricher.fetchTitle(start, type, asked, choice)) {
+                is MetadataEnricher.Fetched.Failed -> return answer.result
+                is MetadataEnricher.Fetched.Ready -> answer
+            }
+            if (enricher.language() != fetched.language) return@repeat
+            return stateLock.withLock {
+                val library = synchronized(epochLock) { if (generation == sourceGeneration) _library.value else null }
+                    ?: return@withLock TitleResult.Gone
+                val current = keyOf(library, type, asked) ?: return@withLock TitleResult.Gone
+                val paths = pathsOf(library, type, current)
+                val keys = keysOf(library, type, current)
+                val store = fixesFor(library.sourceId)
+                // Saved and registered under one lock: a run sees the fix, or applies the change.
+                val fixes = write(store) { it.with(choice.copy(keys = keys, paths = capPaths(paths))) }
+                    ?: return@withLock TitleResult.NotSaved
+                val fix = fixes.find(choice.type, current, emptyList()) ?: return@withLock TitleResult.Gone
+                val others = fix.keys.toSet() - current
+                // Always a match state: the merged titles must be matched too, or they would not be joined.
+                val matched = MatchState(MatchStatus.MATCHED, 1, clock())
+                val patch = when (val p = fetched.patch) {
+                    is TitlePatch.Movie ->
+                        p.copy(key = current, match = p.match ?: matched, others = others, paths = paths.toSet())
+                    is TitlePatch.Show ->
+                        p.copy(key = current, match = p.match ?: matched, others = others, paths = paths.toSet())
+                    is TitlePatch.Reset -> p
+                }
+                commitLocked(generation, enricher, library, type, patch) { done -> forgetOutcome(type, key, done) }
+            }
+        }
+        return TitleResult.Gone
+    }
+
+    private suspend fun resetOne(generation: Int, type: TitleType, key: String): TitleResult {
+        repeat(EDIT_ATTEMPTS) {
+            val start = synchronized(epochLock) { if (generation == sourceGeneration) _library.value else null }
+                ?: return TitleResult.Gone
+            val asked = keyOf(start, type, key) ?: return TitleResult.Gone
+            val enricher = enricherFor(start.sourceId)
+            val language = enricher.language()
+            val found = when (val answer = enricher.fetchAutomatic(start, type, asked)) {
+                is MetadataEnricher.Fetched.Failed ->
+                    if (answer.result == TitleResult.NotFound) null else return answer.result
+                is MetadataEnricher.Fetched.Ready -> answer.patch
+            }
+            if (enricher.language() != language) return@repeat
+            var others = emptySet<String>()
+            val result = stateLock.withLock {
+                val library = synchronized(epochLock) { if (generation == sourceGeneration) _library.value else null }
+                    ?: return@withLock TitleResult.Gone
+                val current = keyOf(library, type, asked) ?: return@withLock TitleResult.Gone
+                val keys = keysOf(library, type, current)
+                val paths = pathsOf(library, type, current).toSet()
+                val searchKey = enricher.searchKeyFor(library, type, current) ?: return@withLock TitleResult.Gone
+                val store = fixesFor(library.sourceId)
+                var removed = emptyList<TitleFix>()
+                var dropped = emptyMap<String, Set<Int>>()
+                write(store) { fixes ->
+                    removed = fixes.matching(fixType(type), keys.toSet(), paths)
+                    if (removed.isEmpty()) return@write fixes
+                    // Only the keys of the removed fixes: another title merged into the page keeps its id.
+                    dropped = removed.flatMap { fix -> fix.keys.map { it to fix.tmdbId } }
+                        .groupBy({ it.first }, { it.second })
+                        .mapValues { it.value.toSet() }
+                    // Kept until the library is saved (see [settleResets]).
+                    val pending = PendingReset(
+                        fixType(type),
+                        (keys + removed.flatMap { it.keys }).distinct(),
+                        capPaths(paths.toList()),
+                        dropped,
+                        searchKey,
+                    )
+                    fixes.without(removed).let { it.copy(resets = it.resets + pending) }
+                } ?: return@withLock TitleResult.NotSaved
+                others = (keys + removed.flatMap { it.keys }).toSet() - current
+                val patch = TitlePatch.Reset(
+                    type, current, others, paths, searchKey,
+                    MatchState(MatchStatus.NOT_FOUND, 1, clock()), found, dropped,
+                )
+                commitLocked(generation, enricher, library, type, patch) { done -> forgetOutcome(type, key, done) }
+            }
+            // A running scan may hold one of the merged titles apart: it is matched once that run ends.
+            if (result is TitleResult.Done && others.isNotEmpty()) {
+                synchronized(epochLock) { if (generation == sourceGeneration) rematch() }
+            }
+            return result
+        }
+        return TitleResult.Gone
+    }
+
+    /**
+     * Writes the fixes changed by [change], or nothing if it changes nothing. Null if they cannot be read or
+     * written. Called under [stateLock].
+     */
+    private suspend fun write(store: FixStore, change: (TitleFixes) -> TitleFixes): TitleFixes? = try {
+        val old = store.load()
+        val next = change(old)
+        if (next != old) store.save(next)
+        next
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        log("saving the fixes failed: ${e.javaClass.simpleName}")
+        null
+    }
+
+    /** A library with every change up to now is on disk: no reset is waiting any more. Under [stateLock]. */
+    private suspend fun settleResets(sourceId: String) {
+        write(fixesFor(sourceId)) { if (it.resets.isEmpty()) it else it.copy(resets = emptyList()) }
+    }
+
+    /**
+     * Applies [patch] to [library], the one in memory, registers it for the runs in progress, saves and publishes.
+     * Called under [stateLock]; [beforePublish] runs under [epochLock] too.
+     */
+    private suspend fun commitLocked(
+        generation: Int,
+        enricher: MetadataEnricher,
+        library: Library,
+        type: TitleType,
+        patch: TitlePatch,
+        beforePublish: (TitleResult.Done) -> Unit,
+    ): TitleResult {
+        val patched = patch.applyTo(library)?.withoutRegainedIds() ?: return TitleResult.Gone
+        val movies = DuplicateMerger.movies(patched.movies)
+        val shows = DuplicateMerger.shows(patched.shows)
+        val next = patched.copy(movies = movies.items, shows = shows.items)
+        changes.removeAll { it.generation != generation }
+        changes += Change(++changeSeq, generation, patch)
+        if (save(storeFor(next.sourceId), next)) settleResets(next.sourceId)
+        val done = TitleResult.Done((movies.survivors + shows.survivors)[patch.key] ?: patch.key)
+        // Under the lock: a removal of the source, which waits for it, deletes what is written here.
+        if (generation != sourceGeneration) return TitleResult.Gone
+        patch.tmdbId?.let { enricher.replaceCached(next, type, it) }
+        synchronized(epochLock) {
+            if (generation != sourceGeneration) return TitleResult.Gone
+            // Before the library: the page of an absorbed title must know where it went as soon as it is gone.
+            beforePublish(done)
+            // The source may have been marked for a new scan meanwhile ([contentsChanged]).
+            val partial = next.partialScan || _library.value?.partialScan == true
+            _library.value = next.copy(partialScan = partial)
+        }
+        return done
+    }
+
+    /** Called under [epochLock]: the outcome of an earlier refresh says nothing about the title as it is now. */
+    private fun forgetOutcome(type: TitleType, key: String, done: TitleResult.Done) {
+        for (id in listOf(TitleId(type, key), TitleId(type, done.key))) {
+            if (_titleRefresh.value[id] is TitleRefresh.Finished) _titleRefresh.value = _titleRefresh.value - id
+        }
+    }
+
+    private fun fixType(type: TitleType) = if (type == TitleType.MOVIE) FixType.MOVIE else FixType.SHOW
+
+    private fun isPresent(library: Library, type: TitleType, key: String): Boolean = when (type) {
+        TitleType.MOVIE -> library.movies.any { it.key == key }
+        TitleType.SHOW -> library.shows.any { it.key == key }
+    }
+
+    /** [key], or the key of the title it has been merged into; null if it is not there. */
+    private fun keyOf(library: Library, type: TitleType, key: String): String? = when {
+        isPresent(library, type, key) -> key
+        type == TitleType.MOVIE -> library.movies.firstOrNull { m -> m.absorbed.any { it.key == key } }?.key
+        else -> library.shows.firstOrNull { s -> s.absorbed.any { it.key == key } }?.key
+    }
+
+    /** The key of the title and those merged into it. */
+    private fun keysOf(library: Library, type: TitleType, key: String): List<String> {
+        val absorbed = when (type) {
+            TitleType.MOVIE -> library.movies.firstOrNull { it.key == key }?.absorbed
+            TitleType.SHOW -> library.shows.firstOrNull { it.key == key }?.absorbed
+        }
+        return listOf(key) + absorbed.orEmpty().map { it.key }
+    }
+
+    private fun pathsOf(library: Library, type: TitleType, key: String): List<String> = when (type) {
+        TitleType.MOVIE -> library.movies.firstOrNull { it.key == key }?.paths
+        TitleType.SHOW -> library.shows.firstOrNull { it.key == key }?.paths
+    }.orEmpty()
+
+    private fun idOf(library: Library, type: TitleType, key: String): Int? = when (type) {
+        TitleType.MOVIE -> library.movies.firstOrNull { it.key == key }?.meta?.tmdbId
+        TitleType.SHOW -> library.shows.firstOrNull { it.key == key }?.meta?.tmdbId
+    }
+
+    private fun fixOf(fixes: TitleFixes, library: Library, type: TitleType, key: String): TitleFix? =
+        fixes.find(fixType(type), key, pathsOf(library, type, key))
+
+    /** For a run or a refresh: fixes that cannot be read do not stop it. */
+    private suspend fun loadFixes(sourceId: String): TitleFixes = try {
+        fixesFor(sourceId).load()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        log("reading the fixes failed: ${e.javaClass.simpleName}")
+        TitleFixes()
+    }
+
+    /** Saves in the fixes the new keys of the titles that [library] ties to them by their files; returns them. */
+    private suspend fun adoptKeys(myEpoch: Int, library: Library): TitleFixes = stateLock.withLock {
+        val fixes = loadFixes(library.sourceId)
+        val next = fixes.adopting(library)
+        if (next !== fixes && ifCurrent(myEpoch) {}) {
+            try {
+                fixesFor(library.sourceId).save(next)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // The files still tie them to the fix.
+                log("saving the fixes failed: ${e.javaClass.simpleName}")
+            }
+        }
+        next
     }
 
     /** Publishes a TMDb availability decided outside a run (key saved, removed or verified in Settings). */
@@ -414,6 +679,7 @@ class LibraryRepository(
             stateLock.withLock {
                 try {
                     storeFor(targetId).clear()
+                    fixesFor(targetId).clear()
                     enricherFor(targetId).clearCache()
                 } catch (e: CancellationException) {
                     throw e
@@ -585,9 +851,11 @@ class LibraryRepository(
         // The library in memory says which source's store and caches this run uses.
         var library: Library? = null
         var since = 0L
+        var fixes = TitleFixes()
         val current = stateLock.withLock {
             since = changeSeq
             ifCurrent(myEpoch) { library = _library.value }
+                .also { if (it) library?.let { lib -> fixes = loadFixes(lib.sourceId) } }
         }
         if (!current) return
         val start = library ?: return
@@ -603,9 +871,10 @@ class LibraryRepository(
                 publishStatus(myEpoch, ScanStatus.Matching(done, total))
             },
             onUpdate = { lib -> publishLibrary(myEpoch, store, lib, since) },
+            fixes = fixes,
         )
         log("rematch: items=$requestedItems tmdb=${result.availability} time_ms=${ms(t0)}")
-        if (!publishResult(myEpoch, store, enricher, result.library, since)) return
+        if (!publishResult(myEpoch, store, enricher, result, since)) return
         ifCurrent(myEpoch) { _tmdb.value = result.availability }
         publishStatus(
             myEpoch,
@@ -722,6 +991,7 @@ class LibraryRepository(
         )
 
         // 3) TMDb matching (saves and publishes every 5 items)
+        val fixes = adoptKeys(myEpoch, merged.library)
         val t2 = System.nanoTime()
         var requestedItems = 0
         val result = enricher.enrich(
@@ -732,9 +1002,10 @@ class LibraryRepository(
                 publishStatus(myEpoch, ScanStatus.Matching(done, total))
             },
             onUpdate = { lib -> publishLibrary(myEpoch, store, lib, since) },
+            fixes = fixes,
         )
         log("matching: items=$requestedItems tmdb=${result.availability} time_ms=${ms(t2)}")
-        if (!publishResult(myEpoch, store, enricher, result.library, since)) return level
+        if (!publishResult(myEpoch, store, enricher, result, since)) return level
         ifCurrent(myEpoch) { _tmdb.value = result.availability }
         publishStatus(myEpoch, ScanStatus.Done(clock(), merged.added, merged.removed))
         log("done: movies=${result.library.movies.size} shows=${result.library.shows.size} total_time_ms=${ms(t0)}")
@@ -767,49 +1038,60 @@ class LibraryRepository(
     /**
      * Saves to [store] and publishes, unless the source changed in the meantime (null = discarded). Every run
      * publishes here: the changes to single titles made after it took its library (number [since]) are applied
-     * again, so it does not overwrite them. Returns what was published.
+     * again, so it does not overwrite them. Then the titles with the same id are joined, if a change was applied
+     * or [merge] is set: never before, or a change could not find its title. Returns what was published.
      */
-    private suspend fun publishLibrary(myEpoch: Int, store: LibraryStore, library: Library, since: Long): Library? =
-        stateLock.withLock {
-            if (!ifCurrent(myEpoch) {}) return@withLock null
-            var next = library
-            for (change in changes) {
-                if (change.seq <= since || change.generation != sourceGeneration) continue
-                next = change.patch.applyTo(next) ?: next
-            }
-            if (next !== library) {
-                next = next.copy(
-                    movies = DuplicateMerger.movies(next.movies).items,
-                    shows = DuplicateMerger.shows(next.shows).items,
-                )
-            }
-            save(store, next)
-            // Checked again: the source may have changed while saving.
-            if (ifCurrent(myEpoch) { _library.value = next }) next else null
+    private suspend fun publishLibrary(
+        myEpoch: Int,
+        store: LibraryStore,
+        library: Library,
+        since: Long,
+        merge: Boolean = false,
+    ): Library? = stateLock.withLock {
+        if (!ifCurrent(myEpoch) {}) return@withLock null
+        var next = library
+        for (change in changes) {
+            if (change.seq <= since || change.generation != sourceGeneration) continue
+            next = change.patch.applyTo(next) ?: next
         }
+        val changed = next !== library
+        next = next.withoutRegainedIds()
+        if (merge || changed) {
+            next = next.copy(
+                movies = DuplicateMerger.movies(next.movies).items,
+                shows = DuplicateMerger.shows(next.shows).items,
+            )
+        }
+        if (save(store, next)) settleResets(next.sourceId)
+        // Checked again: the source may have changed while saving.
+        if (ifCurrent(myEpoch) { _library.value = next }) next else null
+    }
 
     /** [publishLibrary] for the end of a matching; false = discarded. */
     private suspend fun publishResult(
         myEpoch: Int,
         store: LibraryStore,
         enricher: MetadataEnricher,
-        library: Library,
+        result: MetadataEnricher.Result,
         since: Long,
     ): Boolean {
-        val published = publishLibrary(myEpoch, store, library, since) ?: return false
-        // The matching cached its own copy, older than a title refreshed meanwhile.
-        if (published !== library) enricher.rememberCurrent(published)
+        val published = publishLibrary(myEpoch, store, result.unmerged, since, merge = true) ?: return false
+        // The matching cached its own copy, older than a title changed meanwhile.
+        if (published != result.library) enricher.rememberCurrent(published)
         return true
     }
 
-    private suspend fun save(store: LibraryStore, library: Library) {
-        try {
+    /** False if nothing was written. */
+    private suspend fun save(store: LibraryStore, library: Library): Boolean {
+        return try {
             store.save(library)
+            true
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             // Disk full or similar: the library is shown anyway, and saving is retried next time.
             log("saving failed: ${e.javaClass.simpleName}")
+            false
         }
     }
 
@@ -838,7 +1120,7 @@ class LibraryRepository(
 
     /** Called under [stateLock]. */
     private suspend fun loadLocked(store: LibraryStore): Library? = try {
-        store.load()
+        store.load()?.let { it.withPendingResets(loadFixes(it.sourceId)) }
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
@@ -855,6 +1137,8 @@ class LibraryRepository(
 
     private companion object {
         const val TAG = "FilmLibrary"
+        /** A fix or reset is asked again when the language changes while it downloads. */
+        const val EDIT_ATTEMPTS = 3
         const val STALE_MS = 15L * 60 * 1000
         /** Before a second listing confirms that files are gone. */
         const val CONFIRM_DELAY_MS = 1_500L
@@ -862,4 +1146,9 @@ class LibraryRepository(
         const val INDEX_DELAY_MS = 30_000L
         val DONE: Job = Job().apply { complete() }
     }
+}
+
+private fun memoryFixes(): suspend (String) -> FixStore {
+    val stores = ConcurrentHashMap<String, MemoryFixStore>()
+    return { stores.getOrPut(it) { MemoryFixStore() } }
 }

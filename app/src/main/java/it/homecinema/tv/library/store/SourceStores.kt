@@ -12,9 +12,9 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
- * The library file and metadata caches of every source, under [dir] (`filesDir/library`).
+ * The library file, fixes and metadata caches of every source, under [dir] (`filesDir/library`).
  *
- * One source owns the files at the top of [dir] (`library.json`, `meta-*.json`): the library saved before
+ * One source owns the files at the top of [dir] (`library.json`, `meta-*.json`, `fixes.json`): the library saved before
  * sources had a folder each, which stays where it is. Every other source uses `sources/<id>/`. The owner is
  * decided once and written to `legacy-owner`: the source recorded in `library.json`, else the first network
  * source asked for (no other kind existed before the folders). It does not change afterwards, even when the owner's library is removed.
@@ -26,6 +26,7 @@ class SourceStores(private val dir: File) {
     val legacyLibrary = JsonLibraryStore(File(dir, "library.json"))
 
     private val legacyCache = JsonMetaCacheStore(dir)
+    private val legacyFixes = JsonFixStore(File(dir, "fixes.json"))
     private val ownerFile = File(dir, "legacy-owner")
 
     private val lock = Mutex()
@@ -33,6 +34,7 @@ class SourceStores(private val dir: File) {
     private var ownerSaved = false
     private val libraries = HashMap<String, JsonLibraryStore>()
     private val caches = HashMap<String, JsonMetaCacheStore>()
+    private val fixes = HashMap<String, JsonFixStore>()
 
     suspend fun storeFor(sourceId: String): LibraryStore = lock.withLock {
         if (ownsLegacy(sourceId)) {
@@ -47,6 +49,14 @@ class SourceStores(private val dir: File) {
             legacyCache
         } else {
             caches.getOrPut(sourceId) { JsonMetaCacheStore(folderOf(sourceId)) }
+        }
+    }
+
+    suspend fun fixesFor(sourceId: String): FixStore = lock.withLock {
+        if (ownsLegacy(sourceId)) {
+            legacyFixes
+        } else {
+            fixes.getOrPut(sourceId) { JsonFixStore(File(folderOf(sourceId), "fixes.json")) }
         }
     }
 
@@ -65,6 +75,7 @@ class SourceStores(private val dir: File) {
                     .forEach {
                         libraries.remove(it.name)
                         caches.remove(it.name)
+                        fixes.remove(it.name)
                         it.deleteRecursively()
                     }
             }
@@ -76,6 +87,7 @@ class SourceStores(private val dir: File) {
             if (legacyLibrary.load()?.sourceId in keep) return@withLock
             legacyLibrary.clear()
             legacyCache.clear()
+            legacyFixes.clear()
         }
     }
 

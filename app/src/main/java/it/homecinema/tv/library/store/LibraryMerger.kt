@@ -1,5 +1,6 @@
 package it.homecinema.tv.library.store
 
+import it.homecinema.tv.library.model.AbsorbedTitle
 import it.homecinema.tv.library.model.EpisodeItem
 import it.homecinema.tv.library.model.FileRef
 import it.homecinema.tv.library.model.Library
@@ -48,13 +49,17 @@ object LibraryMerger {
                 addedMs = old?.addedMs ?: nowMs,
                 meta = old?.meta,
                 match = old?.match ?: MatchState(),
+                // The year above is the title's own: none is on loan any more.
+                absorbed = stillAbsorbed(old?.absorbed, newMovies.keys, failed).map { it.copy(lentYear = false) },
             )
         }
         // Movies that no longer appear: only the files under unread folders remain.
         for (old in prevMovies.values) {
             if (old.key in newMovies) continue
             val kept = old.files.filter { isUnder(it.path, failed) }
-            if (kept.isNotEmpty()) movies += old.copy(files = kept)
+            if (kept.isNotEmpty()) {
+                movies += old.copy(files = kept, absorbed = stillAbsorbed(old.absorbed, newMovies.keys, failed))
+            }
         }
 
         val shows = ArrayList<ShowItem>()
@@ -87,12 +92,15 @@ object LibraryMerger {
                 addedMs = old?.addedMs ?: nowMs,
                 meta = old?.meta,
                 match = old?.match ?: MatchState(),
+                absorbed = stillAbsorbed(old?.absorbed, newShows.keys, failed).map { it.copy(lentYear = false) },
             )
         }
         for (old in prevShows.values) {
             if (old.key in newShows) continue
             val kept = old.episodes.filter { isUnder(it.file.path, failed) }
-            if (kept.isNotEmpty()) shows += old.copy(episodes = kept)
+            if (kept.isNotEmpty()) {
+                shows += old.copy(episodes = kept, absorbed = stillAbsorbed(old.absorbed, newShows.keys, failed))
+            }
         }
 
         val added = movies.count { it.key !in prevMovies } + shows.count { it.key !in prevShows }
@@ -105,9 +113,20 @@ object LibraryMerger {
             movies = movies,
             shows = shows,
             searchCache = prev?.searchCache.orEmpty(),
+            droppedIds = prev?.droppedIds.orEmpty(),
             partialScan = failedDirs.isNotEmpty(),
         )
         return Result(library, added, removed)
+    }
+
+    /** The merged titles whose files are kept only because their folder could not be read. */
+    private fun stillAbsorbed(
+        old: List<AbsorbedTitle>?,
+        recognized: Set<String>,
+        failed: List<String>,
+    ): List<AbsorbedTitle> = old.orEmpty().filter { it.key !in recognized }.mapNotNull { title ->
+        val paths = title.paths.filter { isUnder(it, failed) }
+        if (paths.isEmpty()) null else title.copy(paths = paths)
     }
 
     private fun ScannedFile.toRef() = FileRef(path, size, modifiedMs)

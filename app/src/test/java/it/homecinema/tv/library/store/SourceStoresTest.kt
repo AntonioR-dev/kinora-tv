@@ -3,6 +3,7 @@ package it.homecinema.tv.library.store
 import it.homecinema.tv.data.smb.SmbServer
 import it.homecinema.tv.library.LibraryRepository
 import it.homecinema.tv.library.model.FileRef
+import it.homecinema.tv.library.model.FixType
 import it.homecinema.tv.library.model.Library
 import it.homecinema.tv.library.model.MatchState
 import it.homecinema.tv.library.model.MatchStatus
@@ -11,12 +12,15 @@ import it.homecinema.tv.library.model.MovieItem
 import it.homecinema.tv.library.model.MovieMeta
 import it.homecinema.tv.library.model.RemoteEntry
 import it.homecinema.tv.library.model.RemoteLister
+import it.homecinema.tv.library.model.TitleFix
+import it.homecinema.tv.library.model.TitleFixes
 import it.homecinema.tv.library.tmdb.MetaLanguageCache
 import it.homecinema.tv.library.tmdb.MetadataEnricher
 import it.homecinema.tv.source.SmbScanAccess
 import it.homecinema.tv.source.SmbSource
 import it.homecinema.tv.source.localIdOf
 import it.homecinema.tv.source.plexIdOf
+import it.homecinema.tv.user.JsonUserStateStore
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -212,5 +216,76 @@ class SourceStoresTest {
 
         assertNull(SourceStores(dir).legacyLibrary.load())
         assertTrue(File(dir, "sources/${b.id}/library.json").isFile)
+    }
+
+    // ---- fixes ----
+
+    private val fixes = TitleFixes().with(TitleFix(FixType.MOVIE, listOf("m:matrix:1999"), emptyList(), 603, 1))
+
+    @Test
+    fun `the fixes of each source are beside its library, and go with it`() = runBlocking {
+        writeLegacy()
+        val stores = SourceStores(dir)
+        stores.fixesFor(a.id).save(fixes)
+        stores.fixesFor(b.id).save(fixes)
+        assertTrue(File(dir, "fixes.json").isFile)
+        assertTrue(File(dir, "sources/${b.id}/fixes.json").isFile)
+        assertEquals(fixes, SourceStores(dir).fixesFor(a.id).load())
+
+        val repository = LibraryRepository(
+            storeFor = stores::storeFor,
+            accessFor = { SmbScanAccess { error("not read") } },
+            enricherFor = { MetadataEnricher({ null }, { 1L }, metaCache = stores.cacheFor(it)) },
+            scope = CoroutineScope(Dispatchers.Default),
+            currentYear = { 2026 },
+            fixesFor = stores::fixesFor,
+        )
+        repository.clearById(b.id).join()
+        assertFalse(File(dir, "sources/${b.id}/fixes.json").exists())
+        repository.clearById(a.id).join()
+        assertFalse(File(dir, "fixes.json").exists())
+    }
+
+    @Test
+    fun `sweep deletes the fixes of the legacy folder`() = runBlocking {
+        writeLegacy()
+        val stores = SourceStores(dir)
+        stores.fixesFor(a.id).save(fixes)
+        stores.sweep(setOf(b.id))
+        assertFalse(File(dir, "fixes.json").exists())
+    }
+
+    @Test
+    fun `an invalid fixes file is set aside`() = runBlocking {
+        val file = File(dir, "fixes.json").apply { parentFile!!.mkdirs() }
+        file.writeText("{ nonsense")
+        assertEquals(TitleFixes(), JsonFixStore(file).load())
+        assertTrue(File(dir, "fixes.json.bad").isFile)
+        file.writeText("{\"version\":99}")
+        assertEquals(TitleFixes(), JsonFixStore(file).load())
+    }
+
+    @Test
+    fun `files written by 0_13_0 load unchanged`() = runBlocking {
+        val library = File(dir, "library.json").apply { parentFile!!.mkdirs() }
+        library.writeText(
+            """{"version":1,"sourceId":"x","lastScanMs":1,"movies":[{"key":"m:matrix:1999","localTitle":"Matrix",
+            "year":1999,"altTitles":[],"files":[{"path":"A","size":1,"modifiedMs":1}],"addedMs":1,
+            "match":{"status":"MATCHED","attempts":1,"candidateIds":[]}}],"shows":[{"key":"s:dark","localTitle":"Dark",
+            "altTitles":[],"episodes":[],"addedMs":1,"match":{"status":"PENDING","attempts":0,"candidateIds":[]}}],
+            "searchCache":{},"partialScan":false,"leftOut":0}""",
+        )
+        val loaded = JsonLibraryStore(library).load()!!
+        assertEquals("m:matrix:1999", loaded.movies.single().key)
+        assertTrue(loaded.movies.single().absorbed.isEmpty() && loaded.shows.single().absorbed.isEmpty())
+
+        val state = File(dir, "state.json")
+        state.writeText(
+            """{"version":1,"profileId":"default","favorites":{"m:matrix:1999":{"type":"MOVIE","tmdbId":603,"atMs":1}},
+            "watched":{},"progress":{},"tracks":{},"files":{}}""",
+        )
+        val user = JsonUserStateStore(state).load()!!
+        assertEquals(603, user.favorites.getValue("m:matrix:1999").tmdbId)
+        assertFalse(File(dir, "library.json.bad").exists() || File(dir, "state.json.bad").exists())
     }
 }

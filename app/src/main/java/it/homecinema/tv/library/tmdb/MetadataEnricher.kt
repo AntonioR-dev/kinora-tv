@@ -7,6 +7,7 @@ import it.homecinema.tv.library.TitleType
 import it.homecinema.tv.library.model.CachedSearch
 import it.homecinema.tv.library.model.EpisodeItem
 import it.homecinema.tv.library.model.EpisodeMeta
+import it.homecinema.tv.library.model.FixType
 import it.homecinema.tv.library.model.Library
 import it.homecinema.tv.library.model.MatchState
 import it.homecinema.tv.library.model.MatchStatus
@@ -15,8 +16,13 @@ import it.homecinema.tv.library.model.MovieItem
 import it.homecinema.tv.library.model.MovieMeta
 import it.homecinema.tv.library.model.ShowItem
 import it.homecinema.tv.library.model.ShowMeta
+import it.homecinema.tv.library.model.TitleFix
+import it.homecinema.tv.library.model.TitleFixes
 import it.homecinema.tv.library.model.TitleFold
 import it.homecinema.tv.library.model.TmdbAvailability
+import it.homecinema.tv.library.model.ownAltTitles
+import it.homecinema.tv.library.model.ownYear
+import it.homecinema.tv.library.model.paths
 import it.homecinema.tv.library.store.MetaCacheStorage
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.cancellation.CancellationException
@@ -49,7 +55,8 @@ class MetadataEnricher(
     /** Fixed api (or null = no key). */
     constructor(api: TmdbApi?, clock: () -> Long, parallelism: Int = 3) : this({ api }, clock, parallelism)
 
-    data class Result(val library: Library, val availability: TmdbAvailability)
+    /** [unmerged]: [library] before the titles with the same id were joined. */
+    data class Result(val library: Library, val availability: TmdbAvailability, val unmerged: Library = library)
 
     /** Does not throw for TMDb errors. onUpdate is called every 5 items. force=true also retries NOT_FOUND and ERROR. */
     suspend fun enrich(
@@ -57,6 +64,8 @@ class MetadataEnricher(
         force: Boolean = false,
         onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
         onUpdate: suspend (Library) -> Unit = {},
+        /** The ids chosen by the user: they win over the key, the cached search and the search. */
+        fixes: TitleFixes = TitleFixes(),
     ): Result {
         // Read once: the cache swap, the calls and the labels of this run all use this language.
         val language = languageProvider()
@@ -66,7 +75,7 @@ class MetadataEnricher(
         val forLanguage = apiForLanguage
         val api = (if (forLanguage != null) forLanguage(language) else apiProvider())
             ?: return Result(markNoKey(local), TmdbAvailability.NO_KEY)
-        val result = Run(api, language, local, force, onProgress, onUpdate).execute()
+        val result = Run(api, language, local, force, onProgress, onUpdate, fixes).execute()
         if (result.availability == TmdbAvailability.AVAILABLE) remember(result.library, language)
         return result
     }
@@ -82,9 +91,9 @@ class MetadataEnricher(
     /**
      * New metadata for the title [key] of [library], which is not changed. A title with a known id (matched, or
      * from its key) is downloaded again, whatever is already saved; any other one is searched again, ignoring the
-     * cached search. All or nothing: any error gives [Fetched.Failed].
+     * cached search. All or nothing: any error gives [Fetched.Failed]. With a [fix], its id is the one downloaded.
      */
-    suspend fun fetchTitle(library: Library, type: TitleType, key: String): Fetched {
+    suspend fun fetchTitle(library: Library, type: TitleType, key: String, fix: TitleFix? = null): Fetched {
         val movie = if (type == TitleType.MOVIE) library.movies.firstOrNull { it.key == key } else null
         val show = if (type == TitleType.SHOW) library.shows.firstOrNull { it.key == key } else null
         if (movie == null && show == null) return Fetched.Failed(TitleResult.Gone)
@@ -93,13 +102,15 @@ class MetadataEnricher(
         val api = (if (forLanguage != null) forLanguage(language) else apiProvider())
             ?: return Fetched.Failed(TitleResult.NoKey)
         val state = movie?.match ?: show!!.match
-        val id = movie?.meta?.tmdbId ?: show?.meta?.tmdbId
+        val current = movie?.meta?.tmdbId ?: show?.meta?.tmdbId
+        val id = fix?.tmdbId ?: current
             ?: key.substringAfter(if (movie != null) "m:tmdb:" else "s:tmdb:", "").toIntOrNull()
         val now = clock()
         return try {
             if (id != null) {
                 val isMatched = state.status == MatchStatus.MATCHED || state.status == MatchStatus.LOW_CONFIDENCE
-                val match = if (isMatched) null else MatchState(MatchStatus.MATCHED, state.attempts + 1, now)
+                val keeps = if (fix == null) isMatched else state.status == MatchStatus.MATCHED && current == id
+                val match = if (keeps) null else MatchState(MatchStatus.MATCHED, state.attempts + 1, now)
                 val patch = if (movie != null) {
                     val meta = api.movie(id, now)
                     TitlePatch.Movie(key, meta.copy(metaLanguage = meta.metaLanguage ?: language), match)
@@ -129,6 +140,46 @@ class MetadataEnricher(
         }
     }
 
+    /**
+     * What automatic matching says of the title [key], as if it had no metadata and no fix, ignoring the cached
+     * search. The library is not changed.
+     */
+    suspend fun fetchAutomatic(library: Library, type: TitleType, key: String): Fetched {
+        val movie = if (type == TitleType.MOVIE) library.movies.firstOrNull { it.key == key } else null
+        val show = if (type == TitleType.SHOW) library.shows.firstOrNull { it.key == key } else null
+        if (movie == null && show == null) return Fetched.Failed(TitleResult.Gone)
+        val language = languageProvider()
+        val forLanguage = apiForLanguage
+        val api = (if (forLanguage != null) forLanguage(language) else apiProvider())
+            ?: return Fetched.Failed(TitleResult.NoKey)
+        return try {
+            searchTitle(
+                api, language, library,
+                // Only the title's own names: a merged one could bring the wrong match back.
+                movie?.copy(meta = null, match = MatchState(), altTitles = movie.ownAltTitles, year = movie.ownYear),
+                show?.copy(
+                    meta = null,
+                    match = MatchState(),
+                    altTitles = show.ownAltTitles,
+                    year = show.ownYear,
+                    episodes = show.episodes.map { it.copy(meta = null) },
+                ),
+            )
+        } catch (_: TmdbException.Unauthorized) {
+            Fetched.Failed(TitleResult.InvalidKey)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            Fetched.Failed(TitleResult.Unreachable)
+        }
+    }
+
+    /** The search cache entry of the title [key]; null if it is not there. */
+    fun searchKeyFor(library: Library, type: TitleType, key: String): String? = when (type) {
+        TitleType.MOVIE -> library.movies.firstOrNull { it.key == key }?.let { searchKeyOf(false, it.localTitle, it.ownYear) }
+        TitleType.SHOW -> library.shows.firstOrNull { it.key == key }?.let { searchKeyOf(true, it.localTitle, it.ownYear) }
+    }
+
     /** Matches one unmatched title again, as [enrich] does, but without the cached search. */
     private suspend fun searchTitle(
         api: TmdbApi,
@@ -139,7 +190,7 @@ class MetadataEnricher(
     ): Fetched {
         val searchKey = searchKeyOf(show != null, movie?.localTitle ?: show!!.localTitle, movie?.year ?: show?.year)
         val alone = library.copy(movies = emptyList(), shows = emptyList(), searchCache = library.searchCache - searchKey)
-        val run = Run(api, language, alone, false, { _, _ -> }, {})
+        val run = Run(api, language, alone, false, { _, _ -> }, {}, TitleFixes())
         val now = clock()
         val newMovie = movie?.let { run.processMovie(it, now) }
         val newShow = show?.let { run.processShow(it, now) }
@@ -267,6 +318,7 @@ class MetadataEnricher(
         val force: Boolean,
         val onProgress: (Int, Int) -> Unit,
         val onUpdate: suspend (Library) -> Unit,
+        val fixes: TitleFixes,
     ) {
         private val lock = Mutex()
         private val movies = library.movies.toMutableList()
@@ -287,10 +339,12 @@ class MetadataEnricher(
             seedKnown(now)
             val jobs = buildList {
                 movies.forEachIndexed { i, m ->
-                    if (due(m.match, now)) add(Job(false, i)) else if (needsRefresh(m)) add(Job(false, i, refresh = true))
+                    val due = fixOf(m)?.let { !isApplied(it, m.meta?.tmdbId, m.match) } ?: due(m.match, now)
+                    if (due) add(Job(false, i)) else if (needsRefresh(m)) add(Job(false, i, refresh = true))
                 }
                 shows.forEachIndexed { i, s ->
-                    if (due(s.match, now)) add(Job(true, i)) else if (needsRefresh(s, now)) add(Job(true, i, refresh = true))
+                    val due = fixOf(s)?.let { !isApplied(it, s.meta?.tmdbId, s.match) } ?: due(s.match, now)
+                    if (due) add(Job(true, i)) else if (needsRefresh(s, now)) add(Job(true, i, refresh = true))
                 }
             }
             val total = jobs.size
@@ -305,8 +359,17 @@ class MetadataEnricher(
                 tripped || (transportFailures.get() > 0 && successes.get() == 0) -> TmdbAvailability.UNREACHABLE
                 else -> TmdbAvailability.AVAILABLE
             }
-            return Result(finalLibrary(), availability)
+            val liveCache = cache.filterValues { clock() - it.atMs < CACHE_TTL_MS }
+            val unmerged = snapshot().copy(searchCache = liveCache)
+            return Result(merged(unmerged), availability, unmerged)
         }
+
+        private fun fixOf(item: MovieItem): TitleFix? = fixes.find(FixType.MOVIE, item.key, item.paths)
+
+        private fun fixOf(item: ShowItem): TitleFix? = fixes.find(FixType.SHOW, item.key, item.paths)
+
+        private fun isApplied(fix: TitleFix, id: Int?, match: MatchState): Boolean =
+            id == fix.tmdbId && match.status == MatchStatus.MATCHED
 
         private fun due(m: MatchState, now: Long): Boolean = when (m.status) {
             MatchStatus.PENDING, MatchStatus.ERROR, MatchStatus.NO_KEY -> true
@@ -336,7 +399,8 @@ class MetadataEnricher(
             if (meta.metaSchema < MetaSchema.CURRENT) return true
             if ((meta.metaLanguage ?: MetadataLanguage.LEGACY) != language) return true
             val missingEpisodes = item.episodes.any { it.episode != null && it.meta == null }
-            return missingEpisodes && now - meta.fetchedMs > EPISODES_REFRESH_MS
+            // 0: a change applied while scanning left episodes that were never asked for.
+            return missingEpisodes && (meta.fetchedMs == 0L || now - meta.fetchedMs > EPISODES_REFRESH_MS)
         }
 
         private fun isCurrent(schema: Int, metaLanguage: String?): Boolean =
@@ -515,8 +579,10 @@ class MetadataEnricher(
         // ---- movies ----
 
         suspend fun processMovie(item: MovieItem, now: Long): MovieItem {
+            val fix = fixOf(item)
             try {
-                val resolution = idFromKey(item.key, "m:tmdb:")?.let { Resolution.Found(it, null) }
+                val resolution = fix?.let { Resolution.Found(it.tmdbId, null) }
+                    ?: idFromKey(item.key, "m:tmdb:")?.let { Resolution.Found(it, null) }
                     ?: resolve(false, item.localTitle, item.altTitles, item.year, now)
                 if (resolution !is Resolution.Found) return item.copy(match = notFound(item.match, now))
                 val meta = lock.withLock { knownMovies[resolution.id] }
@@ -527,15 +593,18 @@ class MetadataEnricher(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                return item.copy(match = failed(e, now, item.match))
+                // A fixed title keeps what it has and is tried again at the next run; it is never searched.
+                return if (fix != null) keepOld(e, item) else item.copy(match = failed(e, now, item.match))
             }
         }
 
         // ---- TV shows ----
 
         suspend fun processShow(item: ShowItem, now: Long): ShowItem {
+            val fix = fixOf(item)
             try {
-                val resolution = idFromKey(item.key, "s:tmdb:")?.let { Resolution.Found(it, null) }
+                val resolution = fix?.let { Resolution.Found(it.tmdbId, null) }
+                    ?: idFromKey(item.key, "s:tmdb:")?.let { Resolution.Found(it, null) }
                     ?: resolve(true, item.localTitle, item.altTitles, item.year, now)
                 if (resolution !is Resolution.Found) return item.copy(match = notFound(item.match, now))
                 val show = try {
@@ -549,14 +618,17 @@ class MetadataEnricher(
                     val partial = lock.withLock { knownShows[resolution.id] } ?: throw e
                     keepOld(e, partial)
                 }
-                val episodes = episodesWith(item, show.episodes)
+                // Text of another show must not stay, not even for the episodes TMDb does not have.
+                val base = if (item.meta?.tmdbId == show.meta.tmdbId) item
+                else item.copy(meta = null, episodes = item.episodes.map { it.copy(meta = null) })
+                val episodes = episodesWith(base, show.episodes)
                 return item.copy(meta = show.meta, episodes = episodes, match = matched(item.match, resolution, now))
             } catch (e: TmdbException.Unauthorized) {
                 throw e
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                return item.copy(match = failed(e, now, item.match))
+                return if (fix != null) keepOld(e, item) else item.copy(match = failed(e, now, item.match))
             }
         }
 
@@ -647,17 +719,12 @@ class MetadataEnricher(
             return null
         }
 
-        // ---- final result: merging items with the same id, cache cleanup ----
+        // ---- final result: merging items with the same id ----
 
-        private fun finalLibrary(): Library {
-            val now = clock()
-            val liveCache = cache.filterValues { now - it.atMs < CACHE_TTL_MS }
-            return library.copy(
-                movies = DuplicateMerger.movies(movies).items,
-                shows = DuplicateMerger.shows(shows).items,
-                searchCache = liveCache,
-            )
-        }
+        private fun merged(unmerged: Library): Library = unmerged.copy(
+            movies = DuplicateMerger.movies(unmerged.movies).items,
+            shows = DuplicateMerger.shows(unmerged.shows).items,
+        )
 
         fun searched(cacheKey: String): CachedSearch? = cache[cacheKey]
 

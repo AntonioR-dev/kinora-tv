@@ -415,6 +415,16 @@ fun FilmApp(prefill: NetworkPrefill) {
     val tmdb by repo.tmdb.collectAsState()
     val titleRefresh by repo.titleRefresh.collectAsState()
     val movies = remember(lib) { CatalogMapper.movies(lib) }
+    // The history of the chosen profile follows the matches of its own library: at its load and at every change.
+    LaunchedEffect(sessionRepo, source?.id, switching) {
+        val history = sessionRepo ?: return@LaunchedEffect
+        val sourceId = source?.id
+        if (sourceId == null || switching) return@LaunchedEffect
+        // One after the other: an older library is never applied last.
+        repo.library.collect { library ->
+            if (library?.sourceId == sourceId) withContext(Dispatchers.Default) { history.align(library) }
+        }
+    }
 
     LaunchedEffect(Unit) {
         sources.resolve()
