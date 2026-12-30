@@ -44,6 +44,8 @@ import it.homecinema.tv.user.UserStateStore
 import it.homecinema.tv.user.model.Progress
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -160,6 +162,14 @@ class TitleFixTest {
     }
 
     private var language = "it-IT"
+    private var offline = false
+    private var holdWalk = false
+    private val heldWalk = ArrayList<() -> Unit>()
+
+    private fun releaseWalk() {
+        holdWalk = false
+        heldWalk.toList().also { heldWalk.clear() }.forEach { it() }
+    }
     private var files = emptyList<String>()
     /** Episode files, listed by their full names beside [files]. */
     private var showFiles = emptyList<String>()
@@ -169,8 +179,11 @@ class TitleFixTest {
         val api = FakeApi()
         val enricher = MetadataEnricher({ api }, { 1_000_000L }, languageProvider = { language })
         val lister = object : RemoteLister {
-            override fun list(path: String) = (files.map { "$it (1999).mkv" } + showFiles).map {
-                RemoteEntry(it, "$path\\$it", false, 3L shl 30, 5)
+            override fun list(path: String): List<RemoteEntry> {
+                if (offline) throw IOException("offline")
+                return (files.map { "$it (1999).mkv" } + showFiles).map {
+                    RemoteEntry(it, "$path\\$it", false, 3L shl 30, 5)
+                }
             }
         }
         val repo = LibraryRepository(
@@ -180,7 +193,13 @@ class TitleFixTest {
             scope = CoroutineScope(dispatcher),
             clock = { 1_000_000L },
             currentYear = { 2026 },
-            ioDispatcher = dispatcher,
+            // The folder is read on this one, which a test can hold back.
+            ioDispatcher = object : CoroutineDispatcher() {
+                override fun dispatch(context: CoroutineContext, block: Runnable) {
+                    if (holdWalk) heldWalk += { dispatcher.dispatch(context, block) }
+                    else dispatcher.dispatch(context, block)
+                }
+            },
             defaultDispatcher = dispatcher,
             fixesFor = { fixes },
         )
@@ -236,6 +255,28 @@ class TitleFixTest {
         val kept = capPaths(paths)
         assertEquals(50, kept.size)
         assertEquals(3, kept.count { it.startsWith("B\\") })
+    }
+
+    @Test
+    fun `a title has a fix until it is reset, and a merged key leads to the survivor`() = runTest {
+        val e = ready(library(matrix, wrong))
+        assertEquals(false, e.repo.hasFix(TitleType.MOVIE, wrong.key))
+        assertNull(e.repo.library.value!!.survivingKey(TitleType.MOVIE, wrong.key))
+
+        fix(e, wrong.key, 603)
+
+        val merged = e.repo.library.value!!
+        assertEquals(matrix.key, merged.survivingKey(TitleType.MOVIE, wrong.key))
+        assertNull(merged.survivingKey(TitleType.MOVIE, matrix.key))
+        assertNull(merged.survivingKey(TitleType.SHOW, wrong.key))
+        assertNull(merged.survivingKey(TitleType.MOVIE, "m:none"))
+        assertTrue(e.repo.hasFix(TitleType.MOVIE, matrix.key))
+        assertTrue(e.repo.hasFix(TitleType.MOVIE, wrong.key))
+        assertEquals(false, e.repo.hasFix(TitleType.SHOW, matrix.key))
+
+        e.api.results["Matrix"] = 603
+        reset(e, matrix.key)
+        assertEquals(false, e.repo.hasFix(TitleType.MOVIE, matrix.key))
     }
 
     // ---- matching ----
@@ -392,21 +433,20 @@ class TitleFixTest {
     }
 
     @Test
-    fun `a fix of a merged page during a scan covers both its titles`() = runTest {
+    fun `a second fix on a merged page during a scan leaves the other title alone`() = runTest {
         // The scan holds them apart; the first choice joins them on screen, the second is made on that page.
         val e = scanning(library(matrix, wrong))
         fix(e, wrong.key, 603)
         assertEquals(1, e.movies.count { it.meta?.tmdbId == 603 })
-        assertEquals(TitleResult.Done(matrix.key), fix(e, matrix.key, 222))
+        assertEquals(TitleResult.Done(wrong.key), fix(e, matrix.key, 222))
         finishScan(e)
 
-        val page = e.movies.single { it.meta != null }
-        assertEquals(222, page.meta!!.tmdbId)
-        assertEquals(2, page.files.size)
+        fun ids() = e.movies.filter { it.meta != null }.associate { it.key to it.meta!!.tmdbId }
+        assertEquals(mapOf(matrix.key to 603, wrong.key to 222), ids())
         assertEquals(1, e.fixList().size)
 
         rescan(e)
-        assertEquals(2, e.movies.single { it.meta?.tmdbId == 222 }.files.size)
+        assertEquals(mapOf(matrix.key to 603, wrong.key to 222), ids())
     }
 
     @Test
@@ -656,7 +696,8 @@ class TitleFixTest {
         e.api.results["Matrice"] = 949
         reset(e, wrong.key)
         align()
-        assertTrue(e.movies.single().absorbed.isEmpty())
+        assertEquals(setOf(wrong.key, matrix.key), e.movies.map { it.key }.toSet())
+        assertTrue(e.movies.all { it.absorbed.isEmpty() })
         assertKept()
 
         val page = MediaRef(wrong.key, wrong.key, UserMediaType.MOVIE, 949)
@@ -670,6 +711,174 @@ class TitleFixTest {
         assertKept()
         val ref = MediaRef(matrix.key, matrix.key, UserMediaType.MOVIE, 603)
         assertTrue(UserStateIndex(history.state.value).isWatched(ref))
+    }
+
+    @Test
+    fun `a reset lists the merged titles apart at once, with their files and history`() = runTest {
+        for (order in listOf(listOf(matrix, wrong), listOf(wrong, matrix))) {
+            val e = ready(library(*order.toTypedArray()))
+            fix(e, wrong.key, 603)
+            var user = UserState(
+                watched = listOf(matrix, wrong).associate { it.key to Watched(UserMediaType.MOVIE, 603, atMs = 1) },
+            )
+            e.api.results["Matrix"] = 603
+            e.api.results["Matrice"] = 949
+
+            reset(e, e.movies.single().key)
+
+            assertEquals(
+                mapOf(matrix.key to listOf(path("Matrix")), wrong.key to listOf(path("Matrice"))),
+                e.movies.associate { m -> m.key to m.files.map { it.path } },
+            )
+            assertEquals(mapOf(matrix.key to 603, wrong.key to 949), e.movies.associate { it.key to it.meta!!.tmdbId })
+            assertEquals(e.repo.library.value!!.movies, e.store.saved!!.movies)
+            user = user.alignedWith(e.repo.library.value!!)
+            assertEquals(603, user.watched.getValue(matrix.key).tmdbId)
+            assertEquals(949, user.watched.getValue(wrong.key).tmdbId)
+        }
+    }
+
+    @Test
+    fun `a second fix on a merged page moves only the title fixed by hand`() = runTest {
+        for (order in listOf(listOf(matrix, wrong), listOf(wrong, matrix))) {
+            val e = ready(library(*order.toTypedArray()))
+            fix(e, wrong.key, 603)
+            val page = e.movies.single().key
+
+            assertEquals(TitleResult.Done(wrong.key), fix(e, page, 222))
+
+            assertEquals(mapOf(matrix.key to 603, wrong.key to 222), e.movies.associate { it.key to it.meta!!.tmdbId })
+            assertTrue(e.movies.all { it.absorbed.isEmpty() && it.files.size == 1 })
+            val saved = e.fixList().single()
+            assertEquals(listOf(wrong.key), saved.keys)
+            assertEquals(listOf(path("Matrice")), saved.paths)
+            assertEquals(222, saved.tmdbId)
+            rescan(e)
+            assertEquals(mapOf(matrix.key to 603, wrong.key to 222), e.movies.associate { it.key to it.meta!!.tmdbId })
+        }
+    }
+
+    private fun show(title: String, id: Int, episodes: Int) = ShowItem(
+        "s:${title.lowercase()}", title, null, addedMs = 1,
+        episodes = (1..episodes).map {
+            EpisodeItem(FileRef("Movies\\$title S01E${"%02d".format(it)}.mkv", 3L shl 30, 5), 1, it, null)
+        },
+        meta = showMeta(id), match = MATCHED,
+    )
+
+    /** A small show fixed, by mistake, to the id of one with more episodes than a merge keeps paths of. */
+    private fun TestScope.mergedShows(small: ShowItem, long: ShowItem): Env {
+        val saved = library(shows = listOf(small, long))
+        showFiles = saved.shows.flatMap { s -> s.episodes.map { it.file.path.substringAfter('\\') } }
+        val e = env(FakeStore(saved))
+        e.repo.activate(source)
+        advanceUntilIdle()
+        e.repo.fixTitle(TitleType.SHOW, small.key, 111)
+        advanceUntilIdle()
+        assertEquals(listOf(small.key), e.repo.library.value!!.shows.map { it.key })
+        return e
+    }
+
+    private fun Env.shows() = repo.library.value!!.shows.associate { it.key to (it.meta?.tmdbId to it.episodes.size) }
+
+    @Test
+    fun `a second fix on a merged page leaves a long show alone`() = runTest {
+        val small = show("Small", 500, 2)
+        val long = show("Long", 111, 60)
+        val e = mergedShows(small, long)
+
+        val second = e.repo.fixTitle(TitleType.SHOW, small.key, 222)
+        advanceUntilIdle()
+
+        assertEquals(TitleResult.Done(small.key), second.getCompleted())
+        assertEquals(mapOf(small.key to (222 to 2), long.key to (111 to 60)), e.shows())
+        val saved = e.fixList().single()
+        assertEquals(listOf(small.key), saved.keys)
+        assertEquals(small.episodes.map { it.file.path }, saved.paths)
+        rescan(e)
+        assertEquals(mapOf(small.key to (222 to 2), long.key to (111 to 60)), e.shows())
+    }
+
+    @Test
+    fun `a reset of a merged show page lists both shows again`() = runTest {
+        val small = show("Small", 500, 2)
+        val long = show("Long", 111, 60)
+        val e = mergedShows(small, long)
+        e.api.results["Small"] = 500
+        e.api.results["Long"] = 111
+
+        e.repo.resetTitle(TitleType.SHOW, small.key)
+        advanceUntilIdle()
+
+        assertEquals(mapOf(small.key to (500 to 2), long.key to (111 to 60)), e.shows())
+        assertTrue(e.fixList().isEmpty())
+    }
+
+    @Test
+    fun `a chain of merges does not make an automatic title count as fixed by hand`() = runTest {
+        val jay = movie("Jay", 500)
+        val kay = movie("Kay", 603)
+        val foo = movie("Foo", 111)
+        val e = ready(library(jay, kay, foo))
+        // Foo joins Kay, then Jay takes both: Kay's list of files now holds Foo's too.
+        fix(e, foo.key, 603)
+        fix(e, jay.key, 603)
+        assertEquals(listOf(jay.key), e.movies.map { it.key })
+
+        fix(e, jay.key, 222)
+
+        fun ids() = e.movies.associate { it.key to (it.meta!!.tmdbId to it.files.size) }
+        assertEquals(603 to 1, ids().getValue(kay.key))
+        assertEquals(setOf(222), ids().filterKeys { it != kay.key }.values.map { it.first }.toSet())
+        assertEquals(2, ids().filterKeys { it != kay.key }.values.sumOf { it.second })
+        assertTrue(e.fixList().none { kay.key in it.keys || path("Kay") in it.paths })
+        rescan(e)
+        assertEquals(603 to 1, ids().getValue(kay.key))
+    }
+
+    @Test
+    fun `two versions merged automatically both move when fixed while the folder is read`() = runTest {
+        val merged = DuplicateMerger.movies(listOf(matrix, movie("Matrix2", 603))).items.single()
+        files = listOf("Matrix", "Matrix2")
+        val e = env(FakeStore(library(merged)))
+        e.api.results["Matrix2"] = 603
+        e.repo.activate(source)
+        advanceUntilIdle()
+
+        // The folder is being read: the fix is made before the scan publishes what it found.
+        holdWalk = true
+        e.repo.refresh(source, restart = true)
+        advanceUntilIdle()
+        assertTrue(heldWalk.isNotEmpty())
+        fix(e, matrix.key, 222)
+        releaseWalk()
+        advanceUntilIdle()
+
+        assertEquals(222 to 2, e.movies.single().meta!!.tmdbId to e.movies.single().files.size)
+        rescan(e)
+        assertEquals(222 to 2, e.movies.single().meta!!.tmdbId to e.movies.single().files.size)
+    }
+
+    @Test
+    fun `a split cut at the cap is left to be read again when the source cannot be now`() = runTest {
+        val small = show("Small", 500, 2)
+        val long = show("Long", 111, 60)
+        val e = mergedShows(small, long)
+        e.api.results["Small"] = 500
+        offline = true
+
+        e.repo.resetTitle(TitleType.SHOW, small.key)
+        advanceUntilIdle()
+
+        assertTrue(e.store.saved!!.partialScan)
+        offline = false
+        e.api.results["Long"] = 111
+        val restarted = env(e.store, e.fixes)
+        restarted.api.results.putAll(e.api.results)
+        restarted.repo.activate(source)
+        advanceUntilIdle()
+        assertEquals(mapOf(small.key to (500 to 2), long.key to (111 to 60)), restarted.shows())
+        assertTrue(!e.store.saved!!.partialScan)
     }
 
     @Test

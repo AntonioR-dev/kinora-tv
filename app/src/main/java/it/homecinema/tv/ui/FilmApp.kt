@@ -42,6 +42,8 @@ import it.homecinema.tv.library.TitleId
 import it.homecinema.tv.library.TitleRefresh
 import it.homecinema.tv.library.TitleResult
 import it.homecinema.tv.library.TitleType
+import it.homecinema.tv.library.model.ownYear
+import it.homecinema.tv.library.survivingKey
 import it.homecinema.tv.library.model.FileRef
 import it.homecinema.tv.library.model.Library
 import it.homecinema.tv.library.model.RemoteEntry
@@ -99,6 +101,7 @@ import it.homecinema.tv.ui.catalog.GridEntry
 import it.homecinema.tv.ui.catalog.rememberFormatStrings
 import it.homecinema.tv.ui.catalog.MediaType
 import it.homecinema.tv.ui.detail.DetailLogic
+import it.homecinema.tv.ui.detail.FixMetadataUi
 import it.homecinema.tv.ui.detail.MetadataRefreshUi
 import it.homecinema.tv.ui.detail.MovieDetailScreen
 import it.homecinema.tv.ui.detail.ShowDetailScreen
@@ -414,6 +417,10 @@ fun FilmApp(prefill: NetworkPrefill) {
     val scanStatus by repo.status.collectAsState()
     val tmdb by repo.tmdb.collectAsState()
     val titleRefresh by repo.titleRefresh.collectAsState()
+    val titleSearch = remember { LibraryGraph.titleSearch(context) }
+    // The page where a change to its title was last asked, and the page that replaced it, to start on "…".
+    var changedOn by remember { mutableStateOf<String?>(null) }
+    var startOnOptions by remember { mutableStateOf<String?>(null) }
     val movies = remember(lib) { CatalogMapper.movies(lib) }
     // The history of the chosen profile follows the matches of its own library: at its load and at every change.
     LaunchedEffect(sessionRepo, source?.id, switching) {
@@ -1156,16 +1163,60 @@ fun FilmApp(prefill: NetworkPrefill) {
                             }
                         }
                         val state = titleRefresh[TitleId(TitleType.MOVIE, screen.key)]
-                        // Merged into another title by the refresh: its page takes the place of this one.
-                        val merged = mergedKey(state, screen.key)?.takeIf { base == null }
-                        LaunchedEffect(merged) {
-                            if (merged != null && stack.lastOrNull() == screen) replaceTop(Screen.MovieDetail(merged))
+                        // Merged into another title (a fix, a refresh, a scan): its page takes the place of this one.
+                        val merged = if (base != null) {
+                            null
+                        } else {
+                            mergedKey(state, screen.key) ?: lib?.survivingKey(TitleType.MOVIE, screen.key)
                         }
-                        MovieDetailScreen(
+                        LaunchedEffect(merged) {
+                            if (merged != null && stack.lastOrNull() == screen) {
+                                if (changedOn == screen.key) startOnOptions = merged
+                                replaceTop(Screen.MovieDetail(merged))
+                            }
+                        }
+                        val item = remember(lib, screen.key) { lib?.movies?.firstOrNull { it.key == screen.key } }
+                        val fixUi = remember(item, screen, who, navKey) {
+                            FixMetadataUi(
+                                locked = who == Active.Guest,
+                                fileTitle = item?.localTitle.orEmpty(),
+                                fileYear = item?.ownYear,
+                                currentId = item?.meta?.tmdbId,
+                                search = { query, automatic ->
+                                    titleSearch.search(TitleType.MOVIE, query, item?.localTitle.orEmpty(), automatic)
+                                },
+                                apply = { id ->
+                                    changedOn = screen.key
+                                    repo.fixTitle(TitleType.MOVIE, screen.key, id).also { pending ->
+                                        // A fix of one of two merged titles leaves this page in place: go to the one fixed.
+                                        scope.launch {
+                                            val done = pending.await() as? TitleResult.Done ?: return@launch
+                                            if (done.key == screen.key || stack.lastOrNull() != screen) return@launch
+                                            startOnOptions = done.key
+                                            replaceTop(Screen.MovieDetail(done.key))
+                                        }
+                                    }
+                                },
+                                reset = {
+                                    changedOn = screen.key
+                                    repo.resetTitle(TitleType.MOVIE, screen.key)
+                                },
+                                hasFix = { repo.hasFix(TitleType.MOVIE, screen.key) },
+                                openTmdbSettings = { open(Screen.Tmdb) },
+                            )
+                        }
+                        // Nothing for the frame before the replacement: the page is not gone.
+                        if (merged == null) MovieDetailScreen(
                             model = model,
                             refresh = MetadataRefreshUi(state, tmdb != TmdbAvailability.NO_KEY),
-                            onRefreshMetadata = { repo.refreshTitle(TitleType.MOVIE, screen.key) },
+                            onRefreshMetadata = {
+                                changedOn = screen.key
+                                repo.refreshTitle(TitleType.MOVIE, screen.key)
+                            },
                             onOptionsClosed = { repo.dismissRefresh(TitleType.MOVIE, screen.key) },
+                            fix = fixUi,
+                            startOnOptions = startOnOptions == screen.key,
+                            onStartedOnOptions = { startOnOptions = null },
                             onPlay = { file, startMs -> play(file, model?.ref, startMs, model?.let { PlaybackInfo.movie(it, fmt) }) },
                             onRestart = { file ->
                                 val info = model?.let { PlaybackInfo.movie(it, fmt) }
@@ -1226,15 +1277,58 @@ fun FilmApp(prefill: NetworkPrefill) {
                             }
                         }
                         val state = titleRefresh[TitleId(TitleType.SHOW, screen.key)]
-                        val merged = mergedKey(state, screen.key)?.takeIf { base == null }
-                        LaunchedEffect(merged) {
-                            if (merged != null && stack.lastOrNull() == screen) replaceTop(Screen.ShowDetail(merged))
+                        val merged = if (base != null) {
+                            null
+                        } else {
+                            mergedKey(state, screen.key) ?: lib?.survivingKey(TitleType.SHOW, screen.key)
                         }
-                        ShowDetailScreen(
+                        LaunchedEffect(merged) {
+                            if (merged != null && stack.lastOrNull() == screen) {
+                                if (changedOn == screen.key) startOnOptions = merged
+                                replaceTop(Screen.ShowDetail(merged))
+                            }
+                        }
+                        val item = remember(lib, screen.key) { lib?.shows?.firstOrNull { it.key == screen.key } }
+                        val fixUi = remember(item, screen, who, navKey) {
+                            FixMetadataUi(
+                                locked = who == Active.Guest,
+                                fileTitle = item?.localTitle.orEmpty(),
+                                fileYear = item?.ownYear,
+                                currentId = item?.meta?.tmdbId,
+                                search = { query, automatic ->
+                                    titleSearch.search(TitleType.SHOW, query, item?.localTitle.orEmpty(), automatic)
+                                },
+                                apply = { id ->
+                                    changedOn = screen.key
+                                    repo.fixTitle(TitleType.SHOW, screen.key, id).also { pending ->
+                                        // A fix of one of two merged titles leaves this page in place: go to the one fixed.
+                                        scope.launch {
+                                            val done = pending.await() as? TitleResult.Done ?: return@launch
+                                            if (done.key == screen.key || stack.lastOrNull() != screen) return@launch
+                                            startOnOptions = done.key
+                                            replaceTop(Screen.ShowDetail(done.key))
+                                        }
+                                    }
+                                },
+                                reset = {
+                                    changedOn = screen.key
+                                    repo.resetTitle(TitleType.SHOW, screen.key)
+                                },
+                                hasFix = { repo.hasFix(TitleType.SHOW, screen.key) },
+                                openTmdbSettings = { open(Screen.Tmdb) },
+                            )
+                        }
+                        if (merged == null) ShowDetailScreen(
                             model = model,
                             refresh = MetadataRefreshUi(state, tmdb != TmdbAvailability.NO_KEY),
-                            onRefreshMetadata = { repo.refreshTitle(TitleType.SHOW, screen.key) },
+                            onRefreshMetadata = {
+                                changedOn = screen.key
+                                repo.refreshTitle(TitleType.SHOW, screen.key)
+                            },
                             onOptionsClosed = { repo.dismissRefresh(TitleType.SHOW, screen.key) },
+                            fix = fixUi,
+                            startOnOptions = startOnOptions == screen.key,
+                            onStartedOnOptions = { startOnOptions = null },
                             onPlayEpisode = { ep, startMs ->
                                 play(ep.file, ep.ref, startMs, model?.let { PlaybackInfo.episode(it.item, ep, fmt) })
                             },

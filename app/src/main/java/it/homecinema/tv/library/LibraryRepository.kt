@@ -8,6 +8,7 @@ import it.homecinema.tv.library.model.FixType
 import it.homecinema.tv.library.model.Library
 import it.homecinema.tv.library.model.MatchState
 import it.homecinema.tv.library.model.MatchStatus
+import it.homecinema.tv.library.model.MAX_PATHS
 import it.homecinema.tv.library.model.PendingReset
 import it.homecinema.tv.library.model.ScanStatus
 import it.homecinema.tv.library.model.TitleFix
@@ -432,24 +433,58 @@ class LibraryRepository(
                 val library = synchronized(epochLock) { if (generation == sourceGeneration) _library.value else null }
                     ?: return@withLock TitleResult.Gone
                 val current = keyOf(library, type, asked) ?: return@withLock TitleResult.Gone
-                val paths = pathsOf(library, type, current)
-                val keys = keysOf(library, type, current)
+                // On a page that holds a title fixed by hand and one that is not, the choice is about the fixed one.
+                val parts = partsOf(library, type, current)
+                val known = loadFixes(library.sourceId)
+                // By key first: files tie a title to a fix only when no key does (a renamed one).
+                val fixed = parts.filter { known.find(fixType(type), it.key, emptyList()) != null }
+                    .ifEmpty { parts.filter { known.find(fixType(type), it.key, it.paths) != null } }
+                val others0 = parts - fixed.toSet()
+                val mixed = fixed.isNotEmpty() && others0.isNotEmpty()
+                val leaving = when {
+                    !mixed -> emptyList()
+                    fixed.any { it.key == current } -> others0
+                    else -> fixed
+                }
+                val detach = leaving.mapTo(HashSet()) { it.key }
+                val split = library.detaching(type, detach)
+                val target = if (mixed && fixed.none { it.key == current }) fixed.first().key else current
+                if (!isPresent(split, type, target)) return@withLock TitleResult.Gone
+                // On a mixed page, only the files the earlier fixes recorded: a title with more files than the merge
+                // kept leaves some on the other item until the source is read again, and they are not this one's.
+                val paths = if (mixed) {
+                    fixed.mapNotNull { known.find(fixType(type), it.key, it.paths) }.flatMap { it.paths }.distinct()
+                } else {
+                    pathsOf(split, type, target)
+                }
+                val keys = if (mixed) listOf(target) + fixed.map { it.key }.filter { it != target } else {
+                    keysOf(library, type, current)
+                }
                 val store = fixesFor(library.sourceId)
                 // Saved and registered under one lock: a run sees the fix, or applies the change.
                 val fixes = write(store) { it.with(choice.copy(keys = keys, paths = capPaths(paths))) }
                     ?: return@withLock TitleResult.NotSaved
-                val fix = fixes.find(choice.type, current, emptyList()) ?: return@withLock TitleResult.Gone
-                val others = fix.keys.toSet() - current
+                val fix = fixes.find(choice.type, target, emptyList()) ?: return@withLock TitleResult.Gone
+                // A key that stays behind is not the title's, even if an older fix listed it.
+                val behind = if (mixed) others0.mapTo(HashSet()) { it.key } else emptySet()
+                val others = fix.keys.toSet() - target - behind
                 // Always a match state: the merged titles must be matched too, or they would not be joined.
                 val matched = MatchState(MatchStatus.MATCHED, 1, clock())
                 val patch = when (val p = fetched.patch) {
-                    is TitlePatch.Movie ->
-                        p.copy(key = current, match = p.match ?: matched, others = others, paths = paths.toSet())
-                    is TitlePatch.Show ->
-                        p.copy(key = current, match = p.match ?: matched, others = others, paths = paths.toSet())
+                    is TitlePatch.Movie -> p.copy(
+                        key = target, match = p.match ?: matched, others = others, paths = paths.toSet(), detach = detach,
+                    )
+                    is TitlePatch.Show -> p.copy(
+                        key = target, match = p.match ?: matched, others = others, paths = paths.toSet(), detach = detach,
+                    )
                     is TitlePatch.Reset -> p
                 }
-                commitLocked(generation, enricher, library, type, patch) { done -> forgetOutcome(type, key, done) }
+                val cut = leaving.any { it.isCut }
+                val done = commitLocked(generation, enricher, library, type, patch, cut) { done ->
+                    forgetOutcome(type, key, done)
+                }
+                if (done is TitleResult.Done && cut) scanAfterSplit(generation)
+                done
             }
         }
         return TitleResult.Gone
@@ -469,6 +504,7 @@ class LibraryRepository(
             }
             if (enricher.language() != language) return@repeat
             var others = emptySet<String>()
+            var cut = false
             val result = stateLock.withLock {
                 val library = synchronized(epochLock) { if (generation == sourceGeneration) _library.value else null }
                     ?: return@withLock TitleResult.Gone
@@ -497,19 +533,57 @@ class LibraryRepository(
                     fixes.without(removed).let { it.copy(resets = it.resets + pending) }
                 } ?: return@withLock TitleResult.NotSaved
                 others = (keys + removed.flatMap { it.keys }).toSet() - current
+                // The titles merged into this page are listed on their own again.
+                val merged = partsOf(library, type, current).filter { it.key != current }
+                cut = merged.any { it.isCut }
                 val patch = TitlePatch.Reset(
                     type, current, others, paths, searchKey,
                     MatchState(MatchStatus.NOT_FOUND, 1, clock()), found, dropped,
+                    merged.mapTo(HashSet()) { it.key },
                 )
-                commitLocked(generation, enricher, library, type, patch) { done -> forgetOutcome(type, key, done) }
+                commitLocked(generation, enricher, library, type, patch, cut) { done -> forgetOutcome(type, key, done) }
             }
             // A running scan may hold one of the merged titles apart: it is matched once that run ends.
-            if (result is TitleResult.Done && others.isNotEmpty()) {
+            if (result is TitleResult.Done && cut) {
+                scanAfterSplit(generation)
+            } else if (result is TitleResult.Done && others.isNotEmpty()) {
                 synchronized(epochLock) { if (generation == sourceGeneration) rematch() }
             }
             return result
         }
         return TitleResult.Gone
+    }
+
+    /** True if the title [key] has a match chosen by the user, which [resetTitle] would forget. */
+    suspend fun hasFix(type: TitleType, key: String): Boolean = stateLock.withLock {
+        val library = _library.value ?: return@withLock false
+        val current = keyOf(library, type, key) ?: return@withLock false
+        loadFixes(library.sourceId)
+            .matching(fixType(type), keysOf(library, type, current).toSet(), pathsOf(library, type, current).toSet())
+            .isNotEmpty()
+    }
+
+    /** A key of a page with its files: the title's own, or one merged into it. */
+    private class Part(val key: String, val paths: List<String>, val isCut: Boolean)
+
+    private fun partsOf(library: Library, type: TitleType, key: String): List<Part> {
+        val absorbed = when (type) {
+            TitleType.MOVIE -> library.movies.firstOrNull { it.key == key }?.absorbed
+            TitleType.SHOW -> library.shows.firstOrNull { it.key == key }?.absorbed
+        }.orEmpty()
+        // Each file in one part only: a title merged with others also lists theirs.
+        val owners = fileOwners(absorbed)
+        val own = Part(key, pathsOf(library, type, key).filter { it !in owners }, false)
+        // A list of paths at the cap may not be all of them (see capPaths).
+        return listOf(own) + absorbed.map { title ->
+            Part(title.key, title.paths.filter { owners[it] == title.key }, title.paths.size >= MAX_PATHS)
+        }
+    }
+
+    /** Some files of a detached title are not known here: only reading the source again lists them right. */
+    private fun scanAfterSplit(generation: Int): Unit = synchronized(epochLock) {
+        val source = active
+        if (generation == sourceGeneration && source != null) refresh(source, restart = true)
     }
 
     /**
@@ -535,7 +609,8 @@ class LibraryRepository(
 
     /**
      * Applies [patch] to [library], the one in memory, registers it for the runs in progress, saves and publishes.
-     * Called under [stateLock]; [beforePublish] runs under [epochLock] too.
+     * Called under [stateLock]; [beforePublish] runs under [epochLock] too. [incomplete]: the source must be read
+     * again, at the next start if it cannot be now.
      */
     private suspend fun commitLocked(
         generation: Int,
@@ -543,12 +618,15 @@ class LibraryRepository(
         library: Library,
         type: TitleType,
         patch: TitlePatch,
+        incomplete: Boolean = false,
         beforePublish: (TitleResult.Done) -> Unit,
     ): TitleResult {
         val patched = patch.applyTo(library)?.withoutRegainedIds() ?: return TitleResult.Gone
         val movies = DuplicateMerger.movies(patched.movies)
         val shows = DuplicateMerger.shows(patched.shows)
-        val next = patched.copy(movies = movies.items, shows = shows.items)
+        val next = patched.copy(
+            movies = movies.items, shows = shows.items, partialScan = patched.partialScan || incomplete,
+        )
         changes.removeAll { it.generation != generation }
         changes += Change(++changeSeq, generation, patch)
         if (save(storeFor(next.sourceId), next)) settleResets(next.sourceId)

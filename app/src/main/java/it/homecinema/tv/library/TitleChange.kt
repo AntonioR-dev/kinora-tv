@@ -32,6 +32,14 @@ sealed interface TitleResult {
     data object Gone : TitleResult
 }
 
+/** The key of the title that [key] has been merged into; null if [key] is still there, or nowhere. */
+fun Library.survivingKey(type: TitleType, key: String): String? = when (type) {
+    TitleType.MOVIE ->
+        if (movies.any { it.key == key }) null else movies.firstOrNull { m -> m.absorbed.any { it.key == key } }?.key
+    TitleType.SHOW ->
+        if (shows.any { it.key == key }) null else shows.firstOrNull { s -> s.absorbed.any { it.key == key } }?.key
+}
+
 /** The refresh of one title, as the screens see it. */
 sealed interface TitleRefresh {
     data object Running : TitleRefresh
@@ -52,6 +60,9 @@ sealed class TitlePatch {
     abstract val others: Set<String>
     abstract val paths: Set<String>
 
+    /** Keys merged into an item that become items of their own before the change (see [detaching]). */
+    abstract val detach: Set<String>
+
     /** null = the match state stays as it is. */
     abstract val match: MatchState?
 
@@ -67,6 +78,7 @@ sealed class TitlePatch {
         override val search: CachedSearch? = null,
         override val others: Set<String> = emptySet(),
         override val paths: Set<String> = emptySet(),
+        override val detach: Set<String> = emptySet(),
     ) : TitlePatch() {
         override val tmdbId get() = meta.tmdbId
     }
@@ -82,6 +94,7 @@ sealed class TitlePatch {
         override val search: CachedSearch? = null,
         override val others: Set<String> = emptySet(),
         override val paths: Set<String> = emptySet(),
+        override val detach: Set<String> = emptySet(),
     ) : TitlePatch() {
         override val tmdbId get() = meta.tmdbId
     }
@@ -100,6 +113,7 @@ sealed class TitlePatch {
         val found: TitlePatch?,
         /** By key of a fix removed by this reset, its ids. */
         val dropped: Map<String, Set<Int>> = emptyMap(),
+        override val detach: Set<String> = emptySet(),
     ) : TitlePatch() {
         override val tmdbId get() = found?.tmdbId
         override val search get() = found?.search
@@ -114,7 +128,9 @@ sealed class TitlePatch {
 
     /** [library] with this change, duplicates not merged yet; null if the title is not in it. */
     fun applyTo(library: Library): Library? {
-        if (this is Reset) return applyReset(library)
+        if (this is Reset) return applyReset(library.detaching(type, detach))
+        @Suppress("NAME_SHADOWING")
+        val library = library.detaching(if (this is Movie) TitleType.MOVIE else TitleType.SHOW, detach)
         var found = false
         // The title itself, and the items already matched to the same id (they are merged with it).
         fun isTarget(named: Boolean, state: MatchState, id: Int?): Boolean =

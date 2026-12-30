@@ -35,7 +35,7 @@
     <string name="privacy_source">Para leer la biblioteca y reproducir los vídeos. Al abrir la pantalla de la carpeta de red también busca ordenadores que compartan archivos en la red de casa. Con la opción activada, el servidor Plex recibe y registra lo que ves y el punto por el que vas.</string>
     <string name="privacy_jellyfin">Solo tu servidor. La búsqueda automática lo busca en la red de casa. El servidor recibe el nombre del dispositivo, un identificador aleatorio y el nombre y la versión de la app. Con el envío activado recibe también lo que ves, el punto por el que vas y las marcas de «visto», y Kinora lee los puntos guardados allí. Con HTTP la conexión no está cifrada.</string>
     <string name="privacy_plextv">Solo si añades Plex: para iniciar sesión y encontrar la dirección del servidor. Un identificador aleatorio creado al iniciar sesión se envía a plex.tv y a tu servidor Plex.</string>
-    <string name="privacy_tmdb">Para sinopsis e imágenes: busca los títulos de tu biblioteca con tu clave.</string>
+    <string name="privacy_tmdb">Para sinopsis e imágenes: busca los títulos de tu biblioteca, y lo que escribes al corregir los metadatos, con tu clave.</string>
     <string name="privacy_introdb">Para saltar intros, resúmenes y créditos: envía el código de TMDB, la temporada y el episodio. Se puede desactivar.</string>
     <string name="privacy_github">Para saber si hay una versión nueva: automáticamente como máximo una vez al día (se puede desactivar), o cuando lo pidas. Sin identificadores.</string>
     <string name="privacy_footer">Cada servicio en línea contactado ve tu dirección IP y el nombre y la versión de la app.</string>

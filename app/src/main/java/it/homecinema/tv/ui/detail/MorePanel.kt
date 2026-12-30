@@ -9,8 +9,11 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,8 +26,14 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -35,6 +44,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Icon
@@ -50,6 +60,7 @@ import it.homecinema.tv.library.model.FileRef
 import it.homecinema.tv.library.parse.TechTags
 import it.homecinema.tv.ui.catalog.rememberFormatStrings
 import it.homecinema.tv.ui.catalog.EpisodeUi
+import it.homecinema.tv.ui.components.InitialFocus
 import it.homecinema.tv.ui.components.SidePanel
 import it.homecinema.tv.ui.theme.Dark
 import it.homecinema.tv.ui.theme.Light
@@ -69,9 +80,10 @@ private fun PanelTitle(text: String) {
 
 /** Panel item: when focused, [Light] background and [Dark] text. */
 @Composable
-private fun PanelItem(
+internal fun PanelItem(
     text: String,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
     supporting: String? = null,
     enabled: Boolean = true,
     @DrawableRes icon: Int? = null,
@@ -82,7 +94,7 @@ private fun PanelItem(
         onClick = onClick,
         enabled = enabled,
         // tv-material keeps a disabled item focusable, with a focus that can hardly be seen.
-        modifier = Modifier.focusProperties { canFocus = enabled },
+        modifier = modifier.focusProperties { canFocus = enabled },
         leadingContent = icon?.let {
             { Icon(painterResource(it), contentDescription = null, modifier = Modifier.size(20.dp)) }
         },
@@ -93,7 +105,7 @@ private fun PanelItem(
             {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (busy) {
-                        SmallSpinner()
+                        Spinner(12.dp, 1.5.dp)
                         Spacer(Modifier.width(6.dp))
                     }
                     Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -129,19 +141,94 @@ internal data class MetadataRefreshUi(
 
 /**
  * The frame of the "Options" panel: the heading stays, the rows scroll under it when they do not fit (the focus
- * moves the list).
+ * moves the list). The first row is "Fix metadata", which replaces the content of the panel ([fixing]); Back
+ * returns from it to the rows, with the focus on it.
  */
 @Composable
-private fun OptionsPanel(visible: Boolean, onDismiss: () -> Unit, rows: LazyListScope.() -> Unit) {
-    SidePanel(visible = visible, fromStart = false, onDismiss = onDismiss) {
-        PanelTitle(stringResource(R.string.detail_options))
-        LazyColumn(
-            Modifier.weight(1f).fillMaxWidth(),
-            // Room for the focused row, which grows, at the ends of the list.
-            contentPadding = PaddingValues(vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            content = rows,
-        )
+private fun OptionsPanel(
+    visible: Boolean,
+    fixing: Boolean,
+    onFixing: (Boolean) -> Unit,
+    fix: FixMetadataUi,
+    onDismiss: () -> Unit,
+    onFixed: () -> Unit,
+    rows: LazyListScope.() -> Unit,
+) {
+    var cameBack by remember { mutableStateOf(false) }
+    val fixRow = remember { FocusRequester() }
+    // Holds the focus, unseen, while the content that had it is replaced: without it, for some frames nothing in
+    // the panel is focused and the keys reach the page behind.
+    var parked by remember { mutableStateOf(false) }
+    val parking = remember { FocusRequester() }
+    val park: () -> Unit = remember {
+        {
+            parked = true
+            runCatching { parking.requestFocus() }
+        }
+    }
+    SidePanel(
+        visible = visible,
+        fromStart = false,
+        onDismiss = {
+            if (fixing) {
+                park()
+                cameBack = true
+                onFixing(false)
+            } else {
+                onDismiss()
+            }
+        },
+        width = if (fixing) 440.dp else 360.dp,
+    ) {
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            Box(
+                Modifier
+                    .size(1.dp)
+                    .focusRequester(parking)
+                    .onFocusChanged { if (!it.isFocused) parked = false }
+                    .focusProperties { canFocus = parked }
+                    .focusable(),
+            )
+            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (fixing) {
+                    FixMetadataContent(
+                        ui = fix,
+                        park = park,
+                        onDone = onFixed,
+                        onOpenSettings = {
+                            onDismiss()
+                            fix.openTmdbSettings()
+                        },
+                    )
+                } else {
+                    InitialFocus(fixRow, enabled = visible && cameBack)
+                    PanelTitle(stringResource(R.string.detail_options))
+                    LazyColumn(
+                        Modifier.weight(1f).fillMaxWidth(),
+                        // Room for the focused row, which grows, at the ends of the list.
+                        contentPadding = PaddingValues(vertical = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        item(key = "fix") {
+                            PanelItem(
+                                text = stringResource(R.string.detail_fix_metadata),
+                                supporting = stringResource(
+                                    if (fix.locked) R.string.detail_fix_locked else R.string.detail_fix_hint,
+                                ),
+                                onClick = {
+                                    park()
+                                    onFixing(true)
+                                },
+                                enabled = !fix.locked,
+                                icon = R.drawable.ic_edit,
+                                modifier = Modifier.focusRequester(fixRow),
+                            )
+                        }
+                        rows()
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -173,7 +260,7 @@ private fun RefreshMetadataItem(refresh: MetadataRefreshUi, onRefresh: () -> Uni
 }
 
 /**
- * Movie "Options" panel (on the right): "Refresh metadata", "Mark as unwatched" (if watched), "Clear progress"
+ * Movie "Options" panel (on the right): "Fix metadata", "Refresh metadata", "Mark as unwatched" (if watched), "Clear progress"
  * (if there is any) and the file information (focusable items, OK does nothing). Back closes it ([onDismiss],
  * handled by `SidePanel`).
  */
@@ -183,13 +270,17 @@ internal fun MovieMorePanel(
     files: List<FileRef>,
     isWatched: Boolean,
     hasProgress: Boolean,
+    fixing: Boolean,
+    onFixing: (Boolean) -> Unit,
+    fix: FixMetadataUi,
+    onFixed: () -> Unit,
     refresh: MetadataRefreshUi,
     onRefresh: () -> Unit,
     onDismiss: () -> Unit,
     onMarkUnwatched: () -> Unit,
     onClearProgress: () -> Unit,
 ) {
-    OptionsPanel(visible = visible, onDismiss = onDismiss) {
+    OptionsPanel(visible, fixing, onFixing, fix, onDismiss, onFixed) {
         item(key = "refresh") { RefreshMetadataItem(refresh, onRefresh) }
         if (isWatched) {
             item(key = "unwatched") { PanelItem(stringResource(R.string.detail_mark_unwatched), onMarkUnwatched) }
@@ -206,17 +297,21 @@ internal fun MovieMorePanel(
     }
 }
 
-/** Show "Options" panel: "Refresh metadata", mark show as watched/unwatched. */
+/** Show "Options" panel: "Fix metadata", "Refresh metadata", mark show as watched/unwatched. */
 @Composable
 internal fun ShowMorePanel(
     visible: Boolean,
     allWatched: Boolean,
+    fixing: Boolean,
+    onFixing: (Boolean) -> Unit,
+    fix: FixMetadataUi,
+    onFixed: () -> Unit,
     refresh: MetadataRefreshUi,
     onRefresh: () -> Unit,
     onDismiss: () -> Unit,
     onToggleShowWatched: () -> Unit,
 ) {
-    OptionsPanel(visible = visible, onDismiss = onDismiss) {
+    OptionsPanel(visible, fixing, onFixing, fix, onDismiss, onFixed) {
         item(key = "refresh") { RefreshMetadataItem(refresh, onRefresh) }
         item(key = "watched") {
             PanelItem(
@@ -268,19 +363,18 @@ internal fun EpisodePanel(
 }
 
 @Composable
-private fun SmallSpinner() {
+internal fun Spinner(size: Dp, strokeWidth: Dp, color: Color = LocalContentColor.current) {
     val rotation = rememberInfiniteTransition(label = "spinner")
         .animateFloat(0f, 360f, infiniteRepeatable(tween(900, easing = LinearEasing)), label = "spinnerAngle")
-    val color = LocalContentColor.current
-    Canvas(Modifier.size(12.dp).graphicsLayer { rotationZ = rotation.value }) {
-        val stroke = 1.5.dp.toPx()
+    Canvas(Modifier.size(size).graphicsLayer { rotationZ = rotation.value }) {
+        val stroke = strokeWidth.toPx()
         drawArc(
             color,
             startAngle = 0f,
             sweepAngle = 270f,
             useCenter = false,
             topLeft = Offset(stroke / 2, stroke / 2),
-            size = Size(size.width - stroke, size.height - stroke),
+            size = Size(this.size.width - stroke, this.size.height - stroke),
             style = Stroke(stroke, cap = StrokeCap.Round),
         )
     }

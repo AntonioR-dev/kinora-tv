@@ -46,7 +46,7 @@ class TmdbHttpApiTest {
         val t = FakeTransport { _, _ -> ok(res("search_movie.json")) }
         val r = api(t).searchMovies("Contact", 1997)
         assertEquals(2, r.size)
-        assertEquals(TmdbCandidate(686, "Contact", "Contact", 1997, 40.5), r[0])
+        assertEquals(TmdbCandidate(686, "Contact", "Contact", 1997, 40.5, overview = "Ellie Arroway..."), r[0])
         assertEquals(TmdbCandidate(9999, "Il Contatto", "Contact Zero", null, 1.25), r[1])
         val u = t.urls.single()
         assertEquals("/3/search/movie", u.encodedPath)
@@ -62,6 +62,15 @@ class TmdbHttpApiTest {
         val t = FakeTransport { _, _ -> ok(res("search_movie.json")) }
         api(t).searchMovies("Contact", null)
         assertNull(t.urls.single().queryParameter("year"))
+    }
+
+    @Test
+    fun searchKeepsPlotAndPoster() = runTest {
+        val body = """{"results":[{"id":1,"title":"A","overview":"Plot","poster_path":"/a.jpg"},
+            {"id":2,"title":"B","overview":"","poster_path":null}]}"""
+        val r = api(FakeTransport { _, _ -> ok(body) }).searchMovies("A", null)
+        assertEquals(listOf("Plot", null), r.map { it.overview })
+        assertEquals(listOf("/a.jpg", null), r.map { it.posterPath })
     }
 
     @Test

@@ -12,6 +12,8 @@ data class TmdbCandidate(
     val year: Int?,
     val popularity: Double,
     val originCountries: List<String> = emptyList(),
+    val overview: String? = null,
+    val posterPath: String? = null,
 )
 
 /** Only the requested seasons. */

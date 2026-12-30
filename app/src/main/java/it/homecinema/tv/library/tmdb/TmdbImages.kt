@@ -10,6 +10,8 @@ package it.homecinema.tv.library.tmdb
 object TmdbImages {
     private const val BASE = "https://image.tmdb.org/t/p/"
 
+    /** Poster of a search result (80×120 px). */
+    const val SIZE_POSTER_TINY = "w92"
     /** Poster for grid and rows (212×318 px). */
     const val SIZE_POSTER = "w342"
     /** Large poster of the list (560×840 px); w500 used to be upscaled 1.12×. */
@@ -34,6 +36,7 @@ object TmdbImages {
     const val SIZE_POSTER_CROP = "w500"
 
     fun poster(path: String?): String? = build(SIZE_POSTER, path)
+    fun posterTiny(path: String?): String? = build(SIZE_POSTER_TINY, path)
     fun backdrop(path: String?): String? = build(SIZE_BACKDROP, path)
     fun still(path: String?): String? = build(SIZE_STILL, path)
     fun profile(path: String?): String? = build(SIZE_PROFILE, path)

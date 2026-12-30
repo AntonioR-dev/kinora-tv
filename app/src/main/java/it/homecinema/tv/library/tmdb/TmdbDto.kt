@@ -17,6 +17,8 @@ internal class SearchResultDto(
     @SerialName("first_air_date") val firstAirDate: String? = null,
     val popularity: Double = 0.0,
     @SerialName("origin_country") val originCountry: List<String> = emptyList(),
+    val overview: String? = null,
+    @SerialName("poster_path") val posterPath: String? = null,
 )
 
 @Serializable

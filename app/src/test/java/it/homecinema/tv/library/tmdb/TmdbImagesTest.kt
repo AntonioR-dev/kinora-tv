@@ -53,6 +53,12 @@ class TmdbImagesTest {
     }
 
     @Test
+    fun searchResultPoster() {
+        assertEquals("https://image.tmdb.org/t/p/w92/p.jpg", TmdbImages.posterTiny("/p.jpg"))
+        assertNull(TmdbImages.posterTiny(null))
+    }
+
+    @Test
     fun nullOrEmptyGiveNull() {
         assertNull(TmdbImages.poster(null))
         assertNull(TmdbImages.backdrop(""))

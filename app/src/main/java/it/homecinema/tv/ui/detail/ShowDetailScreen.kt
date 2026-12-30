@@ -83,6 +83,10 @@ internal fun ShowDetailScreen(
     refresh: MetadataRefreshUi,
     onRefreshMetadata: () -> Unit,
     onOptionsClosed: () -> Unit,
+    fix: FixMetadataUi,
+    /** The page took the place of one merged by a change asked there: it starts on "...". */
+    startOnOptions: Boolean,
+    onStartedOnOptions: () -> Unit,
     onPlayEpisode: (EpisodeUi, startMs: Long) -> Unit,
     onPlayFromStart: (EpisodeUi) -> Unit,
     onToggleFavorite: () -> Unit,
@@ -120,6 +124,8 @@ internal fun ShowDetailScreen(
     var tabsFocused by remember { mutableStateOf(false) }
     var pageBFocused by remember { mutableStateOf(false) }
     var moreOpen by remember { mutableStateOf(false) }
+    var fixing by remember { mutableStateOf(false) }
+    val onOptions = remember { startOnOptions }
     var episodePanelOpen by remember { mutableStateOf(false) }
     var panelEpisode by remember { mutableStateOf<EpisodeUi?>(null) }
     val page by animateFloatAsState(
@@ -140,7 +146,11 @@ internal fun ShowDetailScreen(
         }
     }
 
-    InitialFocus(if (hasEpisodes) targetFocus else favFocus, reset = !hasEpisodes)
+    InitialFocus(
+        if (onOptions) moreFocus else if (hasEpisodes) targetFocus else favFocus,
+        reset = !hasEpisodes && !onOptions,
+    )
+    LaunchedEffect(Unit) { if (onOptions) onStartedOnOptions() }
 
     // Down from the top-right buttons: the season tabs, else the cast, else nowhere.
     val topDown = when {
@@ -312,7 +322,10 @@ internal fun ShowDetailScreen(
             RoundIconButton(
                 icon = R.drawable.ic_more_horiz,
                 contentDescription = stringResource(R.string.detail_more),
-                onClick = { moreOpen = true },
+                onClick = {
+                    fixing = false
+                    moreOpen = true
+                },
                 size = ChromeHeight,
                 modifier = Modifier
                     .focusRequester(moreFocus)
@@ -328,6 +341,10 @@ internal fun ShowDetailScreen(
         ShowMorePanel(
             visible = moreOpen,
             allWatched = model.allWatched,
+            fixing = fixing,
+            onFixing = { fixing = it },
+            fix = fix,
+            onFixed = ::closeMore,
             refresh = refresh,
             onRefresh = onRefreshMetadata,
             onDismiss = ::closeMore,

@@ -310,6 +310,8 @@ class TmdbHttpApi(
         year = yearOf(if (show) firstAirDate else releaseDate),
         popularity = popularity,
         originCountries = originCountry,
+        overview = overview.blankToNull(),
+        posterPath = posterPath.blankToNull(),
     )
 
     /** TMDb answers "xx" for titles with no language. */

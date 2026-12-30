@@ -12,6 +12,7 @@ import it.homecinema.tv.library.tmdb.MetadataEnricher
 import it.homecinema.tv.library.tmdb.MetadataLanguageSetting
 import it.homecinema.tv.library.tmdb.OkHttpTransport
 import it.homecinema.tv.library.tmdb.RateLimiter
+import it.homecinema.tv.library.tmdb.TitleSearch
 import it.homecinema.tv.library.tmdb.TmdbApi
 import it.homecinema.tv.library.tmdb.TmdbCredential
 import it.homecinema.tv.library.tmdb.TmdbHttpApi
@@ -66,6 +67,17 @@ object LibraryGraph {
                 },
             ).also { keys = it }
         }
+
+    /** The search for the right title of a wrong match: same key, language, transport and limiter as the matching. */
+    fun titleSearch(context: Context): TitleSearch {
+        val keys = tmdbKeys(context)
+        val language = metadataLanguage(context)
+        return TitleSearch(
+            api = { keys.awaitLoaded().credential?.let { apiFor(it, language.effective()) } },
+            clock = System::currentTimeMillis,
+            currentYear = { Calendar.getInstance().get(Calendar.YEAR) },
+        )
+    }
 
     /** The stores of all sources (shared by the repository and the first read of the metadata language). */
     fun sourceStores(app: Context): SourceStores =

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -69,6 +70,10 @@ internal fun MovieDetailScreen(
     refresh: MetadataRefreshUi,
     onRefreshMetadata: () -> Unit,
     onOptionsClosed: () -> Unit,
+    fix: FixMetadataUi,
+    /** The page took the place of one merged by a change asked there: it starts on "...". */
+    startOnOptions: Boolean,
+    onStartedOnOptions: () -> Unit,
     onPlay: (file: FileRef, startMs: Long) -> Unit,
     onRestart: (file: FileRef) -> Unit,
     onToggleFavorite: () -> Unit,
@@ -88,6 +93,8 @@ internal fun MovieDetailScreen(
     val versionsFocus = remember { FocusRequester() }
     var panel by remember { mutableStateOf(MoviePanel.NONE) }
     var castFocused by remember { mutableStateOf(false) }
+    var fixing by remember { mutableStateOf(false) }
+    val onOptions = remember { startOnOptions }
     val page by animateFloatAsState(
         targetValue = if (castFocused) 1f else 0f,
         animationSpec = tween(PAGE_ANIM_MS),
@@ -95,7 +102,8 @@ internal fun MovieDetailScreen(
     )
     val hasCast = model.cast.isNotEmpty()
 
-    InitialFocus(playFocus)
+    InitialFocus(if (onOptions) moreFocus else playFocus)
+    LaunchedEffect(Unit) { if (onOptions) onStartedOnOptions() }
 
     fun closePanel(back: FocusRequester) {
         // The outcome of a refresh has been read.
@@ -182,7 +190,10 @@ internal fun MovieDetailScreen(
         RoundIconButton(
             icon = R.drawable.ic_more_horiz,
             contentDescription = stringResource(R.string.detail_more),
-            onClick = { panel = MoviePanel.MORE },
+            onClick = {
+                fixing = false
+                panel = MoviePanel.MORE
+            },
             size = ChromeHeight,
             modifier = Modifier
                 .align(Alignment.TopEnd)
@@ -196,6 +207,10 @@ internal fun MovieDetailScreen(
             files = model.files,
             isWatched = model.isWatched,
             hasProgress = model.progress != null,
+            fixing = fixing,
+            onFixing = { fixing = it },
+            fix = fix,
+            onFixed = { closePanel(moreFocus) },
             refresh = refresh,
             onRefresh = onRefreshMetadata,
             onDismiss = { closePanel(moreFocus) },

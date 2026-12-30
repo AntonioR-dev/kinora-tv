@@ -35,7 +35,7 @@
     <string name="privacy_source">Um die Bibliothek zu lesen und Videos abzuspielen. Beim Öffnen der Netzwerkordner-Ansicht werden auch Computer mit Dateifreigabe im Heimnetz gesucht. Ist die Option aktiv, erhält und speichert der Plex-Server, was du ansiehst, und deine Position.</string>
     <string name="privacy_jellyfin">Nur dein Server. Er wird automatisch im Heimnetz gesucht. Der Server erhält den Gerätenamen, eine zufällige Kennung sowie Name und Version der App. Ist die Meldung aktiv, erhält er auch, was du ansiehst, deine Position und „Gesehen“-Markierungen, und Kinora liest die dort gespeicherten Positionen. Mit HTTP ist die Verbindung nicht verschlüsselt.</string>
     <string name="privacy_plextv">Nur wenn du Plex hinzufügst: zur Anmeldung und um die Adresse des Servers zu finden. Eine bei der Anmeldung zufällig erzeugte Kennung wird an plex.tv und an deinen Plex-Server gesendet.</string>
-    <string name="privacy_tmdb">Für Handlungen und Bilder: sucht die Titel deiner Bibliothek mit deinem Schlüssel.</string>
+    <string name="privacy_tmdb">Für Handlungen und Bilder: sucht mit deinem Schlüssel die Titel deiner Bibliothek und das, was du beim Korrigieren der Metadaten eingibst.</string>
     <string name="privacy_introdb">Zum Überspringen von Intros, Rückblicken und Abspann: sendet die TMDB-ID, Staffel und Folge. Abschaltbar.</string>
     <string name="privacy_github">Um zu erfahren, ob es eine neue Version gibt: automatisch höchstens einmal am Tag (abschaltbar) oder wenn du es verlangst. Ohne Kennung.</string>
     <string name="privacy_footer">Jeder kontaktierte Onlinedienst sieht deine IP-Adresse sowie Name und Version der App.</string>

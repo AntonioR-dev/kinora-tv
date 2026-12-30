@@ -35,7 +35,7 @@
     <string name="privacy_source">To read the library and play your videos. Opening the network folder screen also looks for computers with file sharing on your home network. With the option on, the Plex server also receives and records what you watch and your position.</string>
     <string name="privacy_jellyfin">Only your server. Automatic search looks for it on your home network. The server receives the device name, a random identifier and the app name and version. When reporting is on, it also receives what you watch, your position and watched marks, and Kinora reads the resume points saved there. With HTTP the connection is not encrypted.</string>
     <string name="privacy_plextv">Only if you add Plex: to sign in and find your server’s address. A random identifier created when you sign in is sent to plex.tv and to your Plex server.</string>
-    <string name="privacy_tmdb">For plots and images: it looks up the titles of your library using your key.</string>
+    <string name="privacy_tmdb">For plots and images: it looks up the titles of your library, and what you type when you fix metadata, using your key.</string>
     <string name="privacy_introdb">To skip intros, recaps and end credits: it sends the TMDB id, the season and the episode. You can turn it off.</string>
     <string name="privacy_github">To see if a new version exists: automatically at most once a day (you can turn it off), or when you ask. No identifier.</string>
     <string name="privacy_footer">Each online service contacted sees your IP address and the app name and version.</string>

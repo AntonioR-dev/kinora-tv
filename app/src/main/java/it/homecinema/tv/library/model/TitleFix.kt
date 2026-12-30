@@ -5,7 +5,8 @@ import kotlinx.serialization.Serializable
 /** Version of the fixes file this app can read. */
 const val FIXES_VERSION = 1
 
-private const val MAX_PATHS = 50
+/** The most paths kept for a title. */
+const val MAX_PATHS = 50
 
 @Serializable
 enum class FixType { MOVIE, SHOW }
