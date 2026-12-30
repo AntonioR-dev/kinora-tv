@@ -38,6 +38,10 @@ import it.homecinema.tv.data.smb.SmbEntry
 import it.homecinema.tv.data.smb.SmbManager
 import it.homecinema.tv.data.smb.SmbServer
 import it.homecinema.tv.library.LibraryGraph
+import it.homecinema.tv.library.TitleId
+import it.homecinema.tv.library.TitleRefresh
+import it.homecinema.tv.library.TitleResult
+import it.homecinema.tv.library.TitleType
 import it.homecinema.tv.library.model.FileRef
 import it.homecinema.tv.library.model.Library
 import it.homecinema.tv.library.model.RemoteEntry
@@ -95,6 +99,7 @@ import it.homecinema.tv.ui.catalog.GridEntry
 import it.homecinema.tv.ui.catalog.rememberFormatStrings
 import it.homecinema.tv.ui.catalog.MediaType
 import it.homecinema.tv.ui.detail.DetailLogic
+import it.homecinema.tv.ui.detail.MetadataRefreshUi
 import it.homecinema.tv.ui.detail.MovieDetailScreen
 import it.homecinema.tv.ui.detail.ShowDetailScreen
 import it.homecinema.tv.ui.explorer.DriveNeededDialog
@@ -285,6 +290,10 @@ private sealed interface Screen {
     data class DriveRemoved(val savedMs: Long?) : Screen
 }
 
+/** The key that now holds the title [key], if a refresh merged it into another one. */
+private fun mergedKey(state: TitleRefresh?, key: String): String? =
+    ((state as? TitleRefresh.Finished)?.result as? TitleResult.Done)?.key?.takeIf { it != key }
+
 /** Key of a screen's saved state (rememberSaveable) in the [androidx.compose.runtime.saveable.SaveableStateHolder]. */
 private fun screenKeyOf(screen: Screen): String = when (screen) {
     Screen.Home -> "home"
@@ -404,6 +413,7 @@ fun FilmApp(prefill: NetworkPrefill) {
     val lib by repo.library.collectAsState()
     val scanStatus by repo.status.collectAsState()
     val tmdb by repo.tmdb.collectAsState()
+    val titleRefresh by repo.titleRefresh.collectAsState()
     val movies = remember(lib) { CatalogMapper.movies(lib) }
 
     LaunchedEffect(Unit) {
@@ -1135,8 +1145,17 @@ fun FilmApp(prefill: NetworkPrefill) {
                                 base.withServer(found, kinoraAtMs(UserStateIndex(user), base.ref, cleared))
                             }
                         }
+                        val state = titleRefresh[TitleId(TitleType.MOVIE, screen.key)]
+                        // Merged into another title by the refresh: its page takes the place of this one.
+                        val merged = mergedKey(state, screen.key)?.takeIf { base == null }
+                        LaunchedEffect(merged) {
+                            if (merged != null && stack.lastOrNull() == screen) replaceTop(Screen.MovieDetail(merged))
+                        }
                         MovieDetailScreen(
                             model = model,
+                            refresh = MetadataRefreshUi(state, tmdb != TmdbAvailability.NO_KEY),
+                            onRefreshMetadata = { repo.refreshTitle(TitleType.MOVIE, screen.key) },
+                            onOptionsClosed = { repo.dismissRefresh(TitleType.MOVIE, screen.key) },
                             onPlay = { file, startMs -> play(file, model?.ref, startMs, model?.let { PlaybackInfo.movie(it, fmt) }) },
                             onRestart = { file ->
                                 val info = model?.let { PlaybackInfo.movie(it, fmt) }
@@ -1196,8 +1215,16 @@ fun FilmApp(prefill: NetworkPrefill) {
                                 base.withServer(seen) { kinoraAtMs(history, it, cleared[it.mediaKey]) }
                             }
                         }
+                        val state = titleRefresh[TitleId(TitleType.SHOW, screen.key)]
+                        val merged = mergedKey(state, screen.key)?.takeIf { base == null }
+                        LaunchedEffect(merged) {
+                            if (merged != null && stack.lastOrNull() == screen) replaceTop(Screen.ShowDetail(merged))
+                        }
                         ShowDetailScreen(
                             model = model,
+                            refresh = MetadataRefreshUi(state, tmdb != TmdbAvailability.NO_KEY),
+                            onRefreshMetadata = { repo.refreshTitle(TitleType.SHOW, screen.key) },
+                            onOptionsClosed = { repo.dismissRefresh(TitleType.SHOW, screen.key) },
                             onPlayEpisode = { ep, startMs ->
                                 play(ep.file, ep.ref, startMs, model?.let { PlaybackInfo.episode(it.item, ep, fmt) })
                             },

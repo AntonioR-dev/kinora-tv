@@ -31,8 +31,15 @@
     <string name="detail_more">Plus d’options</string>
     <string name="detail_file_info">Infos sur le fichier</string>
     <string name="detail_clear_progress">Effacer la progression</string>
-    <string name="detail_fix_match">Corriger l’association</string>
-    <string name="detail_coming_soon">bientôt disponible</string>
+    <string name="detail_options">Options</string>
+    <string name="detail_refresh_metadata">Actualiser les métadonnées</string>
+    <string name="detail_refresh_hint">Télécharger à nouveau résumé et images</string>
+    <string name="detail_refresh_running">Actualisation en cours…</string>
+    <string name="detail_refresh_done">Métadonnées actualisées</string>
+    <string name="detail_refresh_not_found">Aucun titre trouvé sur TMDb</string>
+    <string name="detail_refresh_unreachable">TMDb injoignable. Réessayez.</string>
+    <string name="detail_refresh_invalid_key">La clé TMDb n’est pas valide.</string>
+    <string name="detail_refresh_needs_key">Une clé TMDb est nécessaire</string>
     <string name="detail_choose_version">Choisir une version</string>
     <string name="detail_audio_langs">Audio</string>
     <string name="detail_sub_langs">Sous-titres</string>

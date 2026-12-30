@@ -23,8 +23,11 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -75,6 +78,24 @@ class LibraryRepository(
 
     /** Serializes disk reads, writes and deletions. */
     private val stateLock = Mutex()
+
+    /**
+     * Changes to single titles, applied again to what a run started before them publishes. Read and written under
+     * [stateLock].
+     */
+    private var changeSeq = 0L
+    private val changes = ArrayList<Change>()
+
+    private class Change(val seq: Long, val generation: Int, val patch: TitlePatch)
+
+    private val _titleRefresh = MutableStateFlow<Map<TitleId, TitleRefresh>>(emptyMap())
+    /** The title refreshes of the active source: running, or finished and not dismissed. */
+    val titleRefresh: StateFlow<Map<TitleId, TitleRefresh>> = _titleRefresh.asStateFlow()
+
+    /** Guarded by [epochLock]. */
+    private val refreshing = HashMap<TitleId, Deferred<TitleResult>>()
+    /** Moves only when the source changes, unlike [epoch]. Written under [epochLock]. */
+    @Volatile private var sourceGeneration = 0
 
     /** Guards the fields below, and makes "is this epoch still current" and the publication one step. */
     private val epochLock = Any()
@@ -265,6 +286,92 @@ class LibraryRepository(
         scope.launch { runRematch(myEpoch) }.also { current = it }
     }
 
+    /**
+     * Downloads the metadata of one title again (an unmatched one is searched again), without reading files or
+     * the server. It runs beside a running scan, which does not overwrite its result, and it goes on when the
+     * caller is cancelled. A second request for a title already being refreshed returns the first one.
+     */
+    fun refreshTitle(type: TitleType, key: String): Deferred<TitleResult> = synchronized(epochLock) {
+        val id = TitleId(type, key)
+        refreshing[id]?.let { return@synchronized it }
+        val generation = sourceGeneration
+        _titleRefresh.value = _titleRefresh.value + (id to TitleRefresh.Running)
+        // Lazy, so that it is registered before it can end.
+        val job = scope.async(start = CoroutineStart.LAZY) {
+            val me = currentCoroutineContext()[Job]
+            val result = try {
+                refreshOne(generation, type, key, me)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                log("title refresh failed: ${e.javaClass.simpleName}")
+                TitleResult.Unreachable
+            }
+            synchronized(epochLock) { finishRefresh(generation, id, result, me) }
+            result
+        }
+        refreshing[id] = job
+        job.start()
+        job
+    }
+
+    /** Forgets the outcome of a finished refresh. */
+    fun dismissRefresh(type: TitleType, key: String): Unit = synchronized(epochLock) {
+        val id = TitleId(type, key)
+        if (_titleRefresh.value[id] is TitleRefresh.Finished) _titleRefresh.value = _titleRefresh.value - id
+    }
+
+    /** Called under [epochLock] by the job [me], as its last step; does nothing if it has already done it. */
+    private fun finishRefresh(generation: Int, id: TitleId, result: TitleResult, me: Job?) {
+        if (generation != sourceGeneration || refreshing[id] !== me) return
+        refreshing.remove(id)
+        val finished = TitleRefresh.Finished(result)
+        var next = _titleRefresh.value + (id to finished)
+        // Merged into another title: that one's page shows the outcome too.
+        if (result is TitleResult.Done) next = next + (id.copy(key = result.key) to finished)
+        _titleRefresh.value = next
+    }
+
+    private suspend fun refreshOne(generation: Int, type: TitleType, key: String, me: Job?): TitleResult {
+        val start = synchronized(epochLock) { if (generation == sourceGeneration) _library.value else null }
+            ?: return TitleResult.Gone
+        val enricher = enricherFor(start.sourceId)
+        val fetched = when (val answer = enricher.fetchTitle(start, type, key)) {
+            is MetadataEnricher.Fetched.Failed -> return answer.result
+            is MetadataEnricher.Fetched.Ready -> answer
+        }
+        // The language was changed meanwhile: the rematch that follows downloads in the new one.
+        if (enricher.language() != fetched.language) return TitleResult.Gone
+        return stateLock.withLock {
+            val library = synchronized(epochLock) { if (generation == sourceGeneration) _library.value else null }
+                ?: return@withLock TitleResult.Gone
+            val present = when (type) {
+                TitleType.MOVIE -> library.movies.any { it.key == key }
+                TitleType.SHOW -> library.shows.any { it.key == key }
+            }
+            val patched = (if (present) fetched.patch.applyTo(library) else null) ?: return@withLock TitleResult.Gone
+            val movies = DuplicateMerger.movies(patched.movies)
+            val shows = DuplicateMerger.shows(patched.shows)
+            val next = patched.copy(movies = movies.items, shows = shows.items)
+            changes.removeAll { it.generation != generation }
+            changes += Change(++changeSeq, generation, fetched.patch)
+            save(storeFor(next.sourceId), next)
+            val done = TitleResult.Done((movies.survivors + shows.survivors)[key] ?: key)
+            // Under the lock: a removal of the source, which waits for it, deletes what is written here.
+            if (generation != sourceGeneration) return@withLock TitleResult.Gone
+            enricher.replaceCached(next, type, fetched.patch.tmdbId)
+            synchronized(epochLock) {
+                if (generation != sourceGeneration) return@withLock TitleResult.Gone
+                // Before the library: the page of an absorbed title must know where it went as soon as it is gone.
+                finishRefresh(generation, TitleId(type, key), done, me)
+                // The source may have been marked for a new scan meanwhile ([contentsChanged]).
+                val partial = next.partialScan || _library.value?.partialScan == true
+                _library.value = next.copy(partialScan = partial)
+            }
+            done
+        }
+    }
+
     /** Publishes a TMDb availability decided outside a run (key saved, removed or verified in Settings). */
     fun setTmdbAvailability(value: TmdbAvailability) {
         _tmdb.value = value
@@ -336,6 +443,11 @@ class LibraryRepository(
     /** Called under [epochLock]: ends the current epoch and makes [source] the active one. */
     private fun switchLocked(source: LibrarySource?) {
         epoch++
+        if (source?.id != active?.id) {
+            sourceGeneration++
+            refreshing.clear()
+            _titleRefresh.value = emptyMap()
+        }
         current?.cancel()
         current = null
         currentIsRematch = false
@@ -472,22 +584,28 @@ class LibraryRepository(
     private suspend fun doRematch(myEpoch: Int, idleIfNothing: Boolean = false) {
         // The library in memory says which source's store and caches this run uses.
         var library: Library? = null
-        if (!ifCurrent(myEpoch) { library = _library.value }) return
+        var since = 0L
+        val current = stateLock.withLock {
+            since = changeSeq
+            ifCurrent(myEpoch) { library = _library.value }
+        }
+        if (!current) return
         val start = library ?: return
         val store = storeFor(start.sourceId)
         val t0 = System.nanoTime()
         var requestedItems = 0
-        val result = enricherFor(start.sourceId).enrich(
+        val enricher = enricherFor(start.sourceId)
+        val result = enricher.enrich(
             library = start,
             force = false,
             onProgress = { done, total ->
                 requestedItems = total
                 publishStatus(myEpoch, ScanStatus.Matching(done, total))
             },
-            onUpdate = { lib -> publishLibrary(myEpoch, store, lib) },
+            onUpdate = { lib -> publishLibrary(myEpoch, store, lib, since) },
         )
         log("rematch: items=$requestedItems tmdb=${result.availability} time_ms=${ms(t0)}")
-        if (!publishLibrary(myEpoch, store, result.library)) return
+        if (!publishResult(myEpoch, store, enricher, result.library, since)) return
         ifCurrent(myEpoch) { _tmdb.value = result.availability }
         publishStatus(
             myEpoch,
@@ -525,13 +643,17 @@ class LibraryRepository(
         val store = storeFor(sourceId)
         val enricher = enricherFor(sourceId)
 
-        var previous = (_library.value?.takeIf { it.sourceId == sourceId } ?: loadSaved(store))
-            ?.takeIf { it.sourceId == sourceId }
+        // The library this run starts from and the changes it already holds, taken in one step.
+        var since = 0L
+        var previous = stateLock.withLock {
+            since = changeSeq
+            (_library.value?.takeIf { it.sourceId == sourceId } ?: loadLocked(store))?.takeIf { it.sourceId == sourceId }
+        }
         // Cached text of the current language applies before the walk: it must not depend on the folder.
         previous?.let { old ->
             val local = enricher.localize(old)
             if (local != old) {
-                if (!publishLibrary(myEpoch, store, local)) return null
+                if (publishLibrary(myEpoch, store, local, since) == null) return null
                 previous = local
             }
         }
@@ -583,7 +705,7 @@ class LibraryRepository(
         ifCurrent(myEpoch) { unreadSources -= source.id }
 
         val level = merged.library.scanAccess?.let(StorageAccess::valueOf)
-        if (!publishLibrary(myEpoch, store, merged.library)) return level
+        if (publishLibrary(myEpoch, store, merged.library, since) == null) return level
         // The index of a drive just connected (maybe while the app was closed), or never scanned, may have listed
         // only part of it. A source counts as walked once it needs no repeat, so one dropped by a switch is not lost.
         if (source is LocalSource) {
@@ -609,10 +731,10 @@ class LibraryRepository(
                 requestedItems = total
                 publishStatus(myEpoch, ScanStatus.Matching(done, total))
             },
-            onUpdate = { lib -> publishLibrary(myEpoch, store, lib) },
+            onUpdate = { lib -> publishLibrary(myEpoch, store, lib, since) },
         )
         log("matching: items=$requestedItems tmdb=${result.availability} time_ms=${ms(t2)}")
-        if (!publishLibrary(myEpoch, store, result.library)) return level
+        if (!publishResult(myEpoch, store, enricher, result.library, since)) return level
         ifCurrent(myEpoch) { _tmdb.value = result.availability }
         publishStatus(myEpoch, ScanStatus.Done(clock(), merged.added, merged.removed))
         log("done: movies=${result.library.movies.size} shows=${result.library.shows.size} total_time_ms=${ms(t0)}")
@@ -642,9 +764,45 @@ class LibraryRepository(
     private fun missingFiles(previous: Library?, next: Library): Set<String> =
         previous?.filePaths().orEmpty() - next.filePaths()
 
-    /** Saves to [store] and publishes, unless the source changed in the meantime. false = discarded. */
-    private suspend fun publishLibrary(myEpoch: Int, store: LibraryStore, library: Library): Boolean = stateLock.withLock {
-        if (!ifCurrent(myEpoch) {}) return@withLock false
+    /**
+     * Saves to [store] and publishes, unless the source changed in the meantime (null = discarded). Every run
+     * publishes here: the changes to single titles made after it took its library (number [since]) are applied
+     * again, so it does not overwrite them. Returns what was published.
+     */
+    private suspend fun publishLibrary(myEpoch: Int, store: LibraryStore, library: Library, since: Long): Library? =
+        stateLock.withLock {
+            if (!ifCurrent(myEpoch) {}) return@withLock null
+            var next = library
+            for (change in changes) {
+                if (change.seq <= since || change.generation != sourceGeneration) continue
+                next = change.patch.applyTo(next) ?: next
+            }
+            if (next !== library) {
+                next = next.copy(
+                    movies = DuplicateMerger.movies(next.movies).items,
+                    shows = DuplicateMerger.shows(next.shows).items,
+                )
+            }
+            save(store, next)
+            // Checked again: the source may have changed while saving.
+            if (ifCurrent(myEpoch) { _library.value = next }) next else null
+        }
+
+    /** [publishLibrary] for the end of a matching; false = discarded. */
+    private suspend fun publishResult(
+        myEpoch: Int,
+        store: LibraryStore,
+        enricher: MetadataEnricher,
+        library: Library,
+        since: Long,
+    ): Boolean {
+        val published = publishLibrary(myEpoch, store, library, since) ?: return false
+        // The matching cached its own copy, older than a title refreshed meanwhile.
+        if (published !== library) enricher.rememberCurrent(published)
+        return true
+    }
+
+    private suspend fun save(store: LibraryStore, library: Library) {
         try {
             store.save(library)
         } catch (e: CancellationException) {
@@ -653,8 +811,6 @@ class LibraryRepository(
             // Disk full or similar: the library is shown anyway, and saving is retried next time.
             log("saving failed: ${e.javaClass.simpleName}")
         }
-        // Checked again: the source may have changed while saving.
-        ifCurrent(myEpoch) { _library.value = library }
     }
 
     private fun publishStatus(myEpoch: Int, status: ScanStatus) {
@@ -678,8 +834,11 @@ class LibraryRepository(
         return ScanStatus.Offline(clock(), problem.message, problem.kind)
     }
 
-    private suspend fun loadSaved(store: LibraryStore): Library? = try {
-        stateLock.withLock { store.load() }
+    private suspend fun loadSaved(store: LibraryStore): Library? = stateLock.withLock { loadLocked(store) }
+
+    /** Called under [stateLock]. */
+    private suspend fun loadLocked(store: LibraryStore): Library? = try {
+        store.load()
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {

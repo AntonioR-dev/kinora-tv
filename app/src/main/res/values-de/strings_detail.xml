@@ -29,8 +29,15 @@
     <string name="detail_more">Weitere Optionen</string>
     <string name="detail_file_info">Dateiinfo</string>
     <string name="detail_clear_progress">Fortschritt löschen</string>
-    <string name="detail_fix_match">Zuordnung korrigieren</string>
-    <string name="detail_coming_soon">in Kürze</string>
+    <string name="detail_options">Optionen</string>
+    <string name="detail_refresh_metadata">Metadaten aktualisieren</string>
+    <string name="detail_refresh_hint">Handlung und Bilder neu laden</string>
+    <string name="detail_refresh_running">Wird aktualisiert…</string>
+    <string name="detail_refresh_done">Metadaten aktualisiert</string>
+    <string name="detail_refresh_not_found">Kein Titel auf TMDb gefunden</string>
+    <string name="detail_refresh_unreachable">TMDb nicht erreichbar. Versuche es erneut.</string>
+    <string name="detail_refresh_invalid_key">Der TMDb-Schlüssel ist ungültig.</string>
+    <string name="detail_refresh_needs_key">TMDb-Schlüssel erforderlich</string>
     <string name="detail_choose_version">Version wählen</string>
     <string name="detail_audio_langs">Audio</string>
     <string name="detail_sub_langs">Untertitel</string>

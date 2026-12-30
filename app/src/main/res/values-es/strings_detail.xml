@@ -31,8 +31,15 @@
     <string name="detail_more">Más opciones</string>
     <string name="detail_file_info">Información del archivo</string>
     <string name="detail_clear_progress">Borrar progreso</string>
-    <string name="detail_fix_match">Corregir identificación</string>
-    <string name="detail_coming_soon">próximamente</string>
+    <string name="detail_options">Opciones</string>
+    <string name="detail_refresh_metadata">Actualizar metadatos</string>
+    <string name="detail_refresh_hint">Descarga de nuevo sinopsis e imágenes</string>
+    <string name="detail_refresh_running">Actualizando…</string>
+    <string name="detail_refresh_done">Metadatos actualizados</string>
+    <string name="detail_refresh_not_found">No se ha encontrado ningún título en TMDb</string>
+    <string name="detail_refresh_unreachable">No se puede acceder a TMDb. Reinténtalo.</string>
+    <string name="detail_refresh_invalid_key">La clave de TMDb no es válida.</string>
+    <string name="detail_refresh_needs_key">Se necesita una clave de TMDb</string>
     <string name="detail_choose_version">Elige una versión</string>
     <string name="detail_audio_langs">Audio</string>
     <string name="detail_sub_langs">Subtítulos</string>

@@ -30,8 +30,15 @@
     <string name="detail_more">More options</string>
     <string name="detail_file_info">File info</string>
     <string name="detail_clear_progress">Clear progress</string>
-    <string name="detail_fix_match">Fix match</string>
-    <string name="detail_coming_soon">coming soon</string>
+    <string name="detail_options">Options</string>
+    <string name="detail_refresh_metadata">Refresh metadata</string>
+    <string name="detail_refresh_hint">Download plot and images again</string>
+    <string name="detail_refresh_running">Refreshing…</string>
+    <string name="detail_refresh_done">Metadata updated</string>
+    <string name="detail_refresh_not_found">No title found on TMDb</string>
+    <string name="detail_refresh_unreachable">TMDb unreachable. Try again.</string>
+    <string name="detail_refresh_invalid_key">The TMDb key is not valid.</string>
+    <string name="detail_refresh_needs_key">A TMDb key is needed</string>
     <string name="detail_choose_version">Choose a version</string>
     <string name="detail_audio_langs">Audio</string>
     <string name="detail_sub_langs">Subtitles</string>

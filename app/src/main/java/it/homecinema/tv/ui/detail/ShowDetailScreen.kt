@@ -78,8 +78,11 @@ private val OVERVIEW_3_LINES = 66.dp
  * MENU or long press = episode panel. Back: closes the panels, otherwise FilmApp handles it.
  */
 @Composable
-fun ShowDetailScreen(
+internal fun ShowDetailScreen(
     model: ShowDetailModel?,
+    refresh: MetadataRefreshUi,
+    onRefreshMetadata: () -> Unit,
+    onOptionsClosed: () -> Unit,
     onPlayEpisode: (EpisodeUi, startMs: Long) -> Unit,
     onPlayFromStart: (EpisodeUi) -> Unit,
     onToggleFavorite: () -> Unit,
@@ -148,6 +151,8 @@ fun ShowDetailScreen(
     val belowEpisodes = if (hasCast) castFocus else FocusRequester.Cancel
 
     fun closeMore() {
+        // The outcome of a refresh has been read.
+        onOptionsClosed()
         moreOpen = false
         runCatching { moreFocus.requestFocus() }
     }
@@ -323,6 +328,8 @@ fun ShowDetailScreen(
         ShowMorePanel(
             visible = moreOpen,
             allWatched = model.allWatched,
+            refresh = refresh,
+            onRefresh = onRefreshMetadata,
             onDismiss = ::closeMore,
             onToggleShowWatched = {
                 onSetWatched(allRefs, !model.allWatched)

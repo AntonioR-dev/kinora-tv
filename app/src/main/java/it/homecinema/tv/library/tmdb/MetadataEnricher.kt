@@ -1,5 +1,9 @@
 package it.homecinema.tv.library.tmdb
 
+import it.homecinema.tv.library.DuplicateMerger
+import it.homecinema.tv.library.TitlePatch
+import it.homecinema.tv.library.TitleResult
+import it.homecinema.tv.library.TitleType
 import it.homecinema.tv.library.model.CachedSearch
 import it.homecinema.tv.library.model.EpisodeItem
 import it.homecinema.tv.library.model.EpisodeMeta
@@ -67,7 +71,130 @@ class MetadataEnricher(
         return result
     }
 
+    // ---- one title ----
+
+    sealed interface Fetched {
+        /** [language]: the one the metadata was asked in. */
+        data class Ready(val patch: TitlePatch, val language: String) : Fetched
+        data class Failed(val result: TitleResult) : Fetched
+    }
+
+    /**
+     * New metadata for the title [key] of [library], which is not changed. A title with a known id (matched, or
+     * from its key) is downloaded again, whatever is already saved; any other one is searched again, ignoring the
+     * cached search. All or nothing: any error gives [Fetched.Failed].
+     */
+    suspend fun fetchTitle(library: Library, type: TitleType, key: String): Fetched {
+        val movie = if (type == TitleType.MOVIE) library.movies.firstOrNull { it.key == key } else null
+        val show = if (type == TitleType.SHOW) library.shows.firstOrNull { it.key == key } else null
+        if (movie == null && show == null) return Fetched.Failed(TitleResult.Gone)
+        val language = languageProvider()
+        val forLanguage = apiForLanguage
+        val api = (if (forLanguage != null) forLanguage(language) else apiProvider())
+            ?: return Fetched.Failed(TitleResult.NoKey)
+        val state = movie?.match ?: show!!.match
+        val id = movie?.meta?.tmdbId ?: show?.meta?.tmdbId
+            ?: key.substringAfter(if (movie != null) "m:tmdb:" else "s:tmdb:", "").toIntOrNull()
+        val now = clock()
+        return try {
+            if (id != null) {
+                val isMatched = state.status == MatchStatus.MATCHED || state.status == MatchStatus.LOW_CONFIDENCE
+                val match = if (isMatched) null else MatchState(MatchStatus.MATCHED, state.attempts + 1, now)
+                val patch = if (movie != null) {
+                    val meta = api.movie(id, now)
+                    TitlePatch.Movie(key, meta.copy(metaLanguage = meta.metaLanguage ?: language), match)
+                } else {
+                    val seasons = show!!.episodes.map { it.season }.toSet()
+                    val details = api.show(id, seasons, now)
+                    TitlePatch.Show(
+                        key,
+                        details.meta.copy(metaLanguage = details.meta.metaLanguage ?: language),
+                        seasons,
+                        details.episodes.associateBy { it.season to it.episode },
+                        match,
+                    )
+                }
+                Fetched.Ready(patch, language)
+            } else {
+                searchTitle(api, language, library, movie, show)
+            }
+        } catch (_: TmdbException.Unauthorized) {
+            Fetched.Failed(TitleResult.InvalidKey)
+        } catch (_: TmdbException.NotFound) {
+            Fetched.Failed(TitleResult.NotFound)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            Fetched.Failed(TitleResult.Unreachable)
+        }
+    }
+
+    /** Matches one unmatched title again, as [enrich] does, but without the cached search. */
+    private suspend fun searchTitle(
+        api: TmdbApi,
+        language: String,
+        library: Library,
+        movie: MovieItem?,
+        show: ShowItem?,
+    ): Fetched {
+        val searchKey = searchKeyOf(show != null, movie?.localTitle ?: show!!.localTitle, movie?.year ?: show?.year)
+        val alone = library.copy(movies = emptyList(), shows = emptyList(), searchCache = library.searchCache - searchKey)
+        val run = Run(api, language, alone, false, { _, _ -> }, {})
+        val now = clock()
+        val newMovie = movie?.let { run.processMovie(it, now) }
+        val newShow = show?.let { run.processShow(it, now) }
+        return when ((newMovie?.match ?: newShow!!.match).status) {
+            MatchStatus.MATCHED, MatchStatus.LOW_CONFIDENCE -> {
+                val search = run.searched(searchKey)
+                val patch = if (newMovie != null) {
+                    TitlePatch.Movie(newMovie.key, newMovie.meta!!, newMovie.match, searchKey, search)
+                } else {
+                    val item = newShow!!
+                    TitlePatch.Show(
+                        item.key,
+                        item.meta!!,
+                        item.episodes.map { it.season }.toSet(),
+                        run.episodesOf(item.meta.tmdbId),
+                        item.match,
+                        searchKey,
+                        search,
+                    )
+                }
+                Fetched.Ready(patch, language)
+            }
+            MatchStatus.NOT_FOUND -> Fetched.Failed(TitleResult.NotFound)
+            else -> Fetched.Failed(TitleResult.Unreachable)
+        }
+    }
+
+    private fun searchKeyOf(isShow: Boolean, title: String, year: Int?): String =
+        "${if (isShow) "tv" else "movie"}|${TitleFold.fold(title)}|${year ?: ""}"
+
+    /** The language a run started now would use. */
+    suspend fun language(): String = languageProvider()
+
     // ---- per-language cache ----
+
+    /** Keeps the metadata of [library] (in the current language) in that language's cache. */
+    suspend fun rememberCurrent(library: Library) = remember(library, languageProvider())
+
+    /** After a title was downloaded again: its old text is dropped from every language, the new one is kept. */
+    suspend fun replaceCached(library: Library, type: TitleType, tmdbId: Int) {
+        val store = metaCache ?: return
+        for (option in MetadataLanguage.SUPPORTED) {
+            guarded {
+                val saved = store.load(option.tag) ?: return@guarded
+                val there = if (type == TitleType.MOVIE) tmdbId in saved.movies else tmdbId in saved.shows
+                if (!there) return@guarded
+                store.update(option.tag) { old ->
+                    val cache = old ?: saved
+                    if (type == TitleType.MOVIE) cache.copy(movies = cache.movies - tmdbId)
+                    else cache.copy(shows = cache.shows - tmdbId)
+                }
+            }
+        }
+        rememberCurrent(library)
+    }
 
     /** [library] in the current language as far as the cache allows. No network calls. */
     suspend fun localize(library: Library): Library =
@@ -355,20 +482,7 @@ class MetadataEnricher(
         private suspend fun refreshShow(item: ShowItem, now: Long): ShowItem {
             val id = item.meta?.tmdbId ?: return item
             try {
-                // Another item of the same show may already have everything this one needs.
-                val known = lock.withLock { knownShows[id] }?.takeIf { k ->
-                    item.episodes.all { ep -> ep.episode == null || (ep.season to ep.episode) in k.episodes }
-                }
-                val show = known ?: run {
-                    val seasons = item.episodes.map { it.season }.toSet()
-                    val details = call { api.show(id, seasons, now).stamped() }
-                    val fresh = details.episodes.associateBy { it.season to it.episode }
-                    lock.withLock {
-                        val prev = knownShows[id]
-                        knownShows[id] = KnownShow(details.meta, (prev?.episodes ?: emptyMap()) + fresh)
-                    }
-                    KnownShow(details.meta, fresh)
-                }
+                val show = showFor(id, item, now)
                 return item.copy(meta = show.meta, episodes = episodesWith(item, show.episodes))
             } catch (e: TmdbException.Unauthorized) {
                 throw e
@@ -379,9 +493,28 @@ class MetadataEnricher(
             }
         }
 
+        /**
+         * The show [id] with the episodes of [item]: what another item of the same show already got, if that
+         * covers all of them (a show split over two keys may not), else a download.
+         */
+        private suspend fun showFor(id: Int, item: ShowItem, now: Long): KnownShow {
+            val known = lock.withLock { knownShows[id] }?.takeIf { k ->
+                item.episodes.all { ep -> ep.episode == null || (ep.season to ep.episode) in k.episodes }
+            }
+            if (known != null) return known
+            val seasons = item.episodes.map { it.season }.toSet()
+            val details = call { api.show(id, seasons, now).stamped() }
+            val fresh = details.episodes.associateBy { it.season to it.episode }
+            lock.withLock {
+                val prev = knownShows[id]
+                knownShows[id] = KnownShow(details.meta, (prev?.episodes ?: emptyMap()) + fresh)
+            }
+            return KnownShow(details.meta, fresh)
+        }
+
         // ---- movies ----
 
-        private suspend fun processMovie(item: MovieItem, now: Long): MovieItem {
+        suspend fun processMovie(item: MovieItem, now: Long): MovieItem {
             try {
                 val resolution = idFromKey(item.key, "m:tmdb:")?.let { Resolution.Found(it, null) }
                     ?: resolve(false, item.localTitle, item.altTitles, item.year, now)
@@ -400,19 +533,21 @@ class MetadataEnricher(
 
         // ---- TV shows ----
 
-        private suspend fun processShow(item: ShowItem, now: Long): ShowItem {
+        suspend fun processShow(item: ShowItem, now: Long): ShowItem {
             try {
                 val resolution = idFromKey(item.key, "s:tmdb:")?.let { Resolution.Found(it, null) }
                     ?: resolve(true, item.localTitle, item.altTitles, item.year, now)
                 if (resolution !is Resolution.Found) return item.copy(match = notFound(item.match, now))
-                val seasons = item.episodes.map { it.season }.toSet()
-                val known = lock.withLock { knownShows[resolution.id] }
-                val show = if (known != null) {
-                    known
-                } else {
-                    val details = call { api.show(resolution.id, seasons, now).stamped() }
-                    KnownShow(details.meta, details.episodes.associateBy { it.season to it.episode })
-                        .also { k -> lock.withLock { knownShows[resolution.id] = k } }
+                val show = try {
+                    showFor(resolution.id, item, now)
+                } catch (e: TmdbException.Unauthorized) {
+                    throw e
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // Another item already has the show, if not every episode: enough to stay matched and merged.
+                    val partial = lock.withLock { knownShows[resolution.id] } ?: throw e
+                    keepOld(e, partial)
                 }
                 val episodes = episodesWith(item, show.episodes)
                 return item.copy(meta = show.meta, episodes = episodes, match = matched(item.match, resolution, now))
@@ -445,7 +580,7 @@ class MetadataEnricher(
          * is confident. A failing retry (other than a bad key) is ignored: the first pass decides.
          */
         private suspend fun resolve(isShow: Boolean, title: String, alts: List<String>, year: Int?, now: Long): Resolution {
-            val cacheKey = "${if (isShow) "tv" else "movie"}|${TitleFold.fold(title)}|${year ?: ""}"
+            val cacheKey = searchKeyOf(isShow, title, year)
             val cached = lock.withLock { cache[cacheKey] }
             if (cached != null && cached.ids.isNotEmpty() && now - cached.atMs < CACHE_TTL_MS) {
                 return Resolution.Found(cached.ids.first(), null)
@@ -518,65 +653,16 @@ class MetadataEnricher(
             val now = clock()
             val liveCache = cache.filterValues { now - it.atMs < CACHE_TTL_MS }
             return library.copy(
-                movies = mergeMovies(movies),
-                shows = mergeShows(shows),
+                movies = DuplicateMerger.movies(movies).items,
+                shows = DuplicateMerger.shows(shows).items,
                 searchCache = liveCache,
             )
         }
 
-        private fun mergeMovies(items: List<MovieItem>): List<MovieItem> {
-            val groups = items.indices.filter { items[it].match.status == MatchStatus.MATCHED && items[it].meta != null }
-                .groupBy { items[it].meta!!.tmdbId }.values.filter { it.size > 1 }
-            if (groups.isEmpty()) return items
-            val out = items.toMutableList()
-            val drop = HashSet<Int>()
-            for (g in groups) {
-                val keep = g.first()
-                val rest = g.drop(1).map { items[it] }
-                val k = items[keep]
-                out[keep] = k.copy(
-                    files = (k.files + rest.flatMap { it.files }).distinctBy { it.path },
-                    altTitles = mergeTitles(k.localTitle, k.altTitles, rest.map { it.localTitle to it.altTitles }),
-                    addedMs = minOf(k.addedMs, rest.minOf { it.addedMs }),
-                    year = k.year ?: rest.firstNotNullOfOrNull { it.year },
-                )
-                drop.addAll(g.drop(1))
-            }
-            return out.filterIndexed { i, _ -> i !in drop }
-        }
+        fun searched(cacheKey: String): CachedSearch? = cache[cacheKey]
 
-        private fun mergeShows(items: List<ShowItem>): List<ShowItem> {
-            val groups = items.indices.filter { items[it].match.status == MatchStatus.MATCHED && items[it].meta != null }
-                .groupBy { items[it].meta!!.tmdbId }.values.filter { it.size > 1 }
-            if (groups.isEmpty()) return items
-            val out = items.toMutableList()
-            val drop = HashSet<Int>()
-            for (g in groups) {
-                val keep = g.first()
-                val rest = g.drop(1).map { items[it] }
-                val k = items[keep]
-                out[keep] = k.copy(
-                    // Text in another language (a failed refresh) must not end up under the kept show's language.
-                    episodes = (k.episodes + rest.flatMap { r ->
-                        val same = MetaLanguageCache.languageOf(r.meta?.metaLanguage) ==
-                            MetaLanguageCache.languageOf(k.meta?.metaLanguage)
-                        if (same) r.episodes else r.episodes.map { it.copy(meta = null) }
-                    }).distinctBy { it.file.path },
-                    altTitles = mergeTitles(k.localTitle, k.altTitles, rest.map { it.localTitle to it.altTitles }),
-                    addedMs = minOf(k.addedMs, rest.minOf { it.addedMs }),
-                    year = k.year ?: rest.firstNotNullOfOrNull { it.year },
-                )
-                drop.addAll(g.drop(1))
-            }
-            return out.filterIndexed { i, _ -> i !in drop }
-        }
-
-        private fun mergeTitles(main: String, alts: List<String>, others: List<Pair<String, List<String>>>): List<String> {
-            val seen = hashSetOf(TitleFold.fold(main))
-            val out = ArrayList<String>()
-            for (t in alts + others.flatMap { listOf(it.first) + it.second }) if (seen.add(TitleFold.fold(t))) out.add(t)
-            return out
-        }
+        /** Every episode TMDb gave for the show, also those no item of this run has. */
+        fun episodesOf(tmdbId: Int): Map<Pair<Int, Int>, EpisodeMeta> = knownShows[tmdbId]?.episodes.orEmpty()
     }
 
     private companion object {

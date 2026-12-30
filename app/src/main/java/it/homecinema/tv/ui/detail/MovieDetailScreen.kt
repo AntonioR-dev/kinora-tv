@@ -64,8 +64,11 @@ private enum class MoviePanel { NONE, MORE, VERSIONS }
  * [model] null -> "Content no longer available".
  */
 @Composable
-fun MovieDetailScreen(
+internal fun MovieDetailScreen(
     model: MovieDetailModel?,
+    refresh: MetadataRefreshUi,
+    onRefreshMetadata: () -> Unit,
+    onOptionsClosed: () -> Unit,
     onPlay: (file: FileRef, startMs: Long) -> Unit,
     onRestart: (file: FileRef) -> Unit,
     onToggleFavorite: () -> Unit,
@@ -95,6 +98,8 @@ fun MovieDetailScreen(
     InitialFocus(playFocus)
 
     fun closePanel(back: FocusRequester) {
+        // The outcome of a refresh has been read.
+        if (panel == MoviePanel.MORE) onOptionsClosed()
         panel = MoviePanel.NONE
         runCatching { back.requestFocus() }
     }
@@ -191,6 +196,8 @@ fun MovieDetailScreen(
             files = model.files,
             isWatched = model.isWatched,
             hasProgress = model.progress != null,
+            refresh = refresh,
+            onRefresh = onRefreshMetadata,
             onDismiss = { closePanel(moreFocus) },
             onMarkUnwatched = {
                 onSetWatched(false)

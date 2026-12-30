@@ -414,4 +414,40 @@ class MetadataRefreshTest {
         assertEquals(0, api.calls)
         assertTrue(r.library.shows.all { it.meta?.metaSchema == MetaSchema.CURRENT })
     }
+
+    @Test
+    fun `a show split over two keys keeps the text of every episode`() = runTest {
+        fun episode(number: Int, meta: EpisodeMeta?) =
+            EpisodeItem(FileRef("/e$number.mkv", 1, 1), 1, number, null, meta)
+        val first = ShowItem(
+            LibraryKeys.show("Dark"), "Dark", null, emptyList(),
+            listOf(episode(1, EpisodeMeta(1, 1, "Old", null, null, null))), 100,
+            meta = showMeta(7, "Old 7", now, MetaSchema.CURRENT), match = matched,
+        )
+        val second = ShowItem("s:tmdb:7", "Buio", null, emptyList(), listOf(episode(2, null)), 100)
+        val api = FakeApi()
+
+        val result = MetadataEnricher(api, { now }).enrich(Library(sourceId = "s", shows = listOf(first, second)))
+
+        val show = result.library.shows.single()
+        assertEquals(listOf("Old", "New S1E2"), show.episodes.map { it.meta?.title })
+    }
+
+    @Test
+    fun `a show split over two keys stays together when the download fails`() = runTest {
+        fun episode(number: Int, meta: EpisodeMeta?) =
+            EpisodeItem(FileRef("/e$number.mkv", 1, 1), 1, number, null, meta)
+        val first = ShowItem(
+            LibraryKeys.show("Dark"), "Dark", null, emptyList(),
+            listOf(episode(1, EpisodeMeta(1, 1, "Old", null, null, null))), 100,
+            meta = showMeta(7, "Old 7", now, MetaSchema.CURRENT), match = matched,
+        )
+        val second = ShowItem("s:tmdb:7", "Buio", null, emptyList(), listOf(episode(2, null)), 100)
+        val api = FakeApi().apply { showError = { TmdbException.Network("x") } }
+
+        val result = MetadataEnricher(api, { now }).enrich(Library(sourceId = "s", shows = listOf(first, second)))
+
+        val show = result.library.shows.single()
+        assertEquals(listOf("Old", null), show.episodes.map { it.meta?.title })
+    }
 }
