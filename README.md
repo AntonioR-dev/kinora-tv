@@ -11,12 +11,12 @@
 </p>
 
 <p align="center">
-  <img alt="version" src="https://img.shields.io/badge/version-0.14.0--beta-yellow">
+  <img alt="version" src="https://img.shields.io/badge/version-0.15.0--beta-yellow">
   <img alt="platform" src="https://img.shields.io/badge/platform-Fire%20OS%207%20%2F%20Android%20TV-blue">
   <img alt="license" src="https://img.shields.io/badge/license-GPL--3.0-green">
 </p>
 
-> **Status: beta (`v0.14.0-beta`).** Kinora already plays and organises a real library every day,
+> **Status: beta (`v0.15.0-beta`).** Kinora already plays and organises a real library every day,
 > but it is an early release: several screens are unfinished and some rough edges remain.
 > See [Current limitations](#current-limitations) and the [Roadmap](#roadmap).
 
@@ -62,10 +62,13 @@ logos and video frames belong to their respective owners; artwork and metadata c
   (title, year, `SxxEyy`), including multi-episode files, specials and movie collections.
 - **Metadata and artwork from TMDB**: posters, backdrops, title logos, overviews, genres, content
   ratings, episode stills. You bring your own free TMDB API key (see [Getting started](#getting-started)).
-- **Fix a wrong match** (new in `v0.14.0-beta`): from **⋯ Options** on a movie or show page, search TMDb by title,
+- **Fix a wrong match**: from **⋯ Options** on a movie or show page, search TMDb by title,
   year or id and pick the right result, download the metadata again, or go back to the automatic match. The choice
   applies to every profile, survives rescans and is kept by Kinora only: your files and your Plex or Jellyfin
   server are not changed. Guests cannot fix a title.
+- **Hide a title** (new in `v0.15.0-beta`): from **⋯ Options**, hide a movie or a series for the active profile.
+  It leaves Home, the grids, collections and *Continue watching*; files and history stay, and
+  **Settings → Library → Hidden titles** shows it again. Guests cannot hide titles.
 - **Home screen** with a large hero (title logo and backdrop) and rows for *Continue watching* (which also suggests the next episode of the series you are watching),
   *Movies*, *TV Shows* and *Favorites*.
 - **Movies and TV Shows** in three views: list, poster grid and 16:9 *tiles*; A–Z index, collections,
@@ -78,7 +81,7 @@ logos and video frames belong to their respective owners; artwork and metadata c
 - Up to **8 profiles**, each with a name and an avatar, chosen at launch and switched from the round avatar on
   the Home screen. The data saved before profiles goes to the first one you create.
 - Each profile keeps its own watched state, resume points, favorites, interface and metadata language, subtitle
-  style, view choices and library source. The saved sources and the TMDB key are shared. A guest cannot add a Plex
+  style, view choices, hidden titles and library source. The saved sources and the TMDB key are shared. A guest cannot add a Plex
   or Jellyfin server.
 - **Continue as Guest** and nothing is saved, except the sources you add. There is no PIN: profiles separate preferences, they do not protect them.
 
@@ -197,6 +200,8 @@ This is a beta. Known gaps, all planned:
 - **Fixing a match:** a fix belongs to the source where it was made: it does not carry over to another folder or
   server, and removing the source deletes it. Renaming the file loses the fix. Files with the same title and year are one title and cannot
   be fixed separately, and when two files were matched to the same title automatically, a fix moves both.
+- **Hidden titles** are hidden in Kinora only, not on your Plex or Jellyfin server. Correcting a title to one that
+  is already hidden hides it too.
 - **No other sources**: no NFS, WebDAV or UPnP/DLNA.
 - **No external subtitle files** (`.srt`, `.ass`) yet; only subtitles embedded in the video file.
 - **No automatic refresh-rate switching** (24 Hz / 50 Hz); 24p content plays on whatever mode the
@@ -247,7 +252,7 @@ Download the APK from the [Releases](../../releases) page or build it yourself (
 
 ```bash
 adb connect <stick-ip>:5555
-adb install -r kinora-0.14.0-beta.apk
+adb install -r kinora-0.15.0-beta.apk
 ```
 
 **To update**, install the newer APK over the current one in the same way: your data is kept. The latest release is
