@@ -111,6 +111,10 @@ fun LibraryList(
 ) {
     val scope = rememberCoroutineScope()
     var selected by rememberSaveable { mutableIntStateOf(initialIndex.coerceIn(0, (entries.size - 1).coerceAtLeast(0))) }
+    // The last row can disappear (a title hidden): the one before takes its place.
+    LaunchedEffect(entries.size) {
+        if (selected > entries.lastIndex) selected = entries.lastIndex.coerceAtLeast(0)
+    }
     val selectedEntry: () -> GridEntry? = { entries.getOrNull(selected) }
 
     Box(modifier.fillMaxSize()) {

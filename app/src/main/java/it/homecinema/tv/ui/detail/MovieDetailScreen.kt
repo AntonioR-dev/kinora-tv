@@ -71,6 +71,8 @@ internal fun MovieDetailScreen(
     onRefreshMetadata: () -> Unit,
     onOptionsClosed: () -> Unit,
     fix: FixMetadataUi,
+    /** Confirmed: hide this title and leave the page. */
+    onHide: () -> Unit,
     /** The page took the place of one merged by a change asked there: it starts on "...". */
     startOnOptions: Boolean,
     onStartedOnOptions: () -> Unit,
@@ -94,6 +96,7 @@ internal fun MovieDetailScreen(
     var panel by remember { mutableStateOf(MoviePanel.NONE) }
     var castFocused by remember { mutableStateOf(false) }
     var fixing by remember { mutableStateOf(false) }
+    var hiding by remember { mutableStateOf(false) }
     val onOptions = remember { startOnOptions }
     val page by animateFloatAsState(
         targetValue = if (castFocused) 1f else 0f,
@@ -213,6 +216,7 @@ internal fun MovieDetailScreen(
             onFixed = { closePanel(moreFocus) },
             refresh = refresh,
             onRefresh = onRefreshMetadata,
+            onHide = { hiding = true },
             onDismiss = { closePanel(moreFocus) },
             onMarkUnwatched = {
                 onSetWatched(false)
@@ -223,6 +227,18 @@ internal fun MovieDetailScreen(
                 closePanel(moreFocus)
             },
         )
+        if (hiding) {
+            HideDialog(
+                title = item.title,
+                onConfirm = {
+                    hiding = false
+                    // Leaving this way does not close the panel.
+                    onOptionsClosed()
+                    onHide()
+                },
+                onCancel = { hiding = false },
+            )
+        }
         VersionsPanel(
             visible = panel == MoviePanel.VERSIONS,
             files = model.files,

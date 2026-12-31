@@ -71,4 +71,10 @@
     <string name="detail_sub_langs">Sous-titres</string>
     <string name="detail_unavailable">Contenu indisponible</string>
     <string name="detail_unavailable_hint">Appuyez sur Retour pour revenir</string>
+    <string name="detail_hide_movie">Masquer le film</string>
+    <string name="detail_hide_show">Masquer la série</string>
+    <string name="detail_hide_hint">Uniquement pour ce profil</string>
+    <string name="detail_hide_title">Masquer « %s » ?</string>
+    <string name="detail_hide_body">Ce titre n’apparaîtra plus sur l’accueil, dans les grilles ni dans Reprendre la lecture pour ce profil. Les fichiers ne sont pas supprimés. Vous pouvez l’afficher à nouveau dans Paramètres &gt; Bibliothèque &gt; Titres masqués.</string>
+    <string name="detail_hide_confirm">Masquer</string>
 </resources>

@@ -8,4 +8,13 @@
     <string name="tmdb_invalid_key">Der TMDb-Schlüssel ist ungültig. Titel stammen aus den Dateinamen.</string>
     <string name="tmdb_unreachable">TMDb nicht erreichbar: Fehlende Metadaten werden beim nächsten Start geladen.</string>
     <string name="tmdb_attribution">Dieses Produkt nutzt die TMDB-API, wird aber von TMDB weder unterstützt noch zertifiziert.</string>
+    <string name="hidden_titles">Ausgeblendete Titel</string>
+    <string name="hidden_none">Keine</string>
+    <string name="hidden_intro">Nur für dieses Profil ausgeblendet. Drücke OK, um einen Titel wieder einzublenden.</string>
+    <string name="hidden_intro_empty">Nur für dieses Profil ausgeblendet.</string>
+    <string name="hidden_empty">Keine ausgeblendeten Titel</string>
+    <string name="hidden_not_here">Nicht in dieser Mediathek</string>
+    <string name="hidden_type_movie">Film</string>
+    <string name="hidden_type_show">Serie</string>
+    <string name="library_all_hidden">Alle Titel sind ausgeblendet. Du kannst sie unter Einstellungen &gt; Mediathek &gt; Ausgeblendete Titel wieder einblenden.</string>
 </resources>

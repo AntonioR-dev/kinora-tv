@@ -71,4 +71,10 @@
     <string name="detail_sub_langs">Subtítulos</string>
     <string name="detail_unavailable">Contenido ya no disponible</string>
     <string name="detail_unavailable_hint">Pulsa Atrás para volver</string>
+    <string name="detail_hide_movie">Ocultar película</string>
+    <string name="detail_hide_show">Ocultar serie</string>
+    <string name="detail_hide_hint">Solo para este perfil</string>
+    <string name="detail_hide_title">¿Ocultar “%s”?</string>
+    <string name="detail_hide_body">Ya no aparecerá en Inicio, en las cuadrículas ni en Continuar viendo de este perfil. Los archivos no se eliminan. Puedes volver a mostrarlo desde Ajustes &gt; Biblioteca &gt; Títulos ocultos.</string>
+    <string name="detail_hide_confirm">Ocultar</string>
 </resources>

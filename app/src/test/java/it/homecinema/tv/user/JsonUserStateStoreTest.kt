@@ -3,6 +3,7 @@ package it.homecinema.tv.user
 import it.homecinema.tv.library.model.Library
 import it.homecinema.tv.library.store.JsonLibraryStore
 import it.homecinema.tv.user.model.Favorite
+import it.homecinema.tv.user.model.Hidden
 import it.homecinema.tv.user.model.Progress
 import it.homecinema.tv.user.model.TrackChoice
 import it.homecinema.tv.user.model.UserMediaType
@@ -97,5 +98,20 @@ class JsonUserStateStoreTest {
         library.clear() // "Remove folder"
         assertNull(library.load())
         assertEquals(full.favorites, JsonUserStateStore(JsonUserStateStore.fileFor(filesDir)).load()?.favorites)
+    }
+
+    @Test fun aStateWithoutHiddenTitlesLoadsAndHidingChangesNothingElse() = runBlocking {
+        val file = File(tmp.newFolder(), "state.json")
+        file.writeText(
+            """{"version":1,"profileId":"default","favorites":{"m:a":{"type":"MOVIE","tmdbId":1,"atMs":1}}}""",
+        )
+        val store = JsonUserStateStore(file)
+        val old = store.load()!!
+        assertTrue(old.hidden.isEmpty())
+        val next = old.copy(hidden = mapOf("m:a" to Hidden(UserMediaType.MOVIE, 1, "A", 1999, 2)))
+        store.save(next)
+        val read = store.load()!!
+        assertEquals(next, read)
+        assertEquals(old, read.copy(hidden = emptyMap()))
     }
 }

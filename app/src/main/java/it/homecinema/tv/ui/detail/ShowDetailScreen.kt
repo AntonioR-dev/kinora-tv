@@ -84,6 +84,8 @@ internal fun ShowDetailScreen(
     onRefreshMetadata: () -> Unit,
     onOptionsClosed: () -> Unit,
     fix: FixMetadataUi,
+    /** Confirmed: hide this title and leave the page. */
+    onHide: () -> Unit,
     /** The page took the place of one merged by a change asked there: it starts on "...". */
     startOnOptions: Boolean,
     onStartedOnOptions: () -> Unit,
@@ -125,6 +127,7 @@ internal fun ShowDetailScreen(
     var pageBFocused by remember { mutableStateOf(false) }
     var moreOpen by remember { mutableStateOf(false) }
     var fixing by remember { mutableStateOf(false) }
+    var hiding by remember { mutableStateOf(false) }
     val onOptions = remember { startOnOptions }
     var episodePanelOpen by remember { mutableStateOf(false) }
     var panelEpisode by remember { mutableStateOf<EpisodeUi?>(null) }
@@ -347,12 +350,25 @@ internal fun ShowDetailScreen(
             onFixed = ::closeMore,
             refresh = refresh,
             onRefresh = onRefreshMetadata,
+            onHide = { hiding = true },
             onDismiss = ::closeMore,
             onToggleShowWatched = {
                 onSetWatched(allRefs, !model.allWatched)
                 closeMore()
             },
         )
+        if (hiding) {
+            HideDialog(
+                title = item.title,
+                onConfirm = {
+                    hiding = false
+                    // Leaving this way does not close the panel.
+                    onOptionsClosed()
+                    onHide()
+                },
+                onCancel = { hiding = false },
+            )
+        }
         EpisodePanel(
             visible = episodePanelOpen,
             episode = panelEpisode,

@@ -91,6 +91,11 @@ import it.homecinema.tv.ui.settings.PlaybackSettingsScreen
 import it.homecinema.tv.ui.settings.MetadataLanguageScreen
 import it.homecinema.tv.ui.browser.VideoActionsScreen
 import it.homecinema.tv.ui.catalog.CatalogMapper
+import it.homecinema.tv.ui.catalog.hiddenRows
+import it.homecinema.tv.ui.catalog.keysLeftOutOf
+import it.homecinema.tv.ui.catalog.visibleTo
+import it.homecinema.tv.user.matchedId
+import it.homecinema.tv.ui.settings.HiddenTitlesScreen
 import it.homecinema.tv.ui.catalog.EpisodeUi
 import it.homecinema.tv.ui.catalog.Formats
 import it.homecinema.tv.ui.catalog.SeasonUi
@@ -240,6 +245,7 @@ private sealed interface Screen {
     data object SubtitleLanguage : Screen
     data object Subtitles : Screen
     data object LibrarySettings : Screen
+    data object HiddenTitles : Screen
     data object PlaybackSettings : Screen
     data object MetadataLanguage : Screen
     data class NetworkLogin(val host: String) : Screen
@@ -322,6 +328,7 @@ private fun screenKeyOf(screen: Screen): String = when (screen) {
     Screen.SubtitleLanguage -> "subtitleLanguage"
     Screen.Subtitles -> "subtitles"
     Screen.LibrarySettings -> "librarySettings"
+    Screen.HiddenTitles -> "hiddenTitles"
     Screen.PlaybackSettings -> "playbackSettings"
     Screen.MetadataLanguage -> "metadataLanguage"
     is Screen.NetworkLogin -> "networkLogin:${screen.host}"
@@ -421,7 +428,6 @@ fun FilmApp(prefill: NetworkPrefill) {
     // The page where a change to its title was last asked, and the page that replaced it, to start on "…".
     var changedOn by remember { mutableStateOf<String?>(null) }
     var startOnOptions by remember { mutableStateOf<String?>(null) }
-    val movies = remember(lib) { CatalogMapper.movies(lib) }
     // The history of the chosen profile follows the matches of its own library: at its load and at every change.
     LaunchedEffect(sessionRepo, source?.id, switching) {
         val history = sessionRepo ?: return@LaunchedEffect
@@ -1023,6 +1029,9 @@ fun FilmApp(prefill: NetworkPrefill) {
             // Inside the key: outside it, the first frame after a switch would still hold the previous profile's state.
             val user by userRepo.state.collectAsState()
             val screen = stack.last()
+            // What is browsed: without the profile's hidden titles. Not recomputed at a progress save.
+            val visible = remember(lib, user.hidden) { lib?.visibleTo(user.hidden) }
+            val movies = remember(visible) { CatalogMapper.movies(visible) }
             holder.SaveableStateProvider(screenKeyOf(screen)) {
                 when (screen) {
                     Screen.Home -> {
@@ -1059,11 +1068,16 @@ fun FilmApp(prefill: NetworkPrefill) {
                                 }
                             }
                         }
-                        val model = remember(lib, homeUser, fmt) {
-                            CatalogMapper.home(lib, homeUser, System.currentTimeMillis(), fmt)
+                        val hiddenKeys = remember(lib, visible) {
+                            visible?.let { lib?.keysLeftOutOf(it) }.orEmpty()
                         }
-                        val shows = remember(lib) { CatalogMapper.shows(lib) }
-                        val favShows = remember(shows, user) { CatalogMapper.favoriteShowKeys(shows, user) }
+                        val model = remember(visible, hiddenKeys, homeUser, fmt) {
+                            CatalogMapper.home(visible, homeUser, System.currentTimeMillis(), fmt, hiddenKeys)
+                        }
+                        val shows = remember(visible) { CatalogMapper.shows(visible) }
+                        val favShows = remember(shows, user, hiddenKeys) {
+                            CatalogMapper.favoriteShowKeys(shows, user, hiddenKeys)
+                        }
                         HomeScreen(
                             active = who,
                             profiles = registry.profiles,
@@ -1074,6 +1088,9 @@ fun FilmApp(prefill: NetworkPrefill) {
                             movies = movies,
                             shows = shows,
                             favoriteShowKeys = favShows,
+                            // Empty only because of what is hidden.
+                            moviesAllHidden = movies.isEmpty() && !lib?.movies.isNullOrEmpty(),
+                            showsAllHidden = shows.isEmpty() && !lib?.shows.isNullOrEmpty(),
                             status = scanStatus,
                             tmdb = tmdb,
                             noSource = (currentSource as? CurrentSource.Known)?.let { it.source == null } == true,
@@ -1215,6 +1232,15 @@ fun FilmApp(prefill: NetworkPrefill) {
                             },
                             onOptionsClosed = { repo.dismissRefresh(TitleType.MOVIE, screen.key) },
                             fix = fixUi,
+                            onHide = {
+                                val movie = lib?.movies?.firstOrNull { it.key == screen.key }
+                                // A double OK must not leave two pages.
+                                if (model != null && movie != null && stack.lastOrNull() == screen) {
+                                    val id = matchedId(movie.match, movie.meta?.tmdbId)
+                                    userRepo.hide(screen.key, UserMediaType.MOVIE, id, model.item.title, model.item.year)
+                                    pop()
+                                }
+                            },
                             startOnOptions = startOnOptions == screen.key,
                             onStartedOnOptions = { startOnOptions = null },
                             onPlay = { file, startMs -> play(file, model?.ref, startMs, model?.let { PlaybackInfo.movie(it, fmt) }) },
@@ -1327,6 +1353,14 @@ fun FilmApp(prefill: NetworkPrefill) {
                             },
                             onOptionsClosed = { repo.dismissRefresh(TitleType.SHOW, screen.key) },
                             fix = fixUi,
+                            onHide = {
+                                val show = lib?.shows?.firstOrNull { it.key == screen.key }
+                                if (model != null && show != null && stack.lastOrNull() == screen) {
+                                    val id = matchedId(show.match, show.meta?.tmdbId)
+                                    userRepo.hide(screen.key, UserMediaType.SHOW, id, model.item.title, model.item.year)
+                                    pop()
+                                }
+                            },
                             startOnOptions = startOnOptions == screen.key,
                             onStartedOnOptions = { startOnOptions = null },
                             onPlayEpisode = { ep, startMs ->
@@ -1389,7 +1423,10 @@ fun FilmApp(prefill: NetworkPrefill) {
                     is Screen.LicenseText -> LicenseTextScreen(screen.id)
                     Screen.Privacy -> PrivacyScreen()
                     Screen.LibrarySettings -> {
-                        val shows = remember(lib) { CatalogMapper.shows(lib) }
+                        // The counts are of the whole library, hidden titles included.
+                        val allMovies = remember(lib) { lib?.movies.orEmpty().distinctBy { it.key }.size }
+                        val allShows = remember(lib) { lib?.shows.orEmpty().distinctBy { it.key }.size }
+                        val hiddenCount = remember(lib, user.hidden) { hiddenRows(user.hidden, lib).size }
                         LibraryScreen(
                             sourceName = sourceName(source),
                             // With a local folder or a server in use, the network still has its saved PCs.
@@ -1397,8 +1434,10 @@ fun FilmApp(prefill: NetworkPrefill) {
                                 ?: savedSources.firstNotNullOfOrNull { it.server?.host }.takeIf { source is LocalSource || source is ServerSource },
                             status = scanStatus,
                             lastScanMs = lib?.lastScanMs,
-                            movies = movies.size,
-                            shows = shows.size,
+                            movies = allMovies,
+                            shows = allShows,
+                            hiddenCount = hiddenCount,
+                            onHidden = { open(Screen.HiddenTitles) },
                             onUpdate = {
                                 source?.let {
                                     val expired = (scanStatus as? ScanStatus.Offline)?.kind == SourceProblem.Kind.SIGN_IN
@@ -1415,6 +1454,10 @@ fun FilmApp(prefill: NetworkPrefill) {
                             onExternal = { open(Screen.ExternalDatabases) },
                             serverType = (source as? ServerSource)?.type,
                         )
+                    }
+                    Screen.HiddenTitles -> {
+                        val rows = remember(lib, user.hidden) { hiddenRows(user.hidden, lib) }
+                        HiddenTitlesScreen(rows = rows, onShow = { userRepo.unhide(it.keys) })
                     }
                     Screen.PlaybackSettings -> PlaybackSettingsScreen()
                     Screen.ExternalDatabases -> ExternalDatabasesScreen(

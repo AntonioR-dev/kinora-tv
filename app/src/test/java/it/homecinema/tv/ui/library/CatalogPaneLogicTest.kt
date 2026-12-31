@@ -106,6 +106,14 @@ class ViewRestoreTest {
     private val entries = listOf("A", "B", "C").map { GridEntry.Single(item(key = "m:$it", title = it)) }
     private val keyIndex = indexByKey(entries)
 
+    @Test
+    fun `a card that is gone leaves the focus to the one now in its place`() {
+        val keyIndex = mapOf("m:A" to 0, "m:B" to 1, "m:C" to 2)
+        assertEquals(1, restoreIndexOf("m:gone", true, keyIndex, 1))
+        assertEquals(2, restoreIndexOf("m:gone", true, keyIndex, 3))
+        assertEquals(0, restoreIndexOf("m:gone", true, emptyMap(), 3))
+    }
+
     @Test fun usesTheEntryOrder() {
         assertEquals(0, restoreIndexOf("m:A", true, keyIndex))
         assertEquals(1, restoreIndexOf("m:B", true, keyIndex))

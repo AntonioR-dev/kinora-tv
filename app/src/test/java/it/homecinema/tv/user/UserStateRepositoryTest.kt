@@ -1,6 +1,7 @@
 package it.homecinema.tv.user
 
 import it.homecinema.tv.user.model.Favorite
+import it.homecinema.tv.user.model.Hidden
 import it.homecinema.tv.user.model.MediaKeys
 import it.homecinema.tv.user.model.MediaRef
 import it.homecinema.tv.user.model.Progress
@@ -20,6 +21,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -112,6 +114,22 @@ class UserStateRepositoryTest {
         assertEquals(Favorite(UserMediaType.MOVIE, 603, 42_000), r.state.value.favorites[movie.itemKey])
         r.toggleFavorite(movie)
         assertTrue(r.state.value.favorites.isEmpty())
+    }
+
+    @Test fun hidingIsPerEntryAndSurvivesAProgressSave() = runTest {
+        val store = FakeStore()
+        val r = repo(store)
+        r.hide("m:a", UserMediaType.MOVIE, 1, "A", 1999)
+        val hidden = r.state.value.hidden
+        assertEquals(Hidden(UserMediaType.MOVIE, 1, "A", 1999, clock[0]), hidden.getValue("m:a"))
+        // Not a new map: what is browsed is not filtered again while a video plays.
+        r.reportPosition(movie, 600_000, longMs)
+        assertSame(hidden, r.state.value.hidden)
+        settle()
+        assertEquals(hidden, store.saved?.hidden)
+        r.unhide(setOf("m:a", "m:unknown"))
+        assertTrue(r.state.value.hidden.isEmpty())
+        assertEquals(1, r.state.value.progress.size)
     }
 
     @Test fun toggleFavoriteWithEpisodeAppliesToShow() = runTest {

@@ -72,4 +72,10 @@
     <string name="detail_sub_langs">Sottotitoli</string>
     <string name="detail_unavailable">Contenuto non più disponibile</string>
     <string name="detail_unavailable_hint">Premi Indietro per tornare</string>
+    <string name="detail_hide_movie">Nascondi film</string>
+    <string name="detail_hide_show">Nascondi serie</string>
+    <string name="detail_hide_hint">Solo per questo profilo</string>
+    <string name="detail_hide_title">Nascondere “%s”?</string>
+    <string name="detail_hide_body">Non comparirà più in Home, nelle griglie e in Continua a guardare di questo profilo. I file non vengono eliminati. Puoi mostrarlo di nuovo da Impostazioni &gt; Libreria &gt; Titoli nascosti.</string>
+    <string name="detail_hide_confirm">Nascondi</string>
 </resources>

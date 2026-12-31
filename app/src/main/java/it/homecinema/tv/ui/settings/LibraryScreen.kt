@@ -34,10 +34,19 @@ private const val SOURCE_ROW = 1
 private const val LOCAL_ROW = 2
 private const val NETWORK_ROW = 3
 private const val EXTERNAL_ROW = 4
+private const val HIDDEN_ROW = 5
+private const val ROWS = 6
+
+/** The row to focus: the one that had the last OK ([opened]), unless it is disabled now and takes no focus. */
+internal fun libraryFocusRow(opened: Int, hasSource: Boolean, hiddenCount: Int): Int = when {
+    opened == UPDATE_ROW && !hasSource -> SOURCE_ROW
+    opened == HIDDEN_ROW && hiddenCount == 0 -> if (hasSource) UPDATE_ROW else SOURCE_ROW
+    else -> opened
+}
 
 /**
  * Settings > Library, for every profile and the guest: state of the library, update on demand, its source, the
- * network and external databases. [sourceName] and [serverName] are of the source in use; null = none.
+ * network, external databases and the hidden titles. [sourceName] and [serverName] are of the source in use; null = none.
  */
 @Composable
 fun LibraryScreen(
@@ -47,6 +56,9 @@ fun LibraryScreen(
     lastScanMs: Long?,
     movies: Int,
     shows: Int,
+    /** Titles hidden by who is using the app. */
+    hiddenCount: Int,
+    onHidden: () -> Unit,
     onUpdate: () -> Unit,
     onSource: () -> Unit,
     onLocal: () -> Unit,
@@ -55,7 +67,7 @@ fun LibraryScreen(
     /** The source in use is a server, which is read title by title, not folder by folder. */
     serverType: ServerType? = null,
 ) {
-    val requesters = remember { List(5) { FocusRequester() } }
+    val requesters = remember { List(ROWS) { FocusRequester() } }
     // The row that had the last OK: Back from its screen returns to it.
     var opened by rememberSaveable { mutableIntStateOf(UPDATE_ROW) }
     val hasSource = sourceName != null
@@ -156,7 +168,16 @@ fun LibraryScreen(
             },
             Modifier.focusRequester(requesters[EXTERNAL_ROW]),
         )
+        MenuRow(
+            stringResource(R.string.hidden_titles),
+            {
+                opened = HIDDEN_ROW
+                onHidden()
+            },
+            Modifier.focusRequester(requesters[HIDDEN_ROW]),
+            value = if (hiddenCount == 0) stringResource(R.string.hidden_none) else hiddenCount.toString(),
+            enabled = hiddenCount > 0,
+        )
     }
-    // A disabled row takes no focus.
-    InitialFocus(requesters[if (opened == UPDATE_ROW && !hasSource) SOURCE_ROW else opened])
+    InitialFocus(requesters[libraryFocusRow(opened, hasSource, hiddenCount)])
 }

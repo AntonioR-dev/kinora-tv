@@ -69,4 +69,10 @@
     <string name="detail_sub_langs">Untertitel</string>
     <string name="detail_unavailable">Inhalt nicht mehr verfügbar</string>
     <string name="detail_unavailable_hint">Zum Verlassen „Zurück“ drücken</string>
+    <string name="detail_hide_movie">Film ausblenden</string>
+    <string name="detail_hide_show">Serie ausblenden</string>
+    <string name="detail_hide_hint">Nur für dieses Profil</string>
+    <string name="detail_hide_title">„%s“ ausblenden?</string>
+    <string name="detail_hide_body">Der Titel erscheint für dieses Profil nicht mehr unter Start, in den Rastern und unter Weiterschauen. Die Dateien werden nicht gelöscht. Unter Einstellungen &gt; Mediathek &gt; Ausgeblendete Titel kannst du ihn wieder einblenden.</string>
+    <string name="detail_hide_confirm">Ausblenden</string>
 </resources>

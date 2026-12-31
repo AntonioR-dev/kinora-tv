@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -52,7 +53,8 @@ fun CollectionGridScreen(
     val focusedKey = rememberSaveable { mutableStateOf<String?>(null) }
     var restoreKey by rememberSaveable { mutableStateOf<String?>(null) }
     var restorePending by rememberSaveable { mutableStateOf(true) }
-    val restoreIndex = restoreKey?.let { keyIndex[it] } ?: 0
+    var restoreAt by rememberSaveable { mutableIntStateOf(0) }
+    val restoreIndex = restoreIndexOf(restoreKey, true, keyIndex, restoreAt)
     val selected: () -> GridEntry? = { focusedKey.value?.let { k -> keyIndex[k]?.let(members::getOrNull) } }
 
     LaunchedEffect(restorePending) {
@@ -91,6 +93,7 @@ fun CollectionGridScreen(
                 state = gridState,
                 onOpen = { e ->
                     restoreKey = e.key
+                    restoreAt = keyIndex[e.key] ?: 0
                     restorePending = true
                     (e as? GridEntry.Single)?.let { onOpen(it.item) }
                 },

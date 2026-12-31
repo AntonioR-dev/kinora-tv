@@ -60,6 +60,8 @@ import it.homecinema.tv.library.model.FileRef
 import it.homecinema.tv.library.parse.TechTags
 import it.homecinema.tv.ui.catalog.rememberFormatStrings
 import it.homecinema.tv.ui.catalog.EpisodeUi
+import it.homecinema.tv.ui.catalog.MediaType
+import it.homecinema.tv.ui.components.ConfirmDialog
 import it.homecinema.tv.ui.components.InitialFocus
 import it.homecinema.tv.ui.components.SidePanel
 import it.homecinema.tv.ui.theme.Dark
@@ -259,8 +261,33 @@ private fun RefreshMetadataItem(refresh: MetadataRefreshUi, onRefresh: () -> Uni
     )
 }
 
+/** Hidden only for the profile in use: the guest cannot ([locked]). */
+@Composable
+private fun HideItem(type: MediaType, locked: Boolean, onClick: () -> Unit) {
+    PanelItem(
+        text = stringResource(if (type == MediaType.MOVIE) R.string.detail_hide_movie else R.string.detail_hide_show),
+        supporting = stringResource(if (locked) R.string.detail_fix_locked else R.string.detail_hide_hint),
+        onClick = onClick,
+        enabled = !locked,
+        icon = R.drawable.ic_eye_off,
+    )
+}
+
+/** "Hide this title?", over the panel; Cancel and Back leave everything as it is. */
+@Composable
+internal fun HideDialog(title: String, onConfirm: () -> Unit, onCancel: () -> Unit) {
+    ConfirmDialog(
+        title = stringResource(R.string.detail_hide_title, title),
+        body = stringResource(R.string.detail_hide_body),
+        confirm = stringResource(R.string.detail_hide_confirm),
+        cancel = stringResource(R.string.cancel),
+        onConfirm = onConfirm,
+        onCancel = onCancel,
+    )
+}
+
 /**
- * Movie "Options" panel (on the right): "Fix metadata", "Refresh metadata", "Mark as unwatched" (if watched), "Clear progress"
+ * Movie "Options" panel (on the right): "Fix metadata", "Refresh metadata", "Hide", "Mark as unwatched" (if watched), "Clear progress"
  * (if there is any) and the file information (focusable items, OK does nothing). Back closes it ([onDismiss],
  * handled by `SidePanel`).
  */
@@ -276,12 +303,14 @@ internal fun MovieMorePanel(
     onFixed: () -> Unit,
     refresh: MetadataRefreshUi,
     onRefresh: () -> Unit,
+    onHide: () -> Unit,
     onDismiss: () -> Unit,
     onMarkUnwatched: () -> Unit,
     onClearProgress: () -> Unit,
 ) {
     OptionsPanel(visible, fixing, onFixing, fix, onDismiss, onFixed) {
         item(key = "refresh") { RefreshMetadataItem(refresh, onRefresh) }
+        item(key = "hide") { HideItem(MediaType.MOVIE, fix.locked, onHide) }
         if (isWatched) {
             item(key = "unwatched") { PanelItem(stringResource(R.string.detail_mark_unwatched), onMarkUnwatched) }
         }
@@ -297,7 +326,7 @@ internal fun MovieMorePanel(
     }
 }
 
-/** Show "Options" panel: "Fix metadata", "Refresh metadata", mark show as watched/unwatched. */
+/** Show "Options" panel: "Fix metadata", "Refresh metadata", "Hide", mark show as watched/unwatched. */
 @Composable
 internal fun ShowMorePanel(
     visible: Boolean,
@@ -308,11 +337,13 @@ internal fun ShowMorePanel(
     onFixed: () -> Unit,
     refresh: MetadataRefreshUi,
     onRefresh: () -> Unit,
+    onHide: () -> Unit,
     onDismiss: () -> Unit,
     onToggleShowWatched: () -> Unit,
 ) {
     OptionsPanel(visible, fixing, onFixing, fix, onDismiss, onFixed) {
         item(key = "refresh") { RefreshMetadataItem(refresh, onRefresh) }
+        item(key = "hide") { HideItem(MediaType.SHOW, fix.locked, onHide) }
         item(key = "watched") {
             PanelItem(
                 stringResource(

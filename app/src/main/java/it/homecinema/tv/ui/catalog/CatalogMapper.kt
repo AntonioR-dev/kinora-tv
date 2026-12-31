@@ -35,11 +35,20 @@ object CatalogMapper {
     /** Shows sorted by [CatalogItem.sortKey]; duplicate keys: the first one is kept. */
     fun shows(lib: Library?): List<CatalogItem> = lib?.shows.orEmpty().map(::showItem).sortedCatalog()
 
-    fun home(lib: Library?, user: UserState, nowMs: Long, fmt: FormatStrings): HomeModel {
+    /** [lib]: what is browsed; [hiddenKeys]: the keys of the titles left out of it ([keysLeftOutOf]). */
+    fun home(
+        lib: Library?,
+        user: UserState,
+        nowMs: Long,
+        fmt: FormatStrings,
+        hiddenKeys: Set<String> = emptySet(),
+    ): HomeModel {
         val movies = movies(lib)
         val shows = shows(lib)
         val all = movies + shows
-        val lookup = StateLookup(user)
+        // For every row: what belongs to a hidden title is not looked up at all.
+        val state = user.withoutHistoryOf(hiddenKeys)
+        val lookup = StateLookup(state)
 
         val favorites = all
             .mapNotNull { item -> lookup.favorite(item)?.let { item to it.atMs } }
@@ -47,7 +56,7 @@ object CatalogMapper {
             .map { it.first }
 
         return HomeModel(
-            continueWatching = continueWatching(lib, user, lookup, fmt),
+            continueWatching = continueWatching(lib, state, fmt),
             movies = recent(movies),
             shows = recent(shows),
             favorites = favorites,
@@ -56,8 +65,8 @@ object CatalogMapper {
     }
 
     /** Keys of the [shows] the user has favorited (also matched through the tmdbId fallback for renamed keys). */
-    fun favoriteShowKeys(shows: List<CatalogItem>, user: UserState): Set<String> {
-        val lookup = StateLookup(user)
+    fun favoriteShowKeys(shows: List<CatalogItem>, user: UserState, hiddenKeys: Set<String> = emptySet()): Set<String> {
+        val lookup = StateLookup(user.withoutHistoryOf(hiddenKeys))
         return shows.filter { it.type == MediaType.SHOW && lookup.favorite(it) != null }.mapTo(HashSet()) { it.key }
     }
 
@@ -237,8 +246,9 @@ object CatalogMapper {
      * Show: [UpNext.pick] over its local episodes (resume, or the next episode after a finished one);
      * movie: its most recent progress. Entries for items or episodes no longer in the library are skipped.
      */
-    private fun continueWatching(lib: Library?, user: UserState, lookup: StateLookup, fmt: FormatStrings): List<ContinueItem> {
+    private fun continueWatching(lib: Library?, user: UserState, fmt: FormatStrings): List<ContinueItem> {
         if (lib == null || (user.progress.isEmpty() && user.watched.isEmpty())) return emptyList()
+        val lookup = StateLookup(user)
         val moviesByKey = lib.movies.associateBy { it.key }
         val moviesByTmdb = lib.movies.filter { it.meta != null }.associateBy { it.meta!!.tmdbId }
         val showsByKey = lib.shows.associateBy { it.key }
@@ -319,6 +329,22 @@ object CatalogMapper {
             .sortedWith(compareByDescending<Pair<Long, ContinueItem>> { it.first }.thenBy { it.second.itemKey })
             .take(CONTINUE_LIMIT)
             .map { it.second }
+    }
+
+    /**
+     * Without the favorites, progress and watched marks of the titles [keys]: by their TMDb id they would pass to another
+     * copy that is still browsed (a doubtful match of the same title).
+     */
+    private fun UserState.withoutHistoryOf(keys: Set<String>): UserState {
+        if (keys.isEmpty()) return this
+        return copy(
+            favorites = favorites.filterKeys { it !in keys },
+            progress = progress.filterValues { it.itemKey !in keys },
+            watched = watched.filter { (mediaKey, w) ->
+                val owner = if (w.type == UserMediaType.EPISODE) MediaKeys.showKeyOf(mediaKey) else mediaKey
+                owner !in keys
+            },
+        )
     }
 
     /**

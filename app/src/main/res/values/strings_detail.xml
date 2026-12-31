@@ -70,4 +70,10 @@
     <string name="detail_sub_langs">Subtitles</string>
     <string name="detail_unavailable">Content no longer available</string>
     <string name="detail_unavailable_hint">Press Back to return</string>
+    <string name="detail_hide_movie">Hide movie</string>
+    <string name="detail_hide_show">Hide show</string>
+    <string name="detail_hide_hint">Only for this profile</string>
+    <string name="detail_hide_title">Hide “%s”?</string>
+    <string name="detail_hide_body">It will no longer appear on Home, in the grids or in Continue watching for this profile. The files are not deleted. You can show it again from Settings &gt; Library &gt; Hidden titles.</string>
+    <string name="detail_hide_confirm">Hide</string>
 </resources>

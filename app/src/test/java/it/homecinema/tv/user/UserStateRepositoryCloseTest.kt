@@ -70,7 +70,7 @@ class UserStateRepositoryCloseTest {
             }
         }
         assertTrue("guest work runs in the shared scope", job.children.any())
-        job.children.toList().joinAll()
+        while (job.children.any()) job.children.toList().joinAll()
         assertTrue(job.children.none())
     }
 }

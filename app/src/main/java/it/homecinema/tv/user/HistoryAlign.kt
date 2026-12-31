@@ -4,6 +4,7 @@ import it.homecinema.tv.library.model.AbsorbedTitle
 import it.homecinema.tv.library.model.Library
 import it.homecinema.tv.library.model.MatchState
 import it.homecinema.tv.library.model.MatchStatus
+import it.homecinema.tv.user.model.Hidden
 import it.homecinema.tv.user.model.MediaKeys
 import it.homecinema.tv.user.model.UserMediaType
 import it.homecinema.tv.user.model.UserState
@@ -38,13 +39,10 @@ private class Titles(items: List<Triple<String, Int?, List<AbsorbedTitle>>>) {
  * there is nothing to change.
  */
 fun UserState.alignedWith(library: Library): UserState {
-    val movies = Titles(library.movies.map { Triple(it.key, matchedId(it.match, it.meta?.tmdbId), it.absorbed) })
-    val shows = Titles(library.shows.map { Triple(it.key, matchedId(it.match, it.meta?.tmdbId), it.absorbed) })
-    fun titlesOf(type: UserMediaType) = if (type == UserMediaType.MOVIE) movies else shows
-
-    /** The id an entry of [key] holding [id] should have. */
-    fun idFor(type: UserMediaType, key: String, id: Int?): Int? =
-        titlesOf(type).ids[key] ?: id?.takeUnless { it in library.droppedIds[key].orEmpty() }
+    val ids = LibraryIds(library)
+    val movies = ids.movies
+    val shows = ids.shows
+    fun idFor(type: UserMediaType, key: String, id: Int?): Int? = ids.idFor(type, key, id)
 
     val newTracks = LinkedHashMap(tracks)
     for ((old, survivor) in movies.survivors + shows.survivors) {
@@ -66,8 +64,32 @@ fun UserState.alignedWith(library: Library): UserState {
             if (id == p.tmdbId) p else p.copy(tmdbId = id)
         },
         tracks = newTracks,
+        hidden = hidden.alignedWith(ids),
     )
     return if (next == this) this else next
 }
 
-private fun matchedId(match: MatchState, id: Int?): Int? = id.takeIf { match.status == MatchStatus.MATCHED }
+/** The hidden titles with the ids [library] has now, as in [UserState.alignedWith]; this map when none changes. */
+fun Map<String, Hidden>.alignedWith(library: Library): Map<String, Hidden> =
+    if (isEmpty()) this else alignedWith(LibraryIds(library))
+
+private fun Map<String, Hidden>.alignedWith(ids: LibraryIds): Map<String, Hidden> {
+    val next = mapValues { (key, h) ->
+        val id = ids.idFor(h.type, key, h.tmdbId)
+        if (id == h.tmdbId) h else h.copy(tmdbId = id)
+    }
+    return if (next == this) this else next
+}
+
+private class LibraryIds(private val library: Library) {
+    val movies = Titles(library.movies.map { Triple(it.key, matchedId(it.match, it.meta?.tmdbId), it.absorbed) })
+    val shows = Titles(library.shows.map { Triple(it.key, matchedId(it.match, it.meta?.tmdbId), it.absorbed) })
+
+    /** The id an entry of [key] holding [id] should have. */
+    fun idFor(type: UserMediaType, key: String, id: Int?): Int? =
+        (if (type == UserMediaType.MOVIE) movies else shows).ids[key]
+            ?: id?.takeUnless { it in library.droppedIds[key].orEmpty() }
+}
+
+/** The id of a title that is surely that one: a doubtful match says nothing. */
+internal fun matchedId(match: MatchState, id: Int?): Int? = id.takeIf { match.status == MatchStatus.MATCHED }

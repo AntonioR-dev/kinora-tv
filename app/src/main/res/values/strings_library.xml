@@ -8,4 +8,13 @@
     <string name="tmdb_invalid_key">The TMDb key isn\'t valid. Titles come from file names.</string>
     <string name="tmdb_unreachable">TMDb unreachable: missing metadata will be downloaded on the next launch.</string>
     <string name="tmdb_attribution">This product uses the TMDB API but is not endorsed or certified by TMDB.</string>
+    <string name="hidden_titles">Hidden titles</string>
+    <string name="hidden_none">None</string>
+    <string name="hidden_intro">Hidden only for this profile. Press OK to show a title again.</string>
+    <string name="hidden_intro_empty">Hidden only for this profile.</string>
+    <string name="hidden_empty">No hidden titles</string>
+    <string name="hidden_not_here">Not in this library</string>
+    <string name="hidden_type_movie">Movie</string>
+    <string name="hidden_type_show">TV show</string>
+    <string name="library_all_hidden">All titles are hidden. You can show them from Settings &gt; Library &gt; Hidden titles.</string>
 </resources>

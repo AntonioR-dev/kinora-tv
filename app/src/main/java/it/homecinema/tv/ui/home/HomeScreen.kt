@@ -117,6 +117,9 @@ fun HomeScreen(
     onAddProfile: () -> Unit,
     onProfileSettings: () -> Unit,
     favoriteShowKeys: Set<String> = emptySet(),
+    /** There are movies (shows) but all are hidden. */
+    moviesAllHidden: Boolean = false,
+    showsAllHidden: Boolean = false,
     updateAvailable: Boolean = false,
     /** A server's titles can arrive in "Continue watching" while Home is on screen. */
     serverContinue: Boolean = false,
@@ -357,10 +360,26 @@ fun HomeScreen(
         Section.MOVIES -> movies.isEmpty()
         Section.SERIES -> shows.isEmpty()
     }
+    val emptiedByHiding = when (shownSection) {
+        Section.HOME -> movies.isEmpty() && shows.isEmpty() && (moviesAllHidden || showsAllHidden)
+        Section.MOVIES -> moviesAllHidden
+        Section.SERIES -> showsAllHidden
+    }
     val emptyMessage: Int? = when {
         !sectionEmpty -> null
         status is ScanStatus.Scanning -> R.string.library_scanning
+        emptiedByHiding -> R.string.library_all_hidden
         else -> R.string.library_empty
+    }
+
+    // Back from a page whose title was the only one of the section (hidden, say): nothing below can take focus.
+    // Only on entering Home: later the focus is where the user took it.
+    val emptyNow by rememberUpdatedState(sectionEmpty)
+    LaunchedEffect(Unit) {
+        if (noSource || (entryKey == null && movieFocusKey == null && showFocusKey == null)) return@LaunchedEffect
+        withFrameNanos { }
+        delay(ENTRY_FOCUS_DELAY_MS)
+        if (emptyNow && !keyPressed[0] && !menuOpen && !switcherOpen && !contentHasFocus) selectedTabFocus.tryFocus()
     }
 
     FocusLabelHost(

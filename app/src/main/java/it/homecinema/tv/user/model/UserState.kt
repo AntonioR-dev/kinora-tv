@@ -31,6 +31,24 @@ data class UserState(
      * [tracks] under the same key. Added without a new [version]: an older build ignores it.
      */
     val files: Map<String, FileProgress> = emptyMap(),
+    /**
+     * Titles this profile does not want to see while browsing, key = the item's key in the library. Added
+     * without a new [version]: an older build ignores it.
+     */
+    val hidden: Map<String, Hidden> = emptyMap(),
+)
+
+/**
+ * A hidden movie or show. [tmdbId] only of a sure match; [title] and [year] as shown when it was hidden, for a
+ * list read with a library that does not have it.
+ */
+@Serializable
+data class Hidden(
+    val type: UserMediaType,
+    val tmdbId: Int? = null,
+    val title: String,
+    val year: Int? = null,
+    val atMs: Long,
 )
 
 /** Where a file outside the library was left. [positionMs] 0 = nothing to resume. */

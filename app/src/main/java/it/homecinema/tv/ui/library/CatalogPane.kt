@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -99,10 +100,12 @@ fun CatalogPane(
     // Item to give focus back to, and the pending request (OK on an item, MENU key).
     var restoreKey by rememberSaveable { mutableStateOf<String?>(null) }
     var restorePending by rememberSaveable { mutableStateOf(false) }
+    // Where that item was: if it is gone (hidden, say), focus goes to the one now in its place.
+    var restoreAt by rememberSaveable { mutableIntStateOf(0) }
     // Keys pressed here: on release we act only if the press was ours too.
     val pressed = remember { BooleanArray(2) }
 
-    val restoreIndex = restoreIndexOf(restoreKey, restorePending, keyIndex)
+    val restoreIndex = restoreIndexOf(restoreKey, restorePending, keyIndex, restoreAt)
 
     // Real coverage of the tiles, one line per layout.
     LaunchedEffect(wideLayout) {
@@ -117,6 +120,7 @@ fun CatalogPane(
     }
     val open: (GridEntry) -> Unit = { entry ->
         restoreKey = entry.key
+        restoreAt = keyIndex[entry.key] ?: 0
         restorePending = true
         onOpen(entry)
     }
@@ -147,6 +151,7 @@ fun CatalogPane(
                         if (slot == 0) {
                             if (!toggleFocused.value) {
                                 restoreKey = focusedKey.value
+                                restoreAt = focusedKey.value?.let { keyIndex[it] } ?: 0
                                 restorePending = true
                             }
                             onViewChange(view.next())
@@ -259,15 +264,17 @@ private fun PaneHeader(
 /**
  * Index of the item to refocus: the list, grid and tiles share the same order as
  * `entries`, so [keyIndex] applies in every view.
- * Missing or unknown key with a request in progress ([pending]) → 0; no request → -1.
+ * Missing or unknown key with a request in progress ([pending]) → the item now at [at], where it was (the
+ * last one if the list got shorter); no request → -1.
  */
 internal fun restoreIndexOf(
     key: String?,
     pending: Boolean,
     keyIndex: Map<String, Int>,
+    at: Int = 0,
 ): Int {
     val found = key?.let { keyIndex[it] }
-    return found ?: if (pending) 0 else -1
+    return found ?: if (pending) at.coerceIn(0, (keyIndex.size - 1).coerceAtLeast(0)) else -1
 }
 
 /** ", title (year)" of the selected item in the header; reads the selection only here. */

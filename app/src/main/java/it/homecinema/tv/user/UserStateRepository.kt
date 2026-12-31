@@ -2,9 +2,11 @@ package it.homecinema.tv.user
 
 import it.homecinema.tv.library.model.Library
 import it.homecinema.tv.user.model.Favorite
+import it.homecinema.tv.user.model.Hidden
 import it.homecinema.tv.user.model.MediaRef
 import it.homecinema.tv.user.model.Progress
 import it.homecinema.tv.user.model.TrackChoice
+import it.homecinema.tv.user.model.UserMediaType
 import it.homecinema.tv.user.model.UserState
 import it.homecinema.tv.user.model.Watched
 import java.util.concurrent.atomic.AtomicBoolean
@@ -139,6 +141,17 @@ class UserStateRepository(
                 s.copy(favorites = without + (ref.itemKey to Favorite(type, ref.tmdbId, now)))
             }
         }
+    }
+
+    /** Hides the movie or show [itemKey] from browsing; [tmdbId] only of a sure match. Its history stays. */
+    fun hide(itemKey: String, type: UserMediaType, tmdbId: Int?, title: String, year: Int?) {
+        val now = clock()
+        mutate { it.copy(hidden = it.hidden + (itemKey to Hidden(type, tmdbId, title, year, now))) }
+    }
+
+    /** Shows again: removes the hidden entries of [keys]. */
+    fun unhide(keys: Set<String>) {
+        mutate { s -> if (keys.none { it in s.hidden }) s else s.copy(hidden = s.hidden - keys) }
     }
 
     /** `true`: marks as watched and removes the progress entries; `false`: removes the mark (progress entries stay). */

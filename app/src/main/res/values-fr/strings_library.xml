@@ -8,4 +8,13 @@
     <string name="tmdb_invalid_key">La clé TMDb n’est pas valide. Les titres sont tirés des noms de fichiers.</string>
     <string name="tmdb_unreachable">TMDb injoignable : les métadonnées manquantes seront téléchargées au prochain lancement.</string>
     <string name="tmdb_attribution">Ce produit utilise l’API TMDB, mais n’est ni approuvé ni certifié par TMDB.</string>
+    <string name="hidden_titles">Titres masqués</string>
+    <string name="hidden_none">Aucun</string>
+    <string name="hidden_intro">Masqués uniquement pour ce profil. Appuyez sur OK pour afficher à nouveau un titre.</string>
+    <string name="hidden_intro_empty">Masqués uniquement pour ce profil.</string>
+    <string name="hidden_empty">Aucun titre masqué</string>
+    <string name="hidden_not_here">Absent de cette bibliothèque</string>
+    <string name="hidden_type_movie">Film</string>
+    <string name="hidden_type_show">Série</string>
+    <string name="library_all_hidden">Tous les titres sont masqués. Vous pouvez les afficher depuis Paramètres &gt; Bibliothèque &gt; Titres masqués.</string>
 </resources>

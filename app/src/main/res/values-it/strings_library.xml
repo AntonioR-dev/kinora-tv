@@ -8,4 +8,13 @@
     <string name="tmdb_invalid_key">La chiave TMDb non è valida. I titoli vengono dai nomi dei file.</string>
     <string name="tmdb_unreachable">TMDb non raggiungibile: i metadati mancanti verranno scaricati al prossimo avvio.</string>
     <string name="tmdb_attribution">Questo prodotto usa l’API di TMDB ma non è approvato né certificato da TMDB.</string>
+    <string name="hidden_titles">Titoli nascosti</string>
+    <string name="hidden_none">Nessuno</string>
+    <string name="hidden_intro">Nascosti solo per questo profilo. Premi OK per mostrare di nuovo un titolo.</string>
+    <string name="hidden_intro_empty">Nascosti solo per questo profilo.</string>
+    <string name="hidden_empty">Nessun titolo nascosto</string>
+    <string name="hidden_not_here">Non in questa libreria</string>
+    <string name="hidden_type_movie">Film</string>
+    <string name="hidden_type_show">Serie TV</string>
+    <string name="library_all_hidden">Tutti i titoli sono nascosti. Puoi mostrarli da Impostazioni &gt; Libreria &gt; Titoli nascosti.</string>
 </resources>
