@@ -125,10 +125,13 @@ Kinora can use a [Plex Media Server](https://www.plex.tv/) on your home network 
 - **One server per source**, over HTTPS. You choose which movie and TV show libraries are included.
 - **Direct play**: files are played as they are, without conversion.
 - **Progress and watched state**: while you watch, the server receives the title and your position, and marking a
-  title as watched or unwatched is passed on. It is on for the profile that signed in and off for the others; change
-  it in the source details with *Report to Plex what I watch*. A guest never reports.
+  title as watched or unwatched is passed on. Resume points saved on the server are shown, also in *Continue
+  watching*, including those left by others using the same account. Reporting and reading are on for the profile that
+  signed in and off for the others; change it in the source details with *Report to Plex what I watch*. A guest never
+  reports.
 - Posters, titles and plots come from TMDB, as for the other sources, so you still need your TMDB key.
-- Favorites, watched state and resume points are kept in Kinora, per profile.
+- Favorites, watched state and resume points are kept in Kinora, per profile. The resume points of the server are
+  read, not saved.
 
 **To set it up:** **Menu → Settings → Library → Source → Add Plex**, then enter the code, pick the server and the
 libraries. To remove the device from your account, use the list of authorized devices on the Plex website.
@@ -136,7 +139,7 @@ libraries. To remove the device from your account, use the list of authorized de
 **Limits**
 - Home network only: no remote access and no relay. The sign-in needs an internet connection.
 - No transcoding: a file the device cannot play will not play.
-- What you already watched on Plex is not imported.
+- Watched marks made in other Plex apps are not imported; resume points are read.
 - No *Skip intro* / *Skip recap* on Plex videos. The next-episode card still works.
 - Tried on a Fire TV Stick 4K Max with one Linux server and a small library. Android TV and other servers are
   untested.
@@ -228,10 +231,12 @@ This is a beta. Known gaps, all planned:
 - No telemetry, no ads and no Kinora account. Besides your SMB share (and, when you open the network folder screen, a
   search of your home network for computers with file sharing), the only network traffic is to TMDB
   (metadata and images, and what you type when you search for a title to fix a match); if you add a Plex source, to `plex.tv` (sign-in and server address) and to your Plex server
-  (library and video; where enabled, the server also receives and records what you watch and your position), both of
+  (library and video; where enabled, the server also receives and records what you watch and your position, and
+  Kinora reads the resume points saved there), both of
   which receive a random identifier created when you sign in; if you add a Jellyfin source, to your Jellyfin server
   only (a search of your home network to find it, then sign-in, library and video; it receives a random identifier and
-  the name of the device and, where enabled, what you watch and your position); and, unless you turn it off in Settings, to TheIntroDB for skip intro / recap and end-credits times
+  the name of the device and, where enabled, what you watch and your position, while Kinora reads the resume points
+  saved there); and, unless you turn it off in Settings, to TheIntroDB for skip intro / recap and end-credits times
   (the request carries the show's TMDB id plus the season and episode number: no duration, no account and no
   TMDB key; as with any HTTPS request, the standard app User-Agent with the app name and version and your
   device's IP address are visible to the service). Turning the setting off also deletes the local cache of

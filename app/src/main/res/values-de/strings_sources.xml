@@ -83,8 +83,8 @@
     <string name="plex_library_missing">Eine Mediathek dieser Quelle ist nicht mehr auf dem Server.</string>
     <string name="jellyfin_sign_in_again">Die Anmeldung bei Jellyfin ist abgelaufen. Melde dich erneut an.</string>
     <string name="plex_report_row">Gesehenes an Plex melden</string>
-    <string name="plex_report_note_on">Der Server erhält Titel und Wiedergabeposition von %1$s und aktualisiert den Status „gesehen“ im zugehörigen Konto.</string>
-    <string name="plex_report_note_off">Für %1$s ausgeschaltet: Gesehenes wird nicht an Plex gemeldet.</string>
+    <string name="plex_report_note_on">Der Server erhält Titel und Wiedergabeposition von %1$s und aktualisiert den Status „gesehen“ im zugehörigen Konto. Gespeicherte Positionen werden gelesen, auch die anderer Personen mit demselben Konto.</string>
+    <string name="plex_report_note_off">Für %1$s ausgeschaltet: Nichts wird an Plex gemeldet, und dessen Positionen werden nicht genutzt.</string>
     <string name="plex_report_note_guest">Als Gast wird nichts an Plex gemeldet.</string>
     <plurals name="plex_left_out">
         <item quantity="one">%1$d auf mehrere Dateien verteiltes Video wird nicht angezeigt.</item>
@@ -109,7 +109,7 @@
     <string name="plex_intro_title">Am Smartphone oder Computer anmelden</string>
     <string name="plex_intro_code">Kinora zeigt dir einen Code, den du auf plex.tv/link eingibst. Dein Passwort gibst du nur auf der Plex-Website ein: Kinora fragt nie danach.</string>
     <string name="plex_intro_server">Du verbindest einen einzigen Server im Heimnetz über eine verschlüsselte Verbindung (HTTPS). Dateien werden unverändert abgespielt, ohne Umwandlung.</string>
-    <string name="plex_intro_data">Plex erhält den Namen dieses Geräts. Während du mit dem Profil %1$s schaust, erhält der Server auch Titel und Position: Das kannst du in den Quellendetails ausschalten. Bereits auf Plex Gesehenes wird nicht übernommen.</string>
+    <string name="plex_intro_data">Plex erhält den Namen dieses Geräts. Während du mit dem Profil %1$s schaust, erhält der Server auch Titel und Position, und Kinora liest die dort gespeicherten Positionen: Das kannst du in den Quellendetails ausschalten. „Gesehen“-Markierungen werden nicht übernommen.</string>
     <string name="plex_intro_tmdb">Titel, Inhalte und Bilder kommen von TMDb, wie bei den anderen Quellen.</string>
     <string name="plex_code_open">Öffne auf dem Smartphone oder Computer</string>
     <string name="plex_code_enter">und gib diesen Code ein</string>

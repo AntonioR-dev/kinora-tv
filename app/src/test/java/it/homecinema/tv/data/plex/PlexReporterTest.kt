@@ -5,9 +5,12 @@ package it.homecinema.tv.data.plex
 import androidx.media3.common.Player
 import it.homecinema.tv.data.SecretBox
 import it.homecinema.tv.data.server.PlaybackReporter
+import it.homecinema.tv.data.server.ReportDetails
 import it.homecinema.tv.data.server.ReportState
+import it.homecinema.tv.data.server.ResumeRequest
 import it.homecinema.tv.data.server.refsToMark
 import it.homecinema.tv.data.server.reportStateOf
+import it.homecinema.tv.data.server.serverStart
 import it.homecinema.tv.library.model.EpisodeItem
 import it.homecinema.tv.library.model.FileRef
 import it.homecinema.tv.library.model.Library
@@ -69,6 +72,15 @@ class PlexReporterTest {
             sent += "${if (watched) "scrobble" else "unscrobble"} $ratingKey"
             return behave()
         }
+
+        /** What the server holds of each item; an item that is not here cannot be read. */
+        val states = HashMap<String, PlexPositionItem>()
+        val read = mutableListOf<String>()
+
+        override suspend fun state(source: PlexSource, ratingKey: String): PlexPositionItem {
+            read += ratingKey
+            return states[ratingKey] ?: throw PlexException(PlexException.Kind.BAD_RESPONSE)
+        }
     }
 
     private val sink = Sink()
@@ -79,7 +91,7 @@ class PlexReporterTest {
         PlaybackReporter({ PlexServerSink(sink) }, backgroundScope, { _, profile -> profile in on }, { now }, 1_000, 3_000)
 
     private fun PlaybackReporter.play(ratingKey: String = "7", profile: String = "anna") =
-        playback(source, "plex/$ratingKey/70/film.mkv", profile)
+        playback(source, "plex/$ratingKey/70/film.mkv", profile, ReportDetails(ratingKey, null))
 
     @Test fun eventsArriveInOrder() = runTest {
         val report = reporter().play()!!
@@ -344,6 +356,65 @@ class PlexReporterTest {
         }
         scope.cancel()
         assertNotNull(arrived)
+    }
+
+    private fun left(offset: Long?, views: Int? = null) =
+        PlexPositionItem(viewOffset = offset, viewCount = views)
+
+    @Test fun withoutDetailsNothingOfAPlaybackIsReported() = runTest {
+        assertNull(reporter().playback(source, "plex/7/70/film.mkv", "anna"))
+        assertTrue(sink.sent.isEmpty())
+    }
+
+    @Test fun afterAFailedReadingNothingOfThePlaybackIsReported() = runTest {
+        val start = serverStart(ResumeRequest(false, true, 0, null, emptyList()), ReportDetails("7", null)) { null }
+        assertNull(reporter().playback(source, "plex/7/70/film.mkv", "anna", start.reports))
+    }
+
+    @Test fun marksAndClearsNeedNoDetails() = runTest {
+        val reporter = reporter()
+        sink.states["2"] = left(5_000)
+        reporter.setWatched(source, "anna", listOf("1"), true)
+        reporter.setWatched(source, "anna", listOf("3"), false)
+        reporter.clearPositions(source, "anna", listOf("2"))
+        runCurrent()
+        assertEquals(listOf("scrobble 1", "unscrobble 3", "unscrobble 2"), sink.sent)
+    }
+
+    @Test fun aPositionIsRemovedOnlyFromATitleWithoutAWatchedMark() = runTest {
+        sink.states["1"] = left(0)
+        sink.states["2"] = left(null)
+        sink.states["3"] = left(5_000, views = 1)
+        sink.states["4"] = left(5_000, views = 0)
+        val reporter = reporter()
+        for (key in listOf("1", "2", "3", "4")) {
+            reporter.clearPositions(source, "anna", listOf(key))
+            runCurrent()
+        }
+        assertEquals(listOf("1", "2", "3", "4"), sink.read)
+        assertEquals(listOf("unscrobble 4"), sink.sent)
+    }
+
+    @Test fun nothingIsRemovedIfTheItemCannotBeRead() = runTest {
+        reporter().clearPositions(source, "anna", listOf("1", "2", "3"))
+        runCurrent()
+        assertEquals(listOf("1", "2"), sink.read) // given up after two failures
+        assertTrue(sink.sent.isEmpty())
+    }
+
+    @Test fun aWaitingClearGoesBeforeThePlaybackOfTheSameTitle() = runTest {
+        val reporter = reporter()
+        sink.behave = { delay(100); 200 }
+        sink.states["2"] = left(5_000)
+        sink.states["4"] = left(5_000)
+        reporter.setWatched(source, "anna", listOf("1"), true)
+        runCurrent() // "1" is on its way
+        reporter.clearPositions(source, "anna", listOf("2", "4"))
+        reporter.play("4").let { it!!.update(ReportState.PLAYING, 0, 100) }
+        advanceTimeBy(1_000)
+        assertTrue(sink.sent.indexOf("unscrobble 4") < sink.sent.indexOf("4 playing 0/100"))
+        assertEquals(1, sink.sent.count { it == "unscrobble 4" })
+        assertEquals(1, sink.sent.count { it == "unscrobble 2" })
     }
 
     @Test fun playerStates() {

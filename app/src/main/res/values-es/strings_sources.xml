@@ -85,8 +85,8 @@
     <string name="plex_library_missing">Una biblioteca de esta fuente ya no está en el servidor.</string>
     <string name="jellyfin_sign_in_again">El inicio de sesión en Jellyfin ha caducado. Vuelve a iniciar sesión.</string>
     <string name="plex_report_row">Informar a Plex de lo que veo</string>
-    <string name="plex_report_note_on">El servidor recibe el título y el punto alcanzado por %1$s, y actualiza el estado “visto” en la cuenta de Plex vinculada a esta fuente.</string>
-    <string name="plex_report_note_off">Desactivado para %1$s: no se informa a Plex de lo que ve.</string>
+    <string name="plex_report_note_on">El servidor recibe el título y el punto alcanzado por %1$s, y actualiza el estado “visto” en la cuenta de Plex vinculada a esta fuente. Se leen los puntos guardados en el servidor, también los que hayan dejado otros con la misma cuenta.</string>
+    <string name="plex_report_note_off">Desactivado para %1$s: no se informa de nada a Plex y no se usan sus puntos guardados.</string>
     <string name="plex_report_note_guest">Como invitado no se informa de nada a Plex.</string>
     <plurals name="plex_left_out">
         <item quantity="one">%1$d vídeo dividido en varios archivos no se muestra.</item>
@@ -113,7 +113,7 @@
     <string name="plex_intro_title">Inicia sesión desde el móvil o el ordenador</string>
     <string name="plex_intro_code">Kinora te muestra un código que debes introducir en plex.tv/link. La contraseña solo la escribes en la web de Plex: Kinora no la pide.</string>
     <string name="plex_intro_server">Conectas un solo servidor, en la red de casa, con conexión cifrada (HTTPS). Los archivos se reproducen tal cual, sin conversión.</string>
-    <string name="plex_intro_data">Plex recibe el nombre de este dispositivo. Mientras ves con el perfil %1$s, el servidor recibe también el título y el punto por el que vas: puedes desactivarlo en los detalles de la fuente. Lo que ya has visto en Plex no se importa.</string>
+    <string name="plex_intro_data">Plex recibe el nombre de este dispositivo. Mientras ves con el perfil %1$s, el servidor recibe también el título y el punto por el que vas, y Kinora lee los puntos guardados en el servidor: puedes desactivarlo en los detalles de la fuente. Las marcas de «visto» no se importan.</string>
     <string name="plex_intro_tmdb">Los títulos, las sinopsis y las imágenes llegan de TMDb, como en las demás fuentes.</string>
     <string name="plex_code_open">En el móvil o el ordenador abre</string>
     <string name="plex_code_enter">e introduce este código</string>

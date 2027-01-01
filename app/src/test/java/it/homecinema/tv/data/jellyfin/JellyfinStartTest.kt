@@ -3,6 +3,7 @@
 package it.homecinema.tv.data.jellyfin
 
 import it.homecinema.tv.data.server.ReportDetails
+import it.homecinema.tv.data.server.ResumeRequest
 import it.homecinema.tv.source.JellyfinSource
 import java.io.IOException
 import kotlinx.coroutines.ExperimentalCoroutinesApi

@@ -3,6 +3,8 @@ package it.homecinema.tv.data.plex
 import it.homecinema.tv.data.SecretBox
 import it.homecinema.tv.data.server.PlayFailure
 import it.homecinema.tv.data.server.RangeReadException
+import it.homecinema.tv.data.server.SeenPosition
+import it.homecinema.tv.data.server.ServerPosition
 import it.homecinema.tv.segments.SkipKind
 import it.homecinema.tv.segments.SkipRange
 import it.homecinema.tv.segments.offeredSkips
@@ -15,6 +17,8 @@ import okhttp3.Request
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -41,6 +45,7 @@ class PlexPlaybackTest {
     private var decisionStatus = 200
     private var cutShort = false
     private var cloudDown = false
+    private var resumePoint = ""
 
     private val net = FakeNet { answer(it) }
     private val http = PlexHttp(fake = net)
@@ -60,7 +65,7 @@ class PlexPlaybackTest {
             request.header("X-Plex-Token") != accepted -> FakeNet.Reply(401)
             where == "/library/metadata/42" -> FakeNet.Reply(
                 200,
-                """{"MediaContainer":{"Metadata":[{"ratingKey":"42","Media":[
+                """{"MediaContainer":{"Metadata":[{"ratingKey":"42",$resumePoint"Media":[
                     {"Part":[{"id":1,"key":"/library/parts/1/1/a.mkv"},{"id":2,"key":"/library/parts/2/1/b.mkv"}]},
                     {"Part":[{"id":$partId,"key":"$partKey","size":100}]}]}]}}""",
             )
@@ -113,6 +118,26 @@ class PlexPlaybackTest {
         assertEquals(partKey, (resolve() as PlexResolved.Ready).file.partKey)
         partKey = "/library/parts/7/222/Secret%20Film.mkv"
         assertEquals(partKey, (resolve() as PlexResolved.Ready).file.partKey)
+    }
+
+    private fun ready() = (resolve() as PlexResolved.Ready).file
+
+    @Test fun thePositionComesWithTheFile() {
+        resumePoint = """"viewOffset":5000,"lastViewedAt":1700000000,"duration":100000,"""
+        val file = ready()
+        assertEquals(SeenPosition(ServerPosition(5_000, 1_700_000_000_000), 100_000), file.seen)
+        assertEquals("42", file.reports?.versionKey) // the item's id, never the part's
+        assertNull(file.reports?.sessionId)
+        assertEquals(1, net.requests.count { it.url.encodedPath == "/library/metadata/42" })
+    }
+
+    @Test fun aPositionThatCannotBeReadDoesNotStopPlayback() {
+        for (odd in listOf(""""viewOffset":"soon",""", """"viewOffset":5000,""")) {
+            resumePoint = odd
+            val file = ready()
+            assertNull(file.seen)
+            assertNotNull(file.reports)
+        }
     }
 
     @Test fun theDecisionCarriesTheProfileAndTheTokenOnlyInAHeader() {

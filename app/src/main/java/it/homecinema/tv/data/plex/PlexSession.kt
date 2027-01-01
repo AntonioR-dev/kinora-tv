@@ -70,6 +70,16 @@ class PlexSession(
         http.command(link.connection, method, path, link.clientId, query, sessionId)
     }
 
+    /** The GET twin of [commandOnce]: one attempt, no renewal, the connection is never dropped. */
+    suspend fun getOnce(
+        source: PlexSource,
+        path: List<String>,
+        query: Map<String, String> = emptyMap(),
+        page: PlexPage? = null,
+    ): PlexResponse = link(source).let { link ->
+        http.server(link.connection, path, link.clientId, query, page)
+    }
+
     /**
      * Part of a file of the server, as [PlexHttp.stream], with the same retries as [get]. If the token is refused
      * and no other can be had for lack of network it is [PlexException.Kind.RENEWAL_FAILED]: the server is there.

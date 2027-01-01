@@ -2,6 +2,13 @@
 
 package it.homecinema.tv.data.jellyfin
 
+import it.homecinema.tv.data.server.SeenPosition
+import it.homecinema.tv.data.server.ServerPosition
+import it.homecinema.tv.data.server.ServerResume
+import it.homecinema.tv.data.server.kinoraAtMs
+import it.homecinema.tv.data.server.resumeByTitle
+import it.homecinema.tv.data.server.withOneRetry
+import it.homecinema.tv.data.server.withServer
 import it.homecinema.tv.library.model.EpisodeItem
 import it.homecinema.tv.library.model.FileRef
 import it.homecinema.tv.library.model.Library
@@ -9,6 +16,7 @@ import it.homecinema.tv.library.model.MovieItem
 import it.homecinema.tv.library.model.MovieMeta
 import it.homecinema.tv.library.model.ShowItem
 import it.homecinema.tv.source.JellyfinSource
+import it.homecinema.tv.source.serverIdsOf
 import it.homecinema.tv.ui.catalog.CatalogMapper
 import it.homecinema.tv.ui.catalog.ContinueItem
 import it.homecinema.tv.ui.catalog.EN_FORMATS
@@ -132,7 +140,8 @@ class ServerResumeTest {
     private fun seen(minutes: Long, playedAt: Long? = 1_000L) =
         SeenPosition(ServerPosition(minutes * MINUTE, playedAt), LENGTH)
 
-    private fun matched(vararg byId: Pair<String, SeenPosition>) = resumeByTitle(libraryRefs(library), byId.toMap())
+    private fun matched(vararg byId: Pair<String, SeenPosition>) =
+        resumeByTitle(libraryRefs(library), byId.toMap(), ::positionIdsOf)
 
     private fun matchedByKey(vararg byId: Pair<String, SeenPosition>) =
         matched(*byId).entries.associate { it.key.mediaKey to it.value.position.positionMs / MINUTE }
@@ -197,7 +206,7 @@ class ServerResumeTest {
 
     @Test fun aTitleChangedByHandDuringTheReadIsLeftOut() {
         val read = ServerResume(mapOf("item" to seen(10), "other" to seen(20), "s1" to seen(30)), mapOf("n" to 1))
-        val found = resumeByTitle(libraryRefs(library), read.byId)
+        val found = resumeByTitle(libraryRefs(library), read.byId, ::positionIdsOf)
         val valid = read.stillValid(found, mapOf("m" to 1, "n" to 1))
         assertEquals(setOf("n", episodeKey("s", 1)), valid.keys.map { it.mediaKey }.toSet())
     }
@@ -273,9 +282,26 @@ class ServerResumeTest {
     @Test fun theRowStaysAtTwentyTiles() {
         val many = Library(sourceId = "x", movies = (1..25).map { movie("m$it", "jellyfin/i$it/i$it/a.mkv") })
         val byId = (1..25).associate { "i$it" to seen(10, it.toLong()) }
-        val user = UserState().withServer(resumeByTitle(libraryRefs(many), byId)) { null }
+        val user = UserState().withServer(resumeByTitle(libraryRefs(many), byId, ::positionIdsOf)) { null }
         val tiles = CatalogMapper.home(many, user, 0L, EN_FORMATS).continueWatching
         assertEquals(20, tiles.size)
         assertEquals("m25", tiles.first().itemKey)
+    }
+
+    @Test fun ofTwoItemsOfAPlexTitleTheOneSavedLastIsShown() {
+        fun seen(minutes: Long, at: Long) = SeenPosition(ServerPosition(minutes * MINUTE, at), LENGTH)
+        val library = Library(
+            sourceId = "plex",
+            movies = listOf(
+                MovieItem(
+                    "m", "M", null,
+                    files = listOf(FileRef("plex/1/10/a.mkv", 1, 0), FileRef("plex/2/20/b.mkv", 2, 0)),
+                    addedMs = 0,
+                ),
+            ),
+            shows = emptyList(),
+        )
+        val found = resumeByTitle(libraryRefs(library), mapOf("1" to seen(10, 5), "2" to seen(20, 9)), ::serverIdsOf)
+        assertEquals(listOf(seen(20, 9)), found.values.toList())
     }
 }

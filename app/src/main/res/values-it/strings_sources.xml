@@ -85,8 +85,8 @@
     <string name="plex_library_missing">Una libreria di questa sorgente non è più sul server.</string>
     <string name="jellyfin_sign_in_again">L’accesso a Jellyfin è scaduto. Accedi di nuovo.</string>
     <string name="plex_report_row">Segnala a Plex cosa guardo</string>
-    <string name="plex_report_note_on">Il server riceve titolo e punto raggiunto da %1$s, e aggiorna lo stato “visto” nell’account Plex collegato a questa sorgente.</string>
-    <string name="plex_report_note_off">Disattivato per %1$s: ciò che guarda non viene segnalato a Plex.</string>
+    <string name="plex_report_note_on">Il server riceve titolo e punto raggiunto da %1$s, e aggiorna lo stato “visto” nell’account Plex collegato a questa sorgente. Vengono letti i punti di ripresa salvati sul server, anche quelli lasciati da altri con lo stesso account.</string>
+    <string name="plex_report_note_off">Disattivato per %1$s: nulla viene segnalato a Plex e i suoi punti di ripresa non vengono usati.</string>
     <string name="plex_report_note_guest">Da ospite non viene segnalato nulla a Plex.</string>
     <plurals name="plex_left_out">
         <item quantity="one">%1$d video diviso in più file non è mostrato.</item>
@@ -113,7 +113,7 @@
     <string name="plex_intro_title">Accedi dal telefono o dal computer</string>
     <string name="plex_intro_code">Kinora ti mostra un codice da inserire su plex.tv/link. La password la scrivi solo sul sito di Plex: Kinora non la chiede.</string>
     <string name="plex_intro_server">Colleghi un solo server, sulla rete di casa, con connessione cifrata (HTTPS). I file vengono riprodotti così come sono, senza conversione.</string>
-    <string name="plex_intro_data">Plex riceve il nome di questo dispositivo. Mentre guardi col profilo %1$s, il server riceve anche il titolo e il punto in cui sei: puoi disattivarlo nei dettagli della sorgente. Ciò che hai già visto su Plex non viene importato.</string>
+    <string name="plex_intro_data">Plex riceve il nome di questo dispositivo. Mentre guardi col profilo %1$s, il server riceve anche il titolo e il punto in cui sei, e Kinora legge i punti di ripresa salvati sul server: puoi disattivarlo nei dettagli della sorgente. I segni di “visto” non vengono importati.</string>
     <string name="plex_intro_tmdb">Titoli, trame e immagini arrivano da TMDb, come per le altre sorgenti.</string>
     <string name="plex_code_open">Sul telefono o sul computer apri</string>
     <string name="plex_code_enter">e inserisci questo codice</string>

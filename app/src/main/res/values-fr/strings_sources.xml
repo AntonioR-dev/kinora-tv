@@ -85,8 +85,8 @@
     <string name="plex_library_missing">Une bibliothèque de cette source n’est plus sur le serveur.</string>
     <string name="jellyfin_sign_in_again">La connexion à Jellyfin a expiré. Reconnectez-vous.</string>
     <string name="plex_report_row">Signaler à Plex ce que je regarde</string>
-    <string name="plex_report_note_on">Le serveur reçoit le titre et la position atteinte par %1$s, et met à jour l’état « vu » dans le compte Plex lié à cette source.</string>
-    <string name="plex_report_note_off">Désactivé pour %1$s : ce que ce profil regarde n’est pas signalé à Plex.</string>
+    <string name="plex_report_note_on">Le serveur reçoit le titre et la position atteinte par %1$s, et met à jour l’état « vu » dans le compte Plex lié à cette source. Les positions enregistrées sur le serveur sont lues, y compris celles laissées par d’autres avec le même compte.</string>
+    <string name="plex_report_note_off">Désactivé pour %1$s : rien n’est signalé à Plex et ses positions ne sont pas utilisées.</string>
     <string name="plex_report_note_guest">En tant qu’invité, rien n’est signalé à Plex.</string>
     <plurals name="plex_left_out">
         <item quantity="one">%1$d vidéo répartie en plusieurs fichiers n’est pas affichée.</item>
@@ -113,7 +113,7 @@
     <string name="plex_intro_title">Connectez-vous depuis votre téléphone ou ordinateur</string>
     <string name="plex_intro_code">Kinora affiche un code à saisir sur plex.tv/link. Vous ne tapez votre mot de passe que sur le site de Plex : Kinora ne le demande jamais.</string>
     <string name="plex_intro_server">Vous reliez un seul serveur, sur le réseau domestique, par une connexion chiffrée (HTTPS). Les fichiers sont lus tels quels, sans conversion.</string>
-    <string name="plex_intro_data">Plex reçoit le nom de cet appareil. Quand vous regardez avec le profil %1$s, le serveur reçoit aussi le titre et votre position : vous pouvez le désactiver dans les détails de la source. Ce que vous avez déjà vu sur Plex n’est pas importé.</string>
+    <string name="plex_intro_data">Plex reçoit le nom de cet appareil. Quand vous regardez avec le profil %1$s, le serveur reçoit aussi le titre et votre position, et Kinora lit les positions enregistrées sur le serveur : vous pouvez le désactiver dans les détails de la source. Les marques « vu » ne sont pas importées.</string>
     <string name="plex_intro_tmdb">Les titres, résumés et images viennent de TMDb, comme pour les autres sources.</string>
     <string name="plex_code_open">Sur votre téléphone ou ordinateur, ouvrez</string>
     <string name="plex_code_enter">et saisissez ce code</string>

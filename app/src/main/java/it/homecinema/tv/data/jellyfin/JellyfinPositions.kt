@@ -1,5 +1,8 @@
 package it.homecinema.tv.data.jellyfin
 
+import it.homecinema.tv.data.server.PositionTitle
+import it.homecinema.tv.data.server.SeenPosition
+import it.homecinema.tv.data.server.ServerPosition
 import it.homecinema.tv.source.JellyfinSource
 import java.time.LocalDateTime
 import java.time.OffsetDateTime

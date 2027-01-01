@@ -25,6 +25,9 @@ interface PlexReportSink {
     suspend fun timeline(source: PlexSource, query: Map<String, String>, sessionId: String, last: Boolean): Int
 
     suspend fun mark(source: PlexSource, ratingKey: String, watched: Boolean): Int
+
+    /** Where the server has [ratingKey], renewing a stale connection as [mark] does. It throws if the answer does not have the item. */
+    suspend fun state(source: PlexSource, ratingKey: String): PlexPositionItem
 }
 
 class PlexSessionSink(private val session: () -> PlexSession) : PlexReportSink {
@@ -44,11 +47,19 @@ class PlexSessionSink(private val session: () -> PlexSession) : PlexReportSink {
         listOf(":", if (watched) "scrobble" else "unscrobble"),
         mapOf("identifier" to "com.plexapp.plugins.library", "key" to ratingKey),
     ).code
+
+    override suspend fun state(source: PlexSource, ratingKey: String): PlexPositionItem =
+        session().get(source, listOf("library", "metadata", ratingKey)).positionItems()
+            .firstOrNull { it.ratingKey == ratingKey }
+            ?: throw PlexException(PlexException.Kind.BAD_RESPONSE)
 }
 
 /** Tells a Plex server, through [plex]. */
 class PlexServerSink(private val plex: PlexReportSink) : ServerReportSink {
     override fun itemKeyOf(path: String): String? = plexRatingKey(path)
+
+    /** A playback whose position could not be read is not reported: what the server holds is not overwritten. */
+    override val needsDetails = true
 
     override suspend fun progress(
         source: ServerSource,
@@ -72,6 +83,16 @@ class PlexServerSink(private val plex: PlexReportSink) : ServerReportSink {
 
     override suspend fun mark(source: ServerSource, itemKey: String, watched: Boolean): Int =
         plex.mark(source as PlexSource, itemKey, watched)
+
+    /**
+     * The only way to forget a position is `unscrobble`, which forgets the watched mark too: it is sent only for a
+     * title that has a position and no mark. If that cannot be read, nothing is sent.
+     */
+    override suspend fun clearPosition(source: ServerSource, itemKey: String): Int {
+        val state = plex.state(source as PlexSource, itemKey)
+        if ((state.viewOffset ?: 0L) <= 0 || (state.viewCount ?: 0) > 0) return 200
+        return mark(source, itemKey, watched = false)
+    }
 
     override fun isRefusal(error: Exception): Boolean =
         error is PlexException && error.kind == PlexException.Kind.UNAUTHORIZED

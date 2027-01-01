@@ -2,6 +2,14 @@
 
 package it.homecinema.tv.data.jellyfin
 
+import it.homecinema.tv.data.server.PositionTitle
+import it.homecinema.tv.data.server.SeenPosition
+import it.homecinema.tv.data.server.ServerPosition
+import it.homecinema.tv.data.server.clearedAtMs
+import it.homecinema.tv.data.server.kinoraAtMs
+import it.homecinema.tv.data.server.serverWins
+import it.homecinema.tv.data.server.unchangedSince
+import it.homecinema.tv.data.server.withServer
 import it.homecinema.tv.source.JellyfinSource
 import it.homecinema.tv.ui.catalog.CatalogItem
 import it.homecinema.tv.ui.catalog.EpisodeUi

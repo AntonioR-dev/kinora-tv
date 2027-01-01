@@ -68,6 +68,29 @@ class PlexPart(
 @Serializable
 private class PlexReply(@SerialName("MediaContainer") val container: PlexContainer)
 
+/**
+ * Where a movie or an episode was left. Apart from [PlexItem]: an odd value here must not break the reading of a
+ * library. [viewOffset] and [duration] are in milliseconds, [lastViewedAt] in seconds.
+ */
+@Serializable
+class PlexPositionItem(
+    val ratingKey: String? = null,
+    val type: String? = null,
+    val viewOffset: Long? = null,
+    val lastViewedAt: Long? = null,
+    val duration: Long? = null,
+    val viewCount: Int? = null,
+)
+
+@Serializable
+private class PlexPositionContainer(
+    val size: Int? = null,
+    @SerialName("Metadata") val items: List<PlexPositionItem>? = null,
+)
+
+@Serializable
+private class PlexPositionReply(@SerialName("MediaContainer") val container: PlexPositionContainer)
+
 // Lenient: ids are taken as strings or numbers.
 private val plexJson = Json { ignoreUnknownKeys = true; coerceInputValues = true; isLenient = true }
 
@@ -79,4 +102,15 @@ internal fun PlexResponse.container(): PlexContainer {
     } catch (e: IllegalArgumentException) { // SerializationException quotes the body: it is dropped
         throw PlexException(PlexException.Kind.BAD_RESPONSE)
     }
+}
+
+/** The positions in a successful answer. No list is an empty one only if the answer says it holds nothing. */
+internal fun PlexResponse.positionItems(): List<PlexPositionItem> {
+    if (code != 200) throw PlexException(PlexException.Kind.HTTP, code)
+    val box = try {
+        plexJson.decodeFromString(PlexPositionReply.serializer(), body).container
+    } catch (e: IllegalArgumentException) { // as in [container]
+        throw PlexException(PlexException.Kind.BAD_RESPONSE)
+    }
+    return box.items ?: if (box.size == 0) emptyList() else throw PlexException(PlexException.Kind.BAD_RESPONSE)
 }

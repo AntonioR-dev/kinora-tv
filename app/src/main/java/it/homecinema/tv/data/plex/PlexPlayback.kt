@@ -2,12 +2,22 @@ package it.homecinema.tv.data.plex
 
 import android.util.Log
 import it.homecinema.tv.data.server.PlayFailure
+import it.homecinema.tv.data.server.ReportDetails
+import it.homecinema.tv.data.server.SeenPosition
 import it.homecinema.tv.source.PlexSource
 import java.util.UUID
 import kotlin.coroutines.cancellation.CancellationException
 
 /** The file as the server has it now. [partKey] changes with the file: read at every playback, never saved. */
-class PlexFile(val partKey: String, val size: Long?, internal val mediaIndex: Int) {
+class PlexFile(
+    val partKey: String,
+    val size: Long?,
+    internal val mediaIndex: Int,
+    /** What the reports of its playback need. */
+    val reports: ReportDetails? = null,
+    /** Where the server has the item; null if it cannot be told. */
+    val seen: SeenPosition? = null,
+) {
     override fun toString() = "PlexFile"
 }
 
@@ -41,10 +51,19 @@ class PlexPlayback(private val server: PlexGet) {
         media.forEachIndexed { index, version ->
             val part = version.parts?.singleOrNull()
             if (part != null && part.id == partId) {
-                return PlexFile(part.key ?: return null, part.size, index)
+                val key = part.key ?: return null
+                // The id is that of the item: the reporter matches what waits by it. It names its own session.
+                return PlexFile(key, part.size, index, ReportDetails(ratingKey, null), seenIn(response, ratingKey))
             }
         }
         return null
+    }
+
+    /** From the same answer as the file. One that cannot be read does not stop the playback. */
+    private fun seenIn(response: PlexResponse, ratingKey: String): SeenPosition? = try {
+        response.positionItems().firstOrNull { it.ratingKey == ratingKey }?.let(::seenOf)
+    } catch (e: PlexException) {
+        null
     }
 
     /** False only if the server says no to playing the original file. It is never asked to convert it. */

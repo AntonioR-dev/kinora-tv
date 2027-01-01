@@ -12,9 +12,9 @@ import it.homecinema.tv.data.jellyfin.JellyfinPositions
 import it.homecinema.tv.data.jellyfin.JellyfinResolved
 import it.homecinema.tv.data.jellyfin.JellyfinSegmentReader
 import it.homecinema.tv.data.jellyfin.JellyfinSession
-import it.homecinema.tv.data.jellyfin.PositionTitle
-import it.homecinema.tv.data.jellyfin.SeenPosition
-import it.homecinema.tv.data.jellyfin.ResumeRequest
+import it.homecinema.tv.data.server.PositionTitle
+import it.homecinema.tv.data.server.SeenPosition
+import it.homecinema.tv.data.server.ResumeRequest
 import it.homecinema.tv.data.jellyfin.jellyfinFileReader
 import it.homecinema.tv.data.jellyfin.jellyfinStart
 import it.homecinema.tv.segments.ByteReader

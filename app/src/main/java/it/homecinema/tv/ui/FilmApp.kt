@@ -195,18 +195,19 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import it.homecinema.tv.data.jellyfin.jellyfinItemIds
-import it.homecinema.tv.data.jellyfin.jellyfinPositionIds
-import it.homecinema.tv.data.jellyfin.ResumeRequest
-import it.homecinema.tv.data.jellyfin.SeenPosition
-import it.homecinema.tv.data.jellyfin.ServerResume
-import it.homecinema.tv.data.jellyfin.resumeByTitle
-import it.homecinema.tv.data.jellyfin.withOneRetry
-import it.homecinema.tv.data.jellyfin.clearedAtMs
-import it.homecinema.tv.data.jellyfin.jellyfinSeasonTitles
-import it.homecinema.tv.data.jellyfin.kinoraAtMs
-import it.homecinema.tv.data.jellyfin.unchangedSince
-import it.homecinema.tv.data.jellyfin.withServer
+import it.homecinema.tv.data.server.ResumeRequest
+import it.homecinema.tv.data.server.SeenPosition
+import it.homecinema.tv.data.server.ServerResume
+import it.homecinema.tv.data.server.resumeByTitle
+import it.homecinema.tv.data.server.withOneRetry
+import it.homecinema.tv.data.server.clearedAtMs
+import it.homecinema.tv.data.server.kinoraAtMs
+import it.homecinema.tv.data.server.unchangedSince
+import it.homecinema.tv.data.server.withServer
 import it.homecinema.tv.data.plex.plexRatingKeys
+import it.homecinema.tv.source.ServerPositionAccess
+import it.homecinema.tv.source.positionIds
+import it.homecinema.tv.source.serverIdsOf
 
 /** How long after Home is ready the automatic update check starts. */
 private const val AUTOMATIC_CHECK_DELAY_MS = 30_000L
@@ -887,7 +888,7 @@ fun FilmApp(prefill: NetworkPrefill) {
     var serverResume by remember(navKey, source?.id) { mutableStateOf<ServerResume?>(null) }
     val libRefs = remember(lib) { libraryRefs(lib) }
     val resumeMatched = remember(libRefs, serverResume?.byId) {
-        serverResume?.let { resumeByTitle(libRefs, it.byId) }.orEmpty()
+        serverResume?.let { resumeByTitle(libRefs, it.byId, ::serverIdsOf) }.orEmpty()
     }
 
     fun changedByHand(ref: MediaRef, seen: SeenPosition?) {
@@ -906,6 +907,7 @@ fun FilmApp(prefill: NetworkPrefill) {
     var playFailed by remember(navKey) { mutableStateOf<Pair<Screen.Playback, PlayFailure>?>(null) }
     val plexMedia = remember { PlexMediaAccess { SourceGraph.plexSession(context) } }
     val jellyfinMedia = remember { JellyfinMediaAccess { SourceGraph.jellyfinSession(context) } }
+    val serverPositions = remember { ServerPositionAccess(plexMedia, jellyfinMedia) }
 
     /** Leaves the player of [screen], if still on top, and says why its server's file could not be played. */
     fun failPlayback(screen: Screen.Playback, failure: PlayFailure) {
@@ -954,12 +956,17 @@ fun FilmApp(prefill: NetworkPrefill) {
         SourceGraph.reporter(context).setWatched(from, profileId, keys, watched)
     }
 
-    /** "Remove progress", and a title marked unwatched, are told to a server whose position is read back, or the next play would bring it back. */
+    /** "Remove progress" is told to a server whose position is read back, or the next play would bring it back. */
     fun clearOnServer(who: Active, refs: List<MediaRef>) {
-        val from = source as? JellyfinSource ?: return
+        val from = source as? ServerSource ?: return
         val profileId = (who as? Active.User)?.profile?.id ?: return
         val library = lib?.takeIf { it.sourceId == from.id } ?: return
-        SourceGraph.reporter(context).clearPositions(from, profileId, jellyfinPositionIds(library, refs))
+        SourceGraph.reporter(context).clearPositions(from, profileId, positionIds(from, library, refs))
+    }
+
+    /** As [clearOnServer] for titles marked unwatched. Plex's mark, sent by [markOnServer], forgets the position too. */
+    fun clearUnwatchedOnServer(who: Active, refs: List<MediaRef>) {
+        if (source is JellyfinSource) clearOnServer(who, refs)
     }
 
     fun play(file: FileRef, ref: MediaRef?, startMs: Long, info: PlaybackInfo?, fromStart: Boolean = false) {
@@ -1036,7 +1043,7 @@ fun FilmApp(prefill: NetworkPrefill) {
                 when (screen) {
                     Screen.Home -> {
                         // As on the detail pages, for what the server has to resume.
-                        val from = source as? JellyfinSource
+                        val from = source as? ServerSource
                         val profileId = (who as? Active.User)?.profile?.id
                         val reading = from != null && profileId != null && lib?.sourceId == from.id &&
                             SourceGraph.reporter(context).reports(from.id, profileId)
@@ -1045,7 +1052,7 @@ fun FilmApp(prefill: NetworkPrefill) {
                             var first = true
                             suspend fun read(): ServerResume? {
                                 val before = handChanges.toMap()
-                                return jellyfinMedia.resumePositions(from)?.let { ServerResume(it, before) }
+                                return serverPositions.resumePositions(from)?.let { ServerResume(it, before) }
                             }
                             lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                                 delay(RESUME_READ_DELAY_MS)
@@ -1144,8 +1151,8 @@ fun FilmApp(prefill: NetworkPrefill) {
                     )
                     is Screen.MovieDetail -> {
                         val base = remember(lib, user, screen.key) { CatalogMapper.movieDetail(lib, screen.key, user) }
-                        // The server's position, for a Jellyfin movie whose position this profile reads back on Play.
-                        val from = source as? JellyfinSource
+                        // The server's position, for a movie of a server whose position this profile reads back on Play.
+                        val from = source as? ServerSource
                         val profileId = (who as? Active.User)?.profile?.id
                         val reading = from != null && profileId != null && lib?.sourceId == from.id &&
                             SourceGraph.reporter(context).reports(from.id, profileId)
@@ -1153,10 +1160,10 @@ fun FilmApp(prefill: NetworkPrefill) {
                         val titleIds by produceState<List<String>?>(null, reading, lib, base?.ref) {
                             val library = lib
                             val ref = base?.ref
-                            value = if (!reading || library == null || ref == null) {
+                            value = if (!reading || from == null || library == null || ref == null) {
                                 null
                             } else {
-                                withContext(Dispatchers.Default) { jellyfinPositionIds(library, listOf(ref)) }
+                                withContext(Dispatchers.Default) { positionIds(from, library, listOf(ref)) }
                             }
                         }
                         var seen by remember(reading, from?.id, profileId, path) { mutableStateOf<SeenPosition?>(null) }
@@ -1166,7 +1173,7 @@ fun FilmApp(prefill: NetworkPrefill) {
                             lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                                 val key = base?.ref?.mediaKey ?: return@repeatOnLifecycle
                                 val before = handChanges.toMap()
-                                val got = jellyfinMedia.moviePosition(from, path, ids) ?: return@repeatOnLifecycle
+                                val got = serverPositions.moviePosition(from, path, key, ids) ?: return@repeatOnLifecycle
                                 unchangedSince(mapOf(key to got), before, handChanges)[key]?.let { seen = it }
                             }
                         }
@@ -1255,7 +1262,7 @@ fun FilmApp(prefill: NetworkPrefill) {
                                     markOnServer(who, refsToMark(userRepo.state.value, listOf(it.ref), watched), watched)
                                     changedByHand(it.ref, seen)
                                     userRepo.setWatched(listOf(it.ref), watched)
-                                    if (!watched) clearOnServer(who, listOf(it.ref))
+                                    if (!watched) clearUnwatchedOnServer(who, listOf(it.ref))
                                 }
                             },
                             onClearProgress = {
@@ -1270,7 +1277,7 @@ fun FilmApp(prefill: NetworkPrefill) {
                     is Screen.ShowDetail -> {
                         val base = remember(lib, user, screen.key, fmt) { CatalogMapper.showDetail(lib, screen.key, user, fmt) }
                         // As on the movie page, for the episodes of the season on screen.
-                        val from = source as? JellyfinSource
+                        val from = source as? ServerSource
                         val profileId = (who as? Active.User)?.profile?.id
                         val reading = from != null && profileId != null && lib?.sourceId == from.id &&
                             SourceGraph.reporter(context).reports(from.id, profileId)
@@ -1285,11 +1292,11 @@ fun FilmApp(prefill: NetworkPrefill) {
                             delay(SEASON_READ_DELAY_MS)
                             val library = lib ?: return@LaunchedEffect
                             val titles = withContext(Dispatchers.Default) {
-                                jellyfinSeasonTitles(library, screen.key, season)
+                                serverPositions.seasonTitles(from, library, screen.key, season)
                             }
                             lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                                 val before = handChanges.toMap()
-                                val got = jellyfinMedia.seasonPositions(from, titles)
+                                val got = serverPositions.seasonPositions(from, titles)
                                 seen = seen + unchangedSince(got, before, handChanges)
                             }
                         }
@@ -1375,7 +1382,7 @@ fun FilmApp(prefill: NetworkPrefill) {
                                 markOnServer(who, refsToMark(userRepo.state.value, refs, watched), watched)
                                 refs.forEach { changedByHand(it, seen[it.mediaKey]) }
                                 userRepo.setWatched(refs, watched)
-                                if (!watched) clearOnServer(who, refs)
+                                if (!watched) clearUnwatchedOnServer(who, refs)
                             },
                             onSeasonShown = { shownSeason = it },
                         )
@@ -1734,26 +1741,26 @@ fun FilmApp(prefill: NetworkPrefill) {
                         // network one opens nothing.
                         val media = if (screen.source is ServerSource) {
                             val found by produceState<PlayableMedia?>(null, screen.source, screen.entry.path) {
-                                val asked = when (val from = screen.source) {
-                                    is PlexSource -> plexMedia.prepare(from, screen.entry.path, screen.entry.size)
-                                    is JellyfinSource -> {
-                                        // What Kinora holds now: the server is asked after it.
-                                        val history = UserStateIndex(userRepo.state.value)
-                                        val profileId = (who as? Active.User)?.profile?.id
-                                        val titleIds = lib?.takeIf { it.sourceId == from.id }?.let { library ->
-                                            ref?.let { jellyfinPositionIds(library, listOf(it)) }
-                                        }
-                                        val resume = ResumeRequest(
-                                            fromStart = screen.fromStart,
-                                            reports = profileId != null &&
-                                                SourceGraph.reporter(context).reports(from.id, profileId),
-                                            positionMs = ref?.let { history.progress(it)?.positionMs } ?: 0L,
-                                            atMs = ref?.let { kinoraAtMs(history, it, clearedAt[it.mediaKey]) },
-                                            titleIds = titleIds.orEmpty(),
-                                            shownMs = screen.startMs,
-                                        )
+                                val from = screen.source as ServerSource
+                                // What Kinora holds now: the server is asked after it.
+                                val history = UserStateIndex(userRepo.state.value)
+                                val profileId = (who as? Active.User)?.profile?.id
+                                val titleIds = lib?.takeIf { it.sourceId == from.id }?.let { library ->
+                                    ref?.let { positionIds(from, library, listOf(it)) }
+                                }
+                                val resume = ResumeRequest(
+                                    fromStart = screen.fromStart,
+                                    reports = profileId != null &&
+                                        SourceGraph.reporter(context).reports(from.id, profileId),
+                                    positionMs = ref?.let { history.progress(it)?.positionMs } ?: 0L,
+                                    atMs = ref?.let { kinoraAtMs(history, it, clearedAt[it.mediaKey]) },
+                                    titleIds = titleIds.orEmpty(),
+                                    shownMs = screen.startMs,
+                                )
+                                val asked = when (from) {
+                                    is PlexSource -> plexMedia.prepare(from, screen.entry.path, screen.entry.size, resume)
+                                    is JellyfinSource ->
                                         jellyfinMedia.prepare(from, screen.entry.path, screen.entry.size, resume)
-                                    }
                                 }
                                 when (asked) {
                                     is ServerPrepared.Ready -> value = asked.media

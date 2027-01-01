@@ -9,12 +9,19 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.decoder.ffmpeg.FfmpegLibrary
 import it.homecinema.tv.data.plex.PlexPlayback
+import it.homecinema.tv.data.plex.PlexPositions
 import it.homecinema.tv.data.plex.PlexResolved
 import it.homecinema.tv.data.plex.PlexSession
 import it.homecinema.tv.data.plex.plexClientProfile
 import it.homecinema.tv.data.plex.plexFileReader
+import it.homecinema.tv.data.plex.plexRatingKey
+import it.homecinema.tv.data.plex.plexStart
+import it.homecinema.tv.data.server.PositionTitle
+import it.homecinema.tv.data.server.ResumeRequest
+import it.homecinema.tv.data.server.SeenPosition
 import it.homecinema.tv.segments.ByteReader
 import it.homecinema.tv.segments.MkvChapters
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -23,14 +30,51 @@ import kotlinx.coroutines.withContext
  * the first use.
  */
 class PlexMediaAccess(private val session: () -> PlexSession) {
+    /**
+     * Where the server has [titles], by their key; those that cannot be told are not there. For the detail pages:
+     * it asks for no leave to play.
+     */
+    suspend fun positions(source: PlexSource, titles: List<PositionTitle>): Map<String, SeenPosition> =
+        read(source) { it.readMany(source, titles) } ?: emptyMap()
+
+    /** What the server has to resume, by its ids; null if it cannot be told. */
+    suspend fun resumePositions(source: PlexSource): Map<String, SeenPosition>? =
+        read(source) { it.resumable(source) }
+
+    private suspend fun <T> read(source: PlexSource, ask: suspend (PlexPositions) -> T): T? =
+        withContext(Dispatchers.IO) {
+            try {
+                val connections = session()
+                // Before the timed reading: looking the server up at plex.tv must not use its time.
+                connections.connection(source)
+                ask(positionsOf(connections))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+        }
+
+    private fun positionsOf(connections: PlexSession) = PlexPositions({ from, segments, query, page ->
+        connections.getOnce(from, segments, query, page)
+    })
+
     /** [size] is that of the file in the library, used if the server does not say. */
-    suspend fun prepare(source: PlexSource, path: String, size: Long): ServerPrepared = withContext(Dispatchers.IO) {
+    suspend fun prepare(
+        source: PlexSource,
+        path: String,
+        size: Long,
+        resume: ResumeRequest,
+    ): ServerPrepared = withContext(Dispatchers.IO) {
         val connections = session()
         val playback = PlexPlayback { from, segments, query, page -> connections.get(from, segments, query, page) }
         val file = when (val resolved = playback.resolve(source, path, deviceProfile)) {
             is PlexResolved.Failed -> return@withContext ServerPrepared.Failed(resolved.failure)
             is PlexResolved.Ready -> resolved.file
         }
+        // The path has been checked: the server answered for it.
+        val ratingKey = plexRatingKey(path).orEmpty()
+        val start = plexStart(positionsOf(connections), source, ratingKey, file, resume)
         fun reader() = plexFileReader(connections, source, file.partKey) { playback.find(source, path)?.partKey }
         val video = reader()
         val chapters = reader()
@@ -54,6 +98,8 @@ class PlexMediaAccess(private val session: () -> PlexSession) {
                 close = chapters::close,
                 skipsIntros = false,
                 serverLost = { video.serverLost },
+                reportDetails = start.reports,
+                startMs = start.positionMs,
             ),
         )
     }

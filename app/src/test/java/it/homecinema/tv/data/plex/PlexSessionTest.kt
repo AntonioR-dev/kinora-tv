@@ -124,6 +124,31 @@ class PlexSessionTest {
         assertEquals(before, cloudCalls())
     }
 
+    @Test fun aSingleReadingNeitherRetriesRenewsNorDropsTheConnection() = runTest {
+        session.connection(source)
+        val cloud = cloudCalls()
+        val probes = net.requests.count { it.url.encodedPath == "/identity" }
+        fun asked() = net.requests.count { it.url.encodedPath == "/library" }
+
+        accepted = "another"
+        val response = session.getOnce(source, listOf("library"))
+        assertEquals(401, response.code)
+        assertNoSecret(response)
+        assertEquals(1, asked())
+
+        serverDown = true
+        val error = runCatching { session.getOnce(source, listOf("library")) }.exceptionOrNull() as PlexException
+        assertEquals(PlexException.Kind.NETWORK, error.kind)
+        assertNoSecret(error)
+        assertEquals(2, asked())
+
+        serverDown = false
+        accepted = SERVER_TOKEN
+        assertEquals(200, session.getOnce(source, listOf("library")).code)
+        assertEquals(probes, net.requests.count { it.url.encodedPath == "/identity" })
+        assertEquals(cloud, cloudCalls())
+    }
+
     @Test fun connectsOnceAndSavesTokenAndAddress() = runTest {
         assertEquals(200, get().code)
         assertEquals(200, get().code)

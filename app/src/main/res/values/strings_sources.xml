@@ -83,8 +83,8 @@
     <string name="plex_library_missing">A library of this source is no longer on the server.</string>
     <string name="jellyfin_sign_in_again">The sign-in to Jellyfin has expired. Sign in again.</string>
     <string name="plex_report_row">Report to Plex what I watch</string>
-    <string name="plex_report_note_on">The server receives the title and the position %1$s has reached, and updates the “watched” state in the Plex account linked to this source.</string>
-    <string name="plex_report_note_off">Off for %1$s: what they watch is not reported to Plex.</string>
+    <string name="plex_report_note_on">The server receives the title and the position %1$s has reached, and updates the “watched” state in the Plex account linked to this source. Resume points saved on the server are read, including those left by others using the same account.</string>
+    <string name="plex_report_note_off">Off for %1$s: nothing is reported to Plex and its resume points are not used.</string>
     <string name="plex_report_note_guest">As a guest, nothing is reported to Plex.</string>
     <plurals name="plex_left_out">
         <item quantity="one">%1$d video split into several files is not shown.</item>
@@ -109,7 +109,7 @@
     <string name="plex_intro_title">Sign in from your phone or computer</string>
     <string name="plex_intro_code">Kinora shows you a code to enter at plex.tv/link. You type your password only on the Plex website: Kinora never asks for it.</string>
     <string name="plex_intro_server">You connect a single server, on your home network, over an encrypted connection (HTTPS). Files are played as they are, without conversion.</string>
-    <string name="plex_intro_data">Plex receives the name of this device. While you watch with profile %1$s, the server also receives the title and your position: you can turn this off in the source details. What you already watched on Plex is not imported.</string>
+    <string name="plex_intro_data">Plex receives the name of this device. While you watch with profile %1$s, the server also receives the title and your position, and Kinora reads the resume points saved there: you can turn this off in the source details. Watched marks are not imported.</string>
     <string name="plex_intro_tmdb">Titles, plots and images come from TMDb, as for the other sources.</string>
     <string name="plex_code_open">On your phone or computer open</string>
     <string name="plex_code_enter">and enter this code</string>
