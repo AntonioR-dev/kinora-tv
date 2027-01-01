@@ -11,12 +11,12 @@
 </p>
 
 <p align="center">
-  <img alt="version" src="https://img.shields.io/badge/version-0.15.0--beta-yellow">
+  <img alt="version" src="https://img.shields.io/badge/version-0.16.0--beta-yellow">
   <img alt="platform" src="https://img.shields.io/badge/platform-Fire%20OS%207%20%2F%20Android%20TV-blue">
   <img alt="license" src="https://img.shields.io/badge/license-GPL--3.0-green">
 </p>
 
-> **Status: beta (`v0.15.0-beta`).** Kinora already plays and organises a real library every day,
+> **Status: beta (`v0.16.0-beta`).** Kinora already plays and organises a real library every day,
 > but it is an early release: several screens are unfinished and some rough edges remain.
 > See [Current limitations](#current-limitations) and the [Roadmap](#roadmap).
 
@@ -66,7 +66,9 @@ logos and video frames belong to their respective owners; artwork and metadata c
   year or id and pick the right result, download the metadata again, or go back to the automatic match. The choice
   applies to every profile, survives rescans and is kept by Kinora only: your files and your Plex or Jellyfin
   server are not changed. Guests cannot fix a title.
-- **Hide a title** (new in `v0.15.0-beta`): from **⋯ Options**, hide a movie or a series for the active profile.
+- **Resume points from Plex** (new in `v0.16.0-beta`): what you started in another Plex app shows up in
+  *Continue watching* and plays from where you left it; the newer of the server's position and Kinora's wins.
+- **Hide a title**: from **⋯ Options**, hide a movie or a series for the active profile.
   It leaves Home, the grids, collections and *Continue watching*; files and history stay, and
   **Settings → Library → Hidden titles** shows it again. Guests cannot hide titles.
 - **Home screen** with a large hero (title logo and backdrop) and rows for *Continue watching* (which also suggests the next episode of the series you are watching),
@@ -257,7 +259,7 @@ Download the APK from the [Releases](../../releases) page or build it yourself (
 
 ```bash
 adb connect <stick-ip>:5555
-adb install -r kinora-0.15.0-beta.apk
+adb install -r kinora-0.16.0-beta.apk
 ```
 
 **To update**, install the newer APK over the current one in the same way: your data is kept. The latest release is
